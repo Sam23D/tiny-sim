@@ -1,0 +1,66 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/building_panel.gd" id="1_panel"]
+
+[node name="BuildingPanel" type="PanelContainer"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -112.0
+offset_top = -15.0
+offset_right = -2.0
+offset_bottom = -15.0
+grow_horizontal = 0
+grow_vertical = 0
+script = ExtResource("1_panel")
+
+[node name="Box" type="VBoxContainer" parent="."]
+theme_override_constants/separation = 1
+
+[node name="Title" type="Label" parent="Box"]
+unique_name_in_owner = true
+text = "Building"
+
+[node name="Status" type="Label" parent="Box"]
+unique_name_in_owner = true
+modulate = Color(0.85, 0.85, 0.85, 1)
+autowrap_mode = 3
+
+[node name="Slots" type="HBoxContainer" parent="Box"]
+unique_name_in_owner = true
+
+[node name="Label" type="Label" parent="Box/Slots"]
+size_flags_horizontal = 3
+text = "Workers"
+
+[node name="Minus" type="Button" parent="Box/Slots"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(9, 0)
+focus_mode = 0
+text = "-"
+
+[node name="Count" type="Label" parent="Box/Slots"]
+unique_name_in_owner = true
+text = "0/2"
+
+[node name="Plus" type="Button" parent="Box/Slots"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(9, 0)
+focus_mode = 0
+text = "+"
+
+[node name="People" type="Label" parent="Box"]
+unique_name_in_owner = true
+autowrap_mode = 3
+
+[node name="Goods" type="Label" parent="Box"]
+unique_name_in_owner = true
+autowrap_mode = 3
+
+[node name="Remove" type="Button" parent="Box"]
+unique_name_in_owner = true
+size_flags_horizontal = 8
+focus_mode = 0
+text = "Demolish"

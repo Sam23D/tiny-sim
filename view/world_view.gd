@@ -1,7 +1,7 @@
 class_name WorldView
 extends Node2D
-## Draws terrain, forest border, resource nodes and buildings from WorldState. Read-only:
-## redraws from state on events, never writes to the sim.
+## Draws terrain, forest border, resource nodes, piles, blueprints and buildings from
+## WorldState. Read-only: redraws from state on events, never writes to the sim.
 
 const TOWN := 0
 ## Ground atlas per MapData.Terrain (Tiny Town).
@@ -16,11 +16,16 @@ const FOREST_ORIGIN := Vector2i(6, 0)
 
 @export var host: LocalHost
 
-var _node_cells: Dictionary = {}  # node id -> cell
+## Ids are never reused and removed entities are gone from state when their event arrives,
+## so the view remembers where it drew things.
+var _node_cells: Dictionary = {}      # node id -> cell
+var _building_cells: Dictionary = {}  # building id -> Array[Vector2i]
 
 @onready var _ground: TileMapLayer = $Ground
 @onready var _forest: TileMapLayer = $Forest
 @onready var _nodes: TileMapLayer = $Nodes
+@onready var _piles: TileMapLayer = $Piles
+@onready var _blueprints: TileMapLayer = $Blueprints
 @onready var _buildings: TileMapLayer = $Buildings
 @onready var _buildings_top: TileMapLayer = $BuildingsTop
 @onready var _canopy: TileMapLayer = $Canopy
@@ -36,33 +41,35 @@ func _on_event(ev: Dictionary) -> void:
 			redraw()
 		&"BuildingPlaced":
 			_draw_building(host.world.buildings[ev.building_id])
+		&"BlueprintPlaced":
+			_draw_blueprint(host.world.buildings[ev.building_id])
+		&"BuildingCompleted":
+			_erase_building(ev.building_id)
+			_draw_building(host.world.buildings[ev.building_id])
+		&"BlueprintCancelled", &"BuildingDemolished":
+			_erase_building(ev.building_id)
 		&"NodeHarvested", &"NodeStageChanged":
 			_redraw_node_cell(ev.node_id)
-
-
-## Node ids are never reused, so a missing id means the node was removed; the cell comes
-## from the view's own record.
-func _redraw_node_cell(node_id: int) -> void:
-	var cell: Vector2i = _node_cells.get(node_id, Vector2i(-1, -1))
-	_nodes.erase_cell(cell)
-	_canopy.erase_cell(cell + Vector2i.UP)
-	var n: ResourceNode = host.world.nodes.get(node_id)
-	if n == null:
-		_node_cells.erase(node_id)
-	else:
-		_draw_node(n)
+		&"PileDropped", &"ItemsDropped", &"ItemsPickedUp":
+			_redraw_pile(ev.cell)
 
 
 func redraw() -> void:
-	for layer: TileMapLayer in [_ground, _forest, _nodes, _buildings, _buildings_top, _canopy]:
+	for layer: TileMapLayer in [_ground, _forest, _nodes, _piles, _blueprints, _buildings, _buildings_top, _canopy]:
 		layer.clear()
 	_node_cells.clear()
+	_building_cells.clear()
 	var world := host.world
 	_draw_terrain(world.map)
 	for n: ResourceNode in world.nodes.values():
 		_draw_node(n)
 	for b: Building in world.buildings.values():
-		_draw_building(b)
+		if b.is_complete():
+			_draw_building(b)
+		else:
+			_draw_blueprint(b)
+	for cell: Vector2i in world.piles:
+		_redraw_pile(cell)
 
 
 func _draw_terrain(map: MapData) -> void:
@@ -97,14 +104,51 @@ func _draw_node(n: ResourceNode) -> void:
 		_canopy.set_cell(n.cell + Vector2i.UP, stage.source, stage.top_atlas)
 
 
+func _redraw_node_cell(node_id: int) -> void:
+	var cell: Vector2i = _node_cells.get(node_id, Vector2i(-1, -1))
+	_nodes.erase_cell(cell)
+	_canopy.erase_cell(cell + Vector2i.UP)
+	var n: ResourceNode = host.world.nodes.get(node_id)
+	if n == null:
+		_node_cells.erase(node_id)
+	else:
+		_draw_node(n)
+
+
 func _draw_building(b: Building) -> void:
+	_stamp(b, _buildings, _buildings_top)
+
+
+func _draw_blueprint(b: Building) -> void:
+	_stamp(b, _blueprints, null)
+
+
+func _stamp(b: Building, layer: TileMapLayer, top_layer: TileMapLayer) -> void:
 	var def := b.def()
+	_building_cells[b.id] = b.cells()
 	for y in def.footprint.y:
 		for x in def.footprint.x:
 			var local := Vector2i(x, y)
 			var atlas := def.stamp_at(local)
 			if atlas.x >= 0:
-				_buildings.set_cell(b.cell + local, def.stamp_source, atlas)
+				layer.set_cell(b.cell + local, def.stamp_source, atlas)
 			var top := def.overlay_at(local)
-			if top.x >= 0:
-				_buildings_top.set_cell(b.cell + local, def.stamp_source, top)
+			if top.x >= 0 and top_layer != null:
+				top_layer.set_cell(b.cell + local, def.stamp_source, top)
+
+
+func _erase_building(building_id: int) -> void:
+	for c: Vector2i in _building_cells.get(building_id, []):
+		_blueprints.erase_cell(c)
+		_buildings.erase_cell(c)
+		_buildings_top.erase_cell(c)
+	_building_cells.erase(building_id)
+
+
+func _redraw_pile(cell: Vector2i) -> void:
+	var pile: Pile = host.world.piles.get(cell)
+	if pile == null:
+		_piles.erase_cell(cell)
+		return
+	var item := Defs.item(pile.first_item())
+	_piles.set_cell(cell, item.icon_source, item.icon_atlas)

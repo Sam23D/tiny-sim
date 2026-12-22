@@ -5,6 +5,8 @@ extends Node2D
 
 const TILE := 16
 const FARMER_ATLAS: Array[Vector2i] = [Vector2i(0, 9), Vector2i(1, 9)]
+const HAMMER := Vector2i(8, 10)    # Tiny Town
+const BACKPACK := Vector2i(11, 8)  # Tiny Town
 
 ## World tileset sources: 0 = Tiny Town, 1 = Tiny Farm.
 @export var source_textures: Array[Texture2D] = []
@@ -42,12 +44,17 @@ func move_to(cell: Vector2i, seconds: float) -> void:
 func refresh(w: Worker, world: WorldState) -> void:
 	_working = w.is_working()
 	_badge.rotation = 0.0
+	var job := w.job
 	if w.carry_qty > 0:
 		var item := Defs.item(w.carry_item)
 		_show_badge(item.icon_source, item.icon_atlas)
-	elif w.assignment >= 0 and w.job != null and w.job.kind == Job.Kind.GATHER:
-		var workplace := world.buildings[w.assignment].def().get_component(WorkplaceComponent) as WorkplaceComponent
+	elif job != null and (job.kind == Job.Kind.GATHER or job.kind == Job.Kind.FARM) and world.buildings.has(job.building_id):
+		var workplace := world.buildings[job.building_id].def().get_component(WorkplaceComponent) as WorkplaceComponent
 		_show_badge(workplace.tool_source, workplace.tool_atlas)
+	elif job != null and job.is_construction():
+		_show_badge(0, HAMMER)
+	elif job != null and job.kind == Job.Kind.HAUL:
+		_show_badge(0, BACKPACK)
 	else:
 		_badge.visible = false
 

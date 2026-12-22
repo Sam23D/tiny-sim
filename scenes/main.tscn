@@ -10,6 +10,10 @@
 [ext_resource type="PackedScene" path="res://scenes/dev/debug_overlay.tscn" id="8_debug"]
 [ext_resource type="Script" path="res://view/workers_view.gd" id="9_workers"]
 [ext_resource type="PackedScene" path="res://ui/jobs_panel.tscn" id="10_jobs"]
+[ext_resource type="Script" path="res://view/fields_view.gd" id="11_fields"]
+[ext_resource type="Script" path="res://input/tool_controller.gd" id="12_tools"]
+[ext_resource type="PackedScene" path="res://ui/build_menu.tscn" id="13_menu"]
+[ext_resource type="PackedScene" path="res://ui/building_panel.tscn" id="14_panel"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -27,7 +31,24 @@ tile_set = ExtResource("4_tiles")
 [node name="Forest" type="TileMapLayer" parent="WorldView"]
 tile_set = ExtResource("4_tiles")
 
+[node name="Fields" type="Node2D" parent="WorldView" node_paths=PackedStringArray("host")]
+script = ExtResource("11_fields")
+host = NodePath("../../LocalHost")
+
+[node name="Soil" type="TileMapLayer" parent="WorldView/Fields"]
+tile_set = ExtResource("4_tiles")
+
+[node name="Crops" type="TileMapLayer" parent="WorldView/Fields"]
+tile_set = ExtResource("4_tiles")
+
 [node name="Nodes" type="TileMapLayer" parent="WorldView"]
+tile_set = ExtResource("4_tiles")
+
+[node name="Piles" type="TileMapLayer" parent="WorldView"]
+tile_set = ExtResource("4_tiles")
+
+[node name="Blueprints" type="TileMapLayer" parent="WorldView"]
+modulate = Color(1, 1, 1, 0.5)
 tile_set = ExtResource("4_tiles")
 
 [node name="Buildings" type="TileMapLayer" parent="WorldView"]
@@ -42,6 +63,14 @@ host = NodePath("../../LocalHost")
 tile_set = ExtResource("4_tiles")
 
 [node name="Canopy" type="TileMapLayer" parent="WorldView"]
+tile_set = ExtResource("4_tiles")
+
+[node name="Tools" type="Node2D" parent="." node_paths=PackedStringArray("host")]
+script = ExtResource("12_tools")
+host = NodePath("../LocalHost")
+
+[node name="Ghost" type="TileMapLayer" parent="Tools"]
+modulate = Color(1, 1, 1, 0.6)
 tile_set = ExtResource("4_tiles")
 
 [node name="Camera" type="Camera2D" parent="."]
@@ -61,6 +90,14 @@ host = NodePath("../../LocalHost")
 
 [node name="JobsPanel" parent="UI" node_paths=PackedStringArray("host") instance=ExtResource("10_jobs")]
 host = NodePath("../../LocalHost")
+
+[node name="BuildingPanel" parent="UI" node_paths=PackedStringArray("host", "tools") instance=ExtResource("14_panel")]
+host = NodePath("../../LocalHost")
+tools = NodePath("../../Tools")
+
+[node name="BuildMenu" parent="UI" node_paths=PackedStringArray("host", "tools") instance=ExtResource("13_menu")]
+host = NodePath("../../LocalHost")
+tools = NodePath("../../Tools")
 
 [node name="DebugOverlay" parent="." node_paths=PackedStringArray("ground") instance=ExtResource("8_debug")]
 visible = false

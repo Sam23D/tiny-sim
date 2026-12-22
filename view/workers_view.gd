@@ -26,9 +26,9 @@ func _on_event(ev: Dictionary) -> void:
 			_views[ev.worker_id] = view
 		&"WorkerMoved":
 			_views[ev.worker_id].move_to(ev.to, _step_seconds())
-		&"JobTaken", &"JobPhaseChanged", &"JobEnded", &"NodeHarvested", &"ItemsStored", \
-				&"WorkerAssigned", &"WorkerUnassigned":
-			_views[ev.worker_id].refresh(host.world.workers[ev.worker_id], host.world)
+		_:
+			if ev.has("worker_id") and _views.has(ev.worker_id):
+				_views[ev.worker_id].refresh(host.world.workers[ev.worker_id], host.world)
 
 
 ## Real seconds per tick at the current speed, so tweens finish as the next step lands.
