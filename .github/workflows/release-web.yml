@@ -1,0 +1,73 @@
+name: release-web
+
+# Only version tags update the live link: https://sam23d.github.io/tiny-sim/
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/godot-web-build
+        with:
+          version: ${{ github.ref_name }}
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/web
+
+      - name: Zip for the Release
+        run: |
+          mkdir -p dist/tiny-sim
+          cp -r build/web/. dist/tiny-sim/
+          cp tools/ci/HOW-TO-PLAY.txt dist/tiny-sim/
+          (cd dist && zip -qr "tiny-sim-web-${GITHUB_REF_NAME}.zip" tiny-sim)
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-zip
+          path: dist/*.zip
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+  release:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-zip
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" tiny-sim-web-*.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Tiny Hamlet $TAG" \
+            --generate-notes \
+            --notes "**Play in the browser:** https://sam23d.github.io/tiny-sim/ — offline: unzip and follow HOW-TO-PLAY.txt."
