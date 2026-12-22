@@ -8,12 +8,14 @@ script = ExtResource("2_v47mn")
 name = &"sapling"
 atlas = Vector2i(5, 1)
 grow_to = 1
+move_cost = 150
 
 [sub_resource type="Resource" id="Resource_ao70a"]
 script = ExtResource("2_v47mn")
 name = &"young"
 atlas = Vector2i(4, 2)
 grow_to = 2
+move_cost = 200
 
 [sub_resource type="Resource" id="Resource_82lp6"]
 script = ExtResource("2_v47mn")
@@ -21,6 +23,7 @@ name = &"mature"
 atlas = Vector2i(4, 1)
 top_atlas = Vector2i(4, 0)
 harvest_to = 3
+move_cost = 250
 
 [sub_resource type="Resource" id="Resource_ovwx2"]
 script = ExtResource("2_v47mn")
@@ -28,6 +31,7 @@ name = &"stump"
 source = 1
 atlas = Vector2i(2, 3)
 grow_to = 0
+move_cost = 125
 
 [resource]
 script = ExtResource("1_a0kq2")

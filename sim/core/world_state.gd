@@ -51,7 +51,9 @@ func apply(ev: Dictionary) -> void:
 			_add_building(ev.building_id, ev.def_id, ev.cell, ev.town_id, Building.State.BLUEPRINT)
 			_mark_autofill(ev.town_id)
 		&"BlueprintCancelled":
-			_remove_building(buildings[ev.building_id])
+			var b: Building = buildings[ev.building_id]
+			_remove_building(b)
+			_refresh_cells(b.cells())
 			_mark_autofill(ev.town_id)
 		&"BuildingCompleted":
 			var b: Building = buildings[ev.building_id]
@@ -63,9 +65,8 @@ func apply(ev: Dictionary) -> void:
 			var b: Building = buildings[ev.building_id]
 			for wid in b.residents:
 				workers[wid].home = -1
-			for c in b.cells():
-				nav.set_blocked(c, false)
 			_remove_building(b)
+			_refresh_cells(b.cells())
 		&"HomeAssigned":
 			workers[ev.worker_id].home = ev.building_id
 			buildings[ev.building_id].residents.append(ev.worker_id)
@@ -97,14 +98,14 @@ func apply(ev: Dictionary) -> void:
 		&"JobTaken":
 			var w: Worker = workers[ev.worker_id]
 			w.job = Job.from_event(ev)
-			w.path.assign(ev.path)
+			_set_path(w, ev.path)
 			_reserve(w)
 		&"JobPhaseChanged":
 			var w: Worker = workers[ev.worker_id]
 			w.job.phase = ev.phase
 			w.job.work_until = ev.work_until
 			w.job.storage_id = ev.storage_id
-			w.path.assign(ev.path)
+			_set_path(w, ev.path)
 		&"JobEnded":
 			var w: Worker = workers[ev.worker_id]
 			_release(w)
@@ -114,6 +115,8 @@ func apply(ev: Dictionary) -> void:
 			var w: Worker = workers[ev.worker_id]
 			w.cell = ev.to
 			w.path.pop_front()
+			w.move_progress = ev.get("progress", 0)
+			w.last_step_tick = tick
 
 		# Nodes
 		&"NodeHarvested":
@@ -189,9 +192,11 @@ func apply(ev: Dictionary) -> void:
 					fields[c] = FieldTile.new(c, ev.farm_id, ev.crop, day)
 				else:
 					f.farm_id = ev.farm_id
+			_refresh_cells(ev.cells)
 		&"FieldErased":
 			for c: Vector2i in ev.cells:
 				fields.erase(c)
+			_refresh_cells(ev.cells)
 		&"FieldWorked":
 			var w: Worker = workers[ev.worker_id]
 			var f: FieldTile = fields[ev.cell]
@@ -200,6 +205,7 @@ func apply(ev: Dictionary) -> void:
 			f.state = ev.state
 			f.stage_day = day
 			f.reserved_by = -1
+			_refresh_cost(f.cell)
 			if ev.qty > 0:
 				w.carry_item = ev.item
 				w.carry_qty += ev.qty
@@ -207,6 +213,7 @@ func apply(ev: Dictionary) -> void:
 			var f: FieldTile = fields[ev.cell]
 			f.state = ev.state
 			f.stage_day = day
+			_refresh_cost(f.cell)
 
 		# Day loop. WorkerAte/WorkerHungry are the daily tally: they also count homeless days.
 		&"WorkerAte":
@@ -277,6 +284,23 @@ func first_town() -> Town:
 
 func is_walkable(cell: Vector2i) -> bool:
 	return nav.is_walkable(cell)
+
+
+## Move points to step into `cell` (MoveCosts; 0 = solid). The single source of truth: nav
+## weights are refreshed from it whenever a surface changes (_refresh_cost).
+func move_cost(cell: Vector2i) -> int:
+	if map.is_forest(cell):
+		return 0
+	var b: Building = buildings.get(building_at.get(cell, -1))
+	if b != null and b.is_complete() and cell != b.door_cell():
+		return 0
+	var n: ResourceNode = nodes.get(node_at.get(cell, -1))
+	if n != null:
+		return n.stage_def().move_cost
+	var f: FieldTile = fields.get(cell)
+	if f != null and f.has_soil():
+		return MoveCosts.FIELD_CROP if f.has_crop() else MoveCosts.FIELD_TILLED
+	return MoveCosts.GRASS
 
 
 ## Rebuilds lookups, nav and town ledgers after SaveGame.restore() filled the entities.
@@ -355,9 +379,16 @@ func _remove_building(b: Building) -> void:
 
 
 func _block_building(b: Building) -> void:
-	var door := b.door_cell()
-	for c in b.cells():
-		nav.set_blocked(c, c != door)
+	_refresh_cells(b.cells())
+
+
+func _refresh_cost(c: Vector2i) -> void:
+	nav.set_cost(c, move_cost(c))
+
+
+func _refresh_cells(cells: Array) -> void:
+	for c: Vector2i in cells:
+		_refresh_cost(c)
 
 
 func _reserve(w: Worker) -> void:
@@ -398,6 +429,7 @@ func _release(w: Worker) -> void:
 				pile.reserved_by = -1
 
 
+
 func _release_node(w: Worker) -> void:
 	if w.job == null or w.job.node_id < 0:
 		return
@@ -411,10 +443,20 @@ func _set_node_stage(n: ResourceNode, stage: int) -> void:
 	if stage == -1:
 		nodes.erase(n.id)
 		node_at.erase(n.cell)
-		nav.set_blocked(n.cell, false)
+		_refresh_cost(n.cell)
 		return
 	n.stage = stage
 	n.stage_day = day
+	_refresh_cost(n.cell)
+
+
+## A new path starts with no banked points. Movement runs later in the same tick, so counting
+## from the previous tick gives the first 100 points right away: on grass the first step lands
+## on the tick the job starts, exactly as before M10.
+func _set_path(w: Worker, path: Array) -> void:
+	w.path.assign(path)
+	w.move_progress = 0
+	w.last_step_tick = tick - 1
 
 
 func _tally_home(w: Worker) -> void:
@@ -445,11 +487,4 @@ func _rebuild_nav() -> void:
 	nav = NavGrid.new(Vector2i(map.width, map.height))
 	for y in map.height:
 		for x in map.width:
-			var c := Vector2i(x, y)
-			if map.is_forest(c):
-				nav.set_blocked(c, true)
-	for c: Vector2i in node_at:
-		nav.set_blocked(c, true)
-	for b: Building in buildings.values():
-		if b.is_complete():
-			_block_building(b)
+			_refresh_cost(Vector2i(x, y))

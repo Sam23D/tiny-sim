@@ -24,3 +24,8 @@ func _init(at: Vector2i, owner_farm: int, crop_id: StringName, day: int) -> void
 
 func has_soil() -> bool:
 	return state != State.UNTILLED
+
+
+## Something is planted (seed to withered): slower to walk through.
+func has_crop() -> bool:
+	return state >= State.SEEDED

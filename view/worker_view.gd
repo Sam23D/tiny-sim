@@ -30,14 +30,19 @@ func setup(w: Worker) -> void:
 	position = _target
 
 
+## Tweens to `cell` over `seconds`. A step that arrives while the previous one is still
+## running (two steps in one tick on a road) continues from where the sprite is instead of
+## snapping (Godot can't append to a started tween).
 func move_to(cell: Vector2i, seconds: float) -> void:
 	var from := _target
 	_target = cell_to_pos(cell)
 	if _target.x != from.x:
 		_body.flip_h = _target.x < from.x
+	var mid_step := _tween != null and _tween.is_running()
 	if _tween:
 		_tween.kill()
-	position = from
+	if not mid_step:
+		position = from
 	_tween = create_tween()
 	_tween.tween_property(self, "position", _target, seconds)
 

@@ -9,6 +9,7 @@ name = &"ripe"
 source = 1
 atlas = Vector2i(6, 6)
 harvest_to = 1
+move_cost = 200
 
 [sub_resource type="Resource" id="Resource_i0ur0"]
 script = ExtResource("2_kkf0m")
@@ -16,6 +17,7 @@ name = &"picked"
 source = 1
 atlas = Vector2i(3, 3)
 grow_to = 0
+move_cost = 200
 
 [resource]
 script = ExtResource("1_8js8k")

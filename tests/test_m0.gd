@@ -111,7 +111,8 @@ func _test_nav() -> void:
 	_check(not w.is_walkable(camp.cell), "camp footprint blocked")
 	_check(not w.is_walkable(Vector2i(0, 0)), "border forest blocked")
 	var tree: ResourceNode = w.nodes.values().filter(func(n: ResourceNode) -> bool: return n.def_id == &"tree")[0]
-	_check(not w.is_walkable(tree.cell), "tree blocks")
+	# M10: trees are walkable, just slower than grass (a mature tree costs 2.5 ticks).
+	_check(w.is_walkable(tree.cell) and w.move_cost(tree.cell) > MoveCosts.GRASS, "tree slows but doesn't block")
 	var path := w.nav.find_path(camp.door_cell(), camp.door_cell() + Vector2i(5, 3))
 	_check(path.size() >= 6, "path from camp door across the clearing (%d cells)" % path.size())
 	host.free()

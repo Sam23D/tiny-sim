@@ -28,7 +28,8 @@ func _on_event(ev: Dictionary) -> void:
 		&"WorkerArrived":
 			_spawn(host.world.workers[ev.worker_id])
 		&"WorkerMoved":
-			_views[ev.worker_id].move_to(ev.to, _step_seconds())
+			# Slow ground takes longer to cross; fast ground lets two steps fit in a tick (M10).
+			_views[ev.worker_id].move_to(ev.to, _step_seconds() * ev.get("cost", MoveCosts.GRASS) / MoveCosts.GRASS)
 		&"WorkerLeft":
 			if _views.has(ev.worker_id):
 				_views[ev.worker_id].queue_free()

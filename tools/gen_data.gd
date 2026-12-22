@@ -56,20 +56,21 @@ func _initialize() -> void:
 		[_c(WorkplaceComponent, {slots = 1, tool_source = T, tool_atlas = Vector2i(10, 10)}),
 		 _c(RecipeComponent, {output = &"water", output_qty = 4, work_ticks = 12, keep_per_head = 4, keep_min = 20})])
 
-	# Tree: 0 sapling -> 1 young -> 2 mature (chop) -> 3 stump -> 0
+	# Tree: 0 sapling -> 1 young -> 2 mature (chop) -> 3 stump -> 0. Last arg: move cost
+	# (100 = grass): every node is walkable, just slow (spec §3.3, M10).
 	_node(&"tree", &"tree", 1, 20, &"wood", 3, [
-		_s(&"sapling", T, Vector2i(5, 1), N, 1, -2),
-		_s(&"young", T, Vector2i(4, 2), N, 2, -2),
-		_s(&"mature", T, Vector2i(4, 1), Vector2i(4, 0), -1, 3),
-		_s(&"stump", F, Vector2i(2, 3), N, 0, -2)])
+		_s(&"sapling", T, Vector2i(5, 1), N, 1, -2, 150),
+		_s(&"young", T, Vector2i(4, 2), N, 2, -2, 200),
+		_s(&"mature", T, Vector2i(4, 1), Vector2i(4, 0), -1, 3, 250),
+		_s(&"stump", F, Vector2i(2, 3), N, 0, -2, 125)])
 	# Berry bush: 0 ripe (pick) -> 1 picked -> 0
 	_node(&"berry_bush", &"bush", 1, 10, &"berries", 2, [
-		_s(&"ripe", F, Vector2i(6, 6), N, -1, 1),
-		_s(&"picked", F, Vector2i(3, 3), N, 0, -2)])
+		_s(&"ripe", F, Vector2i(6, 6), N, -1, 1, 200),
+		_s(&"picked", F, Vector2i(3, 3), N, 0, -2, 200)])
 	# Rock: 0 pile (break) -> 1 stones (break) -> removed. Finite.
 	_node(&"rock", &"rock", 0, 30, &"stone", 2, [
-		_s(&"pile", F, Vector2i(5, 7), N, -1, 1),
-		_s(&"stones", F, Vector2i(5, 6), N, -1, -1)])
+		_s(&"pile", F, Vector2i(5, 7), N, -1, 1, 333),
+		_s(&"stones", F, Vector2i(5, 6), N, -1, -1, 333)])
 
 	var carrot := CropDef.new()
 	carrot.id = &"carrot"
@@ -85,9 +86,10 @@ func _c(type: Script, props: Dictionary) -> Resource:
 	for k in props: r.set(k, props[k])
 	return r
 
-func _s(n: StringName, src: int, atlas: Vector2i, top: Vector2i, grow_to: int, harvest_to: int) -> NodeStage:
+func _s(n: StringName, src: int, atlas: Vector2i, top: Vector2i, grow_to: int, harvest_to: int, move_cost: int) -> NodeStage:
 	var s := NodeStage.new()
 	s.name = n; s.source = src; s.atlas = atlas; s.top_atlas = top; s.grow_to = grow_to; s.harvest_to = harvest_to
+	s.move_cost = move_cost
 	return s
 
 func _item(id: StringName, label: String, tags: Array[StringName], src: int, atlas: Vector2i) -> void:

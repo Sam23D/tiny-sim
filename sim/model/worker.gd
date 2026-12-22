@@ -25,6 +25,11 @@ var thirst_days: int = 0
 var homeless_days: int = 0
 ## Set by WorkerLeaving: no longer in the town, walking off the map.
 var leaving: bool = false
+## Movement (M10): points left after the last step, and the tick of that step. A new path
+## resets both, so MovementSystem can derive banked points without a per-tick event.
+## Not saved: jobs and paths restart on load.
+var move_progress: int = 0
+var last_step_tick: int = 0
 
 
 func _init(worker_id: int, owner_town: int, worker_name: String, worker_tint: Color, at: Vector2i) -> void:
