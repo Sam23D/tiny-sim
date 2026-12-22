@@ -1,13 +1,13 @@
 # tiny-sim
 
-Town-management sim (working title **Tiny Hamlet**). Godot 4.5.1, GL Compatibility, 320×180 pixel viewport. Kenney Tiny Farm + Tiny Town (CC0) under `assets/kenney/`. Godot MCP Pro 1.14.1 in `addons/godot_mcp/`.
+Town-management sim (working title **Tiny Hamlet**). Godot 4.5.1, GL Compatibility, 320×180 pixel viewport. Kenney Tiny Farm, Tiny Town and the Kenney Mini font (all CC0) under `assets/kenney/`. Godot MCP Pro 1.14.1 in `addons/godot_mcp/`.
 
 Living spec: `~/Documents/hermes_artifacts/tiny-sim-spec.md` (milestones, systems, asset map). Research: `tiny-sim-research.md` next to it.
 
 ## Layout
 
 ```
-sim/core/      LocalHost, SimClock, EventBus, CommandGateway, WorldState, SimRng
+sim/core/      LocalHost, SimClock, EventBus, CommandGateway, WorldState, SimRng, SaveGame (JSON snapshot)
 sim/commands/  command handlers (validate → events)
 sim/defs/      ItemDef, BuildingDef (+ components/), NodeDef, CropDef, Defs registry
 sim/model/     Town, Building, ResourceNode, Worker, Job, FieldTile, Pile
@@ -16,10 +16,13 @@ sim/systems/   Sleep, Construction, Gather, Farm, Haul, Housing, AutoFill, Job, 
 sim/map/       MapData, MapGen (seeded), NavGrid (AStarGrid2D)
 data/          .tres defs + world_tileset.tres (source 0 = Tiny Town, 1 = Tiny Farm)
 view/          WorldView, FieldsView (TileMapLayers), WorkersView/WorkerView, DayNight (read-only)
-ui/            TopBar, BuildMenu, BuildingPanel, JobsPanel, GoalsPanel, Toasts, Banner, theme
+ui/            TopBar, BuildMenu, BuildingPanel, WorkerPanel, JobsPanel, GoalsPanel, Toasts, Banner,
+               GameMenu, SettingsPanel, theme
+scripts/       main.gd, SaveService (slots, autosave, F5/F9), GameSettings (settings.cfg), dev/
+audio/         Sfx (event -> cue hooks; drop sounds in audio/sfx/)
 input/         ToolController (select/place/field/demolish + previews), GameHotkeys
-scenes/        main.tscn (game), dev/ (sandbox, defs gallery, debug overlay)
-tests/         headless tests
+scenes/        main.tscn (game), dev/ (sandbox, defs gallery, workers, construction, farming, day loop, perf)
+tests/         headless tests, bench_m4.gd (perf), mcp_playtest.sh
 tools/         gen_data.gd (regenerates data/*.tres)
 ```
 
@@ -34,10 +37,15 @@ Found the hamlet by finishing four goals (G panel): 3 houses, 6 field tiles harv
 | What | How |
 |---|---|
 | Game | F5, or `cli.js scene play --mode main` |
-| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m3.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log in test_m3 |
+| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m4.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log in test_m3 |
+| Perf bench | `godot --headless --path . -s tests/bench_m4.gd` → tick avg/p95/max with 60 workers (fails above 8 ms) |
+| Saves / settings | `user://saves/{quick,autosave}.json`, `user://settings.cfg` (Linux: `~/.local/share/godot/app_userdata/tiny-sim/`) |
 | MCP smoke playtest | open the editor, then `tests/mcp_playtest.sh` (set `MCP_CLI` if cli.js lives elsewhere) |
 | Workers dev | `scenes/dev/workers_dev.tscn`: main + DevSpawner placing a woodcutter, forager and quarry with workers assigned |
 | Day loop dev | `scenes/dev/day_loop_dev.tscn`: main with 120-tick days, a house, a forager (2) and a woodcutter (1): night, sleeping, eating, arrivals |
+| Construction dev | `scenes/dev/construction_dev.tscn`: woodcutter + granted goods + 4 blueprints for idle workers to build |
+| Farming dev | `scenes/dev/farming_dev.tscn`: farmhouse with 2 farmers, 12 fields, 120-tick days |
+| Perf dev | `scenes/dev/perf_dev.tscn`: 60 workers, every workplace, fields, auto-fill, 4×, F3 overlay on (FPS + sim ms/tick) |
 | Defs gallery | `scenes/dev/defs_gallery_dev.tscn`: every building stamp (red outline = door), node stage, item icon |
 
 Game controls:
@@ -50,6 +58,9 @@ Game controls:
 | F / X / B | field tool (Ctrl+drag erases) / demolish tool / hide the build bar |
 | J | jobs panel: [^] priority, [-] n/slots [+], Auto fill |
 | G | goals panel |
+| LMB on a worker | worker panel (job, carrying, home, hunger) |
+| F5 / F9 | quick save / quick load (autosave every dawn) |
+| F10, `=` button | pause menu: save, load, settings (window scale, fullscreen, volume, key remap), restart, quit |
 | WASD/arrows, wheel, MMB drag | pan, zoom 1×–4×, pan |
 | Space, 1/2/3 | pause, speed 1×/2×/4× |
 | F3 | debug overlay |
