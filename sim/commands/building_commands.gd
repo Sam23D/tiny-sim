@@ -100,7 +100,56 @@ static func blueprint_error(world: WorldState, def: BuildingDef, cell: Vector2i,
 		return err
 	if not town.can_afford(def.cost):
 		return &"cant_afford"
+	if seals_door(world, def, cell, town):
+		return &"seals_door"
 	return &""
+
+
+## True when a building at `cell` would cut the camp off from its own door or from any door
+## the camp can reach today (e.g. a farmhouse walling a house's doorstep into a pocket, where
+## villagers get stuck). Flood fill from the camp's doorstep; buildings and blueprints are
+## solid except their door cells; nodes and fields are passable (they only slow).
+static func seals_door(world: WorldState, def: BuildingDef, cell: Vector2i, town: Town) -> bool:
+	var hub: Building = world.buildings.get(town.hub_id)
+	if hub == null:
+		return false
+	var footprint := {}
+	for y in def.footprint.y:
+		for x in def.footprint.x:
+			footprint[cell + Vector2i(x, y)] = true
+	var new_door := cell + def.door
+	var before := _reach(world, hub.door_front(), {}, Vector2i(-1, -1))
+	var after := _reach(world, hub.door_front(), footprint, new_door)
+	if not after.has(new_door + Vector2i.DOWN):
+		return true
+	for b: Building in world.buildings.values():
+		if before.has(b.door_front()) and not after.has(b.door_front()):
+			return true
+	return false
+
+
+static func _reach(world: WorldState, start: Vector2i, extra_solid: Dictionary, extra_door: Vector2i) -> Dictionary:
+	var seen := {start: true}
+	var queue: Array[Vector2i] = [start]
+	var doors := {}
+	for b: Building in world.buildings.values():
+		doors[b.door_cell()] = true
+	var i := 0
+	while i < queue.size():
+		var c := queue[i]
+		i += 1
+		for d: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+			var n := c + d
+			if seen.has(n) or not world.map.in_bounds(n) or world.map.is_forest(n):
+				continue
+			if extra_solid.has(n) and n != extra_door:
+				continue
+			if world.building_at.has(n) and not doors.has(n):
+				continue
+			seen[n] = true
+			if not doors.has(n) and n != extra_door:  # doors are dead ends: you go in, not through
+				queue.append(n)
+	return seen
 
 
 ## Strict variant for finished buildings: nothing may be in the way.

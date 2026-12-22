@@ -393,7 +393,7 @@ func _test_save() -> void:
 	coop.dry_days = 1
 	coop.breed_days = 1
 	var data := host.save_state()
-	_check(int(data.version) == 3, "saves are version 3")
+	_check(int(data.version) >= 3, "saves are version 3+")
 	var back := LocalHost.new()
 	_check(back.load_state(JSON.parse_string(JSON.stringify(data))), "v3 loads through JSON")
 	var b: Building = back.world.buildings[coop.id]

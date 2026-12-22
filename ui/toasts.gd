@@ -56,9 +56,9 @@ func _on_event(ev: Dictionary) -> void:
 			if pen != null:
 				show_toast("A %s died of thirst" % pen.display_name.to_lower(), Kind.WARN)
 		&"GoalCompleted":
-			for goal: Dictionary in GoalSystem.GOALS:
-				if goal.id == ev.goal:
-					show_toast("Goal: %s" % goal.title, Kind.GOOD)
+			var i := GoalSystem.index_of(ev.step)
+			if i >= 0:
+				show_toast("Goal done: %s" % GoalSystem.STEPS[i].title, Kind.GOOD)
 		&"ItemsDropped":
 			if world.day != _storage_full_day:
 				_storage_full_day = world.day

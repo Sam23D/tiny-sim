@@ -3,8 +3,9 @@ class_name SaveGame
 ## restart idle and rebuild their work from state, so a loaded game is consistent but its
 ## future differs from the uninterrupted run. Map terrain is regenerated from the seed.
 
-## 2 (M10) adds walkways; 3 (M11) adds pen state on buildings. Older saves still load.
-const VERSION := 3
+## 2 (M10) adds walkways; 3 (M11) adds pen state on buildings; 4 (M13) replaces the goal
+## set with goal_step. Older saves still load (their goals map to a step).
+const VERSION := 4
 const OLDEST := 1
 
 
@@ -13,7 +14,7 @@ static func capture(world: WorldState, last_event_id: int) -> Dictionary:
 	for t: Town in world.towns.values():
 		towns.append({id = t.id, name = t.name, hub_id = t.hub_id, building_ids = t.building_ids,
 			worker_ids = t.worker_ids, job_order = t.job_order, auto_fill = t.auto_fill,
-			goals = _keys(t.goals), harvested = _cells(t.harvested_cells.keys()), founded = t.founded, lost = t.lost})
+			goal_step = t.goal_step, harvested = _cells(t.harvested_cells.keys()), founded = t.founded, lost = t.lost})
 	var buildings := []
 	for b: Building in world.buildings.values():
 		buildings.append({id = b.id, def = b.def_id, town_id = b.town_id, cell = _v(b.cell),
@@ -66,8 +67,7 @@ static func restore(data: Dictionary) -> WorldState:
 		t.job_order.assign(_ints(d.job_order))
 		t.auto_fill = d.auto_fill
 		t.autofill_dirty = d.auto_fill
-		for g in d.goals:
-			t.goals[StringName(g)] = true
+		t.goal_step = int(d.get("goal_step", -1))  # -1: pre-M13 save, mapped once buildings load
 		for c in d.harvested:
 			t.harvested_cells[_cell(c)] = true
 		t.founded = d.founded
@@ -113,6 +113,9 @@ static func restore(data: Dictionary) -> WorldState:
 		var wk := Walkway.new(_cell(d.cell), StringName(d.def), int(d.town_id), bool(d.built))
 		world.walkways[wk.cell] = wk
 	world.restore_indexes(int(data.next_id))
+	for t: Town in world.towns.values():
+		if t.goal_step < 0:  # pre-M13: founded stays founded, else the first step not met yet
+			t.goal_step = GoalSystem.STEPS.size() if t.founded else GoalSystem.first_unmet(world, t)
 	return world
 
 

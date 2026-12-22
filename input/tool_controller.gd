@@ -349,6 +349,8 @@ static func _reason_text(reason: StringName) -> String:
 			return "Door is blocked"
 		&"blocks_door":
 			return "Would block a door"
+		&"seals_door":
+			return "Would wall in a doorway"
 		&"on_field":
 			return "On a field"
 	return String(reason)

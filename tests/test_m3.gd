@@ -14,7 +14,6 @@ func _initialize() -> void:
 	_test_hunger_leaves()
 	_test_homeless_do_nothing()
 	_test_immigration()
-	_test_goals_g1_g4()
 	_test_scripted_win()
 	_test_restart()
 	_test_determinism()
@@ -189,32 +188,16 @@ func _test_immigration() -> void:
 	host.free()
 
 
-func _test_goals_g1_g4() -> void:
-	var host := _host(6)
-	var w := host.world
-	var town := w.first_town()
-	var reserved := {}
-	var goals := _count(host, &"GoalCompleted")
-	for i in 3:
-		_debug_place(host, &"house", reserved)
-	host.advance_ticks(1)
-	_check(town.goals.has(&"G1"), "G1 completes as soon as 3 houses stand")
-	_set_stock(host, &"berries", 70)
-	host.advance_ticks(DAY - w.time_of_day() - 1)
-	_check(not town.goals.has(&"G4"), "G4 waits for the rollover")
-	host.advance_ticks(1)
-	_check(town.goals.has(&"G4"), "G4 at dawn with 65 food left")
-	_check(goals.size() == 2 and not town.founded, "two goals, not founded yet")
-	host.free()
-
-
-## Exit criterion: a reasonable player wins in about 25-35 minutes at 1x (8-12 days).
+## Exit criterion: a reasonable player reaches 20 villagers (the last goal step) on day 16-24.
 func _test_scripted_win() -> void:
-	for map_seed in [11, 21]:
-		var result := _play_to_win(map_seed, 16)
+	# SEEDS=1,2,3 TRACE=1 runs more maps with the per-day and per-step log (the goal-steps probe).
+	var seeds: Array = Array(OS.get_environment("SEEDS").split(",")).map(func(s: String) -> int: return int(s)) \
+		if OS.has_environment("SEEDS") else [11, 21]
+	for map_seed: int in seeds:
+		var result := _play_to_win(map_seed, 30)
 		var day: int = result.day
-		_check(result.founded, "seed %d: town founded (day %d, goals %s)" % [map_seed, day, result.goals])
-		_check(day >= 7 and day <= 13, "seed %d: win on day %d, target 8-12" % [map_seed, day])
+		_check(result.founded, "seed %d: town founded (day %d, step %s)" % [map_seed, day, result.goals])
+		_check(day >= 16 and day <= 24, "seed %d: win on day %d, target 16-24 (20 villagers, M13)" % [map_seed, day])
 		print("  scripted win seed %d: day %d (%s)" % [map_seed, day, result.log])
 
 
@@ -223,8 +206,11 @@ func _play_to_win(map_seed: int, max_days: int) -> Dictionary:
 	var w := host.world
 	var town := w.first_town()
 	# Water (M9) shares storage, so the player adds a well early and a storehouse once stone flows.
+	# Then the goal steps (M13): a chicken coop and 10 houses for 20 beds, plus more wells and a
+	# forager as the hamlet grows (stone-free: the quarry crew moved to the farm).
 	var plan: Array[StringName] = [&"woodcutter", &"well", &"house", &"forager", &"house", &"house",
-		&"quarry", &"storehouse", &"farmhouse", &"house", &"house", &"forager"]
+		&"quarry", &"storehouse", &"farmhouse", &"house", &"house", &"forager", &"chicken_coop",
+		&"house", &"well", &"house", &"house", &"forager", &"house", &"house", &"well"]
 	var reserved := {}
 	var painted := false
 	var log := PackedStringArray()
@@ -234,11 +220,17 @@ func _play_to_win(map_seed: int, max_days: int) -> Dictionary:
 			if ev.type == &"WorkerLeaving":
 				print("    s%d d%d %s left: %s" % [map_seed, w.day, ev.name, ev.reason]))
 	var founded_day := -1
+	if OS.has_environment("TRACE"):
+		host.event_emitted.connect(func(ev: Dictionary) -> void:
+			if ev.type == &"GoalCompleted":
+				print("    s%d d%d step %d done: %s" % [map_seed, w.day, ev.index + 1, ev.step]))
 	for t in DAY * max_days:
 		if not plan.is_empty() and town.blueprint_count(w) == 0:
 			var def := Defs.building(plan[0])
 			if town.can_afford(def.cost):
 				var spot: Variant = _player_spot(w, plan[0], reserved)
+				if spot == null and OS.has_environment("TRACE"):
+					print("    s%d d%d no spot for %s" % [map_seed, w.day, plan[0]])
 				if spot != null:
 					_cmd(host, {type = &"PlaceBuilding", def_id = plan[0], cell = spot})
 					log.append("%s@d%d" % [plan[0], w.day])
@@ -247,36 +239,61 @@ func _play_to_win(map_seed: int, max_days: int) -> Dictionary:
 			for b: Building in w.buildings.values():
 				if b.def_id == &"farmhouse" and b.is_complete():
 					painted = true
-					# The player moves the quarry crew to the farm (stone needs are met by now).
+					# The player moves one quarrier to the farm (stone needs are mostly met by now).
 					for q: Building in w.buildings.values():
-						if q.def_id == &"quarry":
-							for i in q.workers.size():
-								_cmd(host, {type = &"UnassignWorker", building_id = q.id})
-								_cmd(host, {type = &"AssignWorker", building_id = b.id})
+						if q.def_id == &"quarry" and not q.workers.is_empty():
+							_cmd(host, {type = &"UnassignWorker", building_id = q.id})
+							_cmd(host, {type = &"AssignWorker", building_id = b.id})
 					var cells: Array[Vector2i] = []
 					for dy in range(-5, 6):
 						for dx in range(-5, 6):
 							cells.append(Vector2i(b.center()) + Vector2i(dx, dy))
 					_cmd(host, {type = &"PaintField", cells = cells})
-					# Keep only 8 fields: enough for G2 without starving the builders.
+					# Keep only 8 fields: enough for the harvest step without starving the builders.
 					var extra: Array[Vector2i] = []
 					for c: Vector2i in w.fields:
 						if w.fields.size() - extra.size() > 8:
 							extra.append(c)
 					if not extra.is_empty():
 						_cmd(host, {type = &"EraseField", cells = extra})
+		# Water is what limits a big hamlet (arrivals need 2 per head): when the dawn stock falls
+		# short, the player digs another well (at most one waiting).
+		if w.time_of_day() == 0 and town.amount(&"water") < 2 * town.worker_ids.size() and not plan.has(&"well") \
+				and town.blueprint_count(w) == 0 and town.worker_ids.size() >= 10:
+			plan.push_front(&"well")
+		# The next building needs stone nobody can quarry (the rocks in reach are gone): the
+		# player opens a quarry where rocks are left.
+		if w.time_of_day() == 0 and not plan.is_empty() and plan[0] != &"quarry" and town.blueprint_count(w) == 0 \
+				and town.amount(&"stone") < int(Defs.building(plan[0]).cost.get(&"stone", 0)) \
+				and w.buildings.values().all(func(q: Building) -> bool: return q.def_id != &"quarry" or (q.is_complete() and not JobSystem.has_work(w, q))) \
+				and w.buildings.values().filter(func(q: Building) -> bool: return q.def_id == &"quarry").size() < 3:
+			plan.push_front(&"quarry")
+		# Still can't afford the next one: build the first stone-free thing that is affordable
+		# meanwhile (it mustn't spend the stone the next one is waiting for).
+		if w.time_of_day() == 0 and not plan.is_empty() and town.blueprint_count(w) == 0 \
+				and not town.can_afford(Defs.building(plan[0]).cost):
+			for i in range(1, plan.size()):
+				var c: Dictionary = Defs.building(plan[i]).cost
+				if not c.has(&"stone") and town.can_afford(c):
+					plan.push_front(plan.pop_at(i))
+					break
 		host.advance_ticks(1)
 		if w.time_of_day() == 0 and OS.has_environment("TRACE"):
-			print("    s%d d%d pop %d idle %d homeless %d food %d water %d wood %d stone %d goals %s fields %d harvested %d" % [map_seed, w.day,
+			print("    s%d d%d pop %d idle %d homeless %d food %d water %d wood %d stone %d step %d fields %d harvested %d" % [map_seed, w.day,
 				town.worker_ids.size(), town.idle_count(w), town.homeless_count(w), town.food(), town.amount(&"water"),
-				town.amount(&"wood"), town.amount(&"stone"), town.goals.keys(), w.fields.size(), town.harvested_cells.size()])
+				town.amount(&"wood"), town.amount(&"stone"), town.goal_step, w.fields.size(), town.harvested_cells.size()])
+			var bps := PackedStringArray()
+			for b: Building in w.buildings.values():
+				if not b.is_complete():
+					bps.append("%s(%s)" % [b.def_id, ConstructionSystem.stage_of(w, b)])
+			print("      next %s, blueprints %s, beds free %d, storage %d/%d" % [plan.slice(0, 2), bps, town.free_beds(w), town.used(), town.capacity])
 		if town.founded:
 			founded_day = w.day
 			break
 		if town.lost:
 			break
 	var result := {founded = town.founded, day = founded_day if founded_day > 0 else w.day,
-		goals = town.goals.keys(), log = " ".join(log), pop = town.worker_ids.size(), food = town.food()}
+		goals = town.goal_step, log = " ".join(log), pop = town.worker_ids.size(), food = town.food()}
 	host.free()
 	return result
 
@@ -285,8 +302,32 @@ func _play_to_win(map_seed: int, max_days: int) -> Dictionary:
 ## DevSpawner keeps around earlier picks leaves no room (the 3x6 storehouse eats a lot), try
 ## again without it: placement rules (overlap, blocked doors) still apply.
 func _player_spot(w: WorldState, def_id: StringName, reserved: Dictionary) -> Variant:
-	var spot: Variant = DevSpawner.best_spot(w, def_id, reserved)
-	return spot if spot != null else DevSpawner.best_spot(w, def_id, {})
+	var def := Defs.building(def_id)
+	var town := w.first_town()
+	for spot: Variant in [DevSpawner.best_spot(w, def_id, reserved), DevSpawner.best_spot(w, def_id, {})]:
+		if spot != null and BuildingCommands.blueprint_error(w, def, spot, town) == &"":
+			return spot
+	return _nearest_free(w, def_id)
+
+
+## Last resort for a crowded centre (20 villagers need ~10 houses): the valid spot nearest the
+## camp, ring by ring, like a player building further out.
+func _nearest_free(w: WorldState, def_id: StringName) -> Variant:
+	var def := Defs.building(def_id)
+	var town := w.first_town()
+	var camp: Building = w.buildings[town.hub_id]
+	for r in range(2, 40):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var cell := camp.cell + Vector2i(dx, dy)
+				if BuildingCommands.blueprint_error(w, def, cell, town) != &"":
+					continue
+				var door := cell + def.door + Vector2i(0, 1)  # the cell in front of the door
+				if w.is_walkable(door) and w.nav.steps(camp.door_front(), door) != null:
+					return cell
+	return null
 
 
 func _test_restart() -> void:

@@ -15,9 +15,9 @@ var job_order: Array[int] = []
 var auto_fill: bool = false
 ## Set by events that should trigger an auto-fill pass; cleared by AutoFillApplied.
 var autofill_dirty: bool = false
-## Goal id -> true once completed (GoalSystem.GOALS).
-var goals: Dictionary = {}
-## Field cells harvested at least once (goal G2).
+## Index of the current goal step (GoalSystem.STEPS); STEPS.size() once founded.
+var goal_step: int = 0
+## Field cells harvested at least once (the harvest step).
 var harvested_cells: Dictionary = {}
 var founded: bool = false
 var lost: bool = false

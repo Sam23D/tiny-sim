@@ -297,7 +297,7 @@ func apply(ev: Dictionary) -> void:
 		&"WorkerLeft":
 			workers.erase(ev.worker_id)
 		&"GoalCompleted":
-			towns[ev.town_id].goals[ev.goal] = true
+			(towns[ev.town_id] as Town).goal_step = int(ev.index) + 1
 		&"TownFounded":
 			towns[ev.town_id].founded = true
 		&"TownLost":

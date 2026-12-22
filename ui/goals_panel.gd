@@ -1,25 +1,19 @@
 class_name GoalsPanel
 extends PanelContainer
-## The four MVP goals with progress. G toggles. Read-only.
-
-## Short row labels, same order as GoalSystem.GOALS.
-const LABELS := ["Houses", "Fields harvested", "Villagers", "Food at dawn"]
+## The current goal step with progress. G toggles. Read-only.
 
 @export var host: LocalHost
 
-var _rows: Array[Label] = []
+var _row: Label
 var _dirty := true
 
 @onready var _list: VBoxContainer = %Rows
 
 
 func _ready() -> void:
-	for i in GoalSystem.GOALS.size():
-		var label := Label.new()
-		label.mouse_filter = Control.MOUSE_FILTER_PASS
-		label.tooltip_text = "%s: %s" % [GoalSystem.GOALS[i].title, GoalSystem.GOALS[i].hint]
-		_list.add_child(label)
-		_rows.append(label)
+	_row = Label.new()
+	_row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_list.add_child(_row)
 	host.event_emitted.connect(func(_ev: Dictionary) -> void: _dirty = true)
 
 
@@ -35,10 +29,9 @@ func _process(_delta: float) -> void:
 	_dirty = false
 	var world := host.world
 	var town := world.first_town()
-	for i in _rows.size():
-		var goal: Dictionary = GoalSystem.GOALS[i]
-		var done := town.goals.has(goal.id)
-		var target: int = goal.target
-		var value: int = target if done else mini(GoalSystem.progress(world, town, goal), target)
-		_rows[i].text = "%s %d/%d" % [LABELS[i], value, target]
-		_rows[i].theme_type_variation = &"LabelGood" if done else &"Label"
+	var step := GoalSystem.current(town)
+	if step.is_empty():
+		_row.text = "Hamlet founded"
+		return
+	_row.text = "%s %d/%d" % [step.title, mini(GoalSystem.progress(world, town, step), step.target), step.target]
+	_row.tooltip_text = step.hint
