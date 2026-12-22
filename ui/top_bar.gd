@@ -54,9 +54,15 @@ func _refresh() -> void:
 		if w.thirst_days > 0:
 			thirsty += 1
 	var idle := town.idle_count(world)
-	_stock.tooltip_text = "Villagers: %d assigned, %d idle, %d homeless, %d hungry, %d thirsty\nFood: berries %d, carrots %d\nWater: %d (%d drink at dawn)\nFree beds: %d%s" % [
-		pop - idle, idle, homeless, hungry, thirsty, town.amount(&"berries"), town.amount(&"carrot"), water, pop,
-		town.free_beds(world), "\nNight: workers sleep" if world.is_night() else ""]
-	# Gold when someone already suffers, or when tomorrow's dawn won't have water for everyone.
-	var warn := homeless > 0 or hungry > 0 or thirsty > 0 or water < pop
+	var animals_drink := RanchSystem.daily_water(world, town)
+	var troughs := 0
+	for bid in town.building_ids:
+		troughs += (world.buildings[bid] as Building).trough
+	var animals_line := "\nAnimals drink %d a day (troughs hold %d)" % [animals_drink, troughs] if animals_drink > 0 else ""
+	_stock.tooltip_text = "Villagers: %d assigned, %d idle, %d homeless, %d hungry, %d thirsty\nFood: berries %d, carrots %d, eggs %d, milk %d\nWater: %d (%d drink at dawn)%s\nFree beds: %d%s" % [
+		pop - idle, idle, homeless, hungry, thirsty, town.amount(&"berries"), town.amount(&"carrot"), town.amount(&"egg"),
+		town.amount(&"milk"), water, pop, animals_line, town.free_beds(world), "\nNight: workers sleep" if world.is_night() else ""]
+	# Gold when someone already suffers, or when tomorrow's dawn won't have water for everyone
+	# (villagers from storage; animals from troughs, refilled from storage).
+	var warn := homeless > 0 or hungry > 0 or thirsty > 0 or water < pop or water + troughs < pop + animals_drink
 	_stock.theme_type_variation = &"HudWarn" if warn else &"HudLabel"

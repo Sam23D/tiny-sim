@@ -3,7 +3,7 @@ extends SceneTree
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
 ## toasts), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
-## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay),
+## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens),
 ## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
 
@@ -121,6 +121,34 @@ func _run() -> void:
 	await _shot(out, "walkways_speed")
 	overlay.visible = false
 	tools.set_mode(ToolController.Mode.SELECT)
+
+	# Ranch (M11): a coop with 5 chickens and water, a pasture with 3 cows and a dry trough,
+	# the coop's panel open.
+	var pens := {}
+	for def_id: StringName in [&"chicken_coop", &"cow_pasture"]:
+		var pid := w.peek_id()
+		host.submit({type = &"DebugPlaceBuilding", def_id = def_id, cell = DevSpawner.best_spot(w, def_id, {})})
+		host.advance_ticks(0)
+		pens[def_id] = w.buildings.get(pid)
+	var coop: Building = pens[&"chicken_coop"]
+	var pasture: Building = pens[&"cow_pasture"]
+	if coop != null and pasture != null:
+		coop.animals = 5
+		coop.trough = 9
+		coop.produce = 3
+		pasture.animals = 3
+		host.submit({type = &"DebugGrant", items = {&"wood": 1}})  # any event: views resync
+		host.advance_ticks(0)
+		var animals_view: AnimalsView = main.get_node("WorldView/Animals")
+		animals_view.redraw()
+		tools.select(coop.id)
+		var cam: Camera2D = main.get_node("Camera")
+		var keep_pos := cam.position
+		cam.position = Vector2((coop.cell + pasture.cell) * 8) + Vector2(40, 40)
+		await _frames(30)  # let them wander a little
+		await _shot(out, "ranch")
+		cam.position = keep_pos
+		tools.select(-1)
 
 	var menu: GameMenu = ui.get_node("GameMenu")
 	menu.open()

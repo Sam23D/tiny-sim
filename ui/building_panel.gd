@@ -48,6 +48,8 @@ func _refresh() -> void:
 		_status.text = ConstructionSystem.stage_of(world, b)
 	elif def.get_component(RecipeComponent) != null:
 		_status.text = ProductionSystem.status(world, b)
+	elif def.get_component(AnimalPenComponent) != null:
+		_status.text = RanchSystem.status(world, b)
 	elif workplace != null:
 		_status.text = "Working" if JobSystem.has_work(world, b) else "Nothing to do"
 	else:
@@ -77,12 +79,33 @@ func _refresh() -> void:
 		goods = "%s (%d/%d)" % [", ".join(parts), b.stored_total(), b.stored_total() + b.free_capacity()]
 	elif def.get_component(FarmComponent) != null and b.is_complete():
 		goods = "Fields %d (F to paint)" % FarmSystem.field_count(world, b)
+	var pen := def.get_component(AnimalPenComponent) as AnimalPenComponent
+	_goods.theme_type_variation = &"Label"
+	if pen != null and b.is_complete():
+		goods = pen_lines(b)
+		if b.animals > 0 and b.trough < RanchSystem.daily_need(b):
+			_goods.theme_type_variation = &"LabelWarn"  # tomorrow's dawn falls short
 	_goods.text = goods
 	_goods.visible = goods != ""
 
 	var is_hub: bool = b.id == (world.towns[b.town_id] as Town).hub_id
 	_remove.visible = not is_hub
 	_remove.text = "Demolish" if b.is_complete() else "Cancel"
+
+
+## "Chickens 4/6 (next in 1 day)\nTrough 7/12 water\nEggs waiting 3/12".
+static func pen_lines(b: Building) -> String:
+	var pen := b.def().get_component(AnimalPenComponent) as AnimalPenComponent
+	var animal := Defs.animal(pen.animal)
+	var herd := "%s %d/%d" % [animal.plural, b.animals, pen.capacity]
+	if b.animals >= 2 and b.animals < pen.capacity:
+		var left := maxi(animal.breed_days - b.breed_days, 1)
+		herd += " (next in %d day%s)" % [left, "" if left == 1 else "s"]
+	var product := Defs.item(animal.product).display_name
+	if animal.product == &"egg":
+		product += "s"
+	return "%s\nTrough %d/%d water (%d a day)\n%s waiting %d/%d" % [herd, b.trough, pen.trough_capacity,
+		RanchSystem.daily_need(b), product, b.produce, pen.nest_capacity]
 
 
 func _on_remove() -> void:

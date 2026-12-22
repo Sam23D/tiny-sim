@@ -26,6 +26,7 @@
 [ext_resource type="Script" path="res://audio/sfx.gd" id="24_sfx"]
 [ext_resource type="PackedScene" path="res://ui/blueprint_menu.tscn" id="25_blueprints"]
 [ext_resource type="Script" path="res://scripts/dev/speed_overlay.gd" id="26_speed"]
+[ext_resource type="Script" path="res://view/animals_view.gd" id="27_animals"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -72,6 +73,10 @@ tile_set = ExtResource("4_tiles")
 
 [node name="Buildings" type="TileMapLayer" parent="WorldView"]
 tile_set = ExtResource("4_tiles")
+
+[node name="Animals" type="Node2D" parent="WorldView" node_paths=PackedStringArray("host")]
+script = ExtResource("27_animals")
+host = NodePath("../../LocalHost")
 
 [node name="Workers" type="Node2D" parent="WorldView" node_paths=PackedStringArray("host", "tools")]
 y_sort_enabled = true

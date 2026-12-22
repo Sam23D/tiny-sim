@@ -24,6 +24,7 @@ func _run() -> void:
 	_test_eggs_are_food()
 	_test_well_reserve()
 	_test_save()
+	await _test_ui()
 	for f in _failures:
 		printerr("FAIL: " + f)
 	print("M11 tests: %s" % ("PASS" if _failures.is_empty() else "%d failed" % _failures.size()))
@@ -282,6 +283,105 @@ func _test_well_reserve() -> void:
 	_check(ProductionSystem.reserve(w, town, recipe) == after + 4, "2 cows add 4")
 	pasture.animals = 0
 	host.free()
+
+
+# --- UI ---
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _test_ui() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await _frames(3)
+	var host: LocalHost = main.get_node("LocalHost")
+	var w := host.world
+	w.speed = 0
+	var ui := main.get_node("UI")
+	var tools: ToolController = main.get_node("Tools")
+	var menu: BlueprintMenu = ui.get_node("BlueprintMenu")
+	var toasts: Toasts = ui.get_node("Toasts")
+
+	# Blueprint menu: a Ranching tab with both pens.
+	menu.open()
+	menu.select_tab(&"ranching")
+	await _frames(2)
+	_check(menu.row_button(&"chicken_coop").is_visible_in_tree() and menu.row_button(&"cow_pasture").is_visible_in_tree(), "Ranching tab lists both pens")
+	_check((menu.get_node("%Facts") as Label).text == "5x4, 1 worker, up to 6 chickens", "coop facts (%s)" % (menu.get_node("%Facts") as Label).text)
+	menu.close()
+
+	# Building panel lines for a coop.
+	var coop := _debug_place(host, &"chicken_coop")
+	tools.select(coop.id)
+	await _frames(2)
+	var panel: Control = ui.get_node("BuildingPanel")
+	var goods: Label = panel.get_node("%Goods")
+	_check(goods.text == "Chickens 2/6 (next in 2 days)\nTrough 0/12 water (2 a day)\nEggs waiting 0/12", "pen lines (%s)" % goods.text)
+	_check(goods.theme_type_variation == &"LabelWarn", "an empty trough warns")
+	_check((panel.get_node("%Status") as Label).text == "No rancher", "status: no rancher (%s)" % (panel.get_node("%Status") as Label).text)
+
+	# Animals drawn inside the fence; the trough shows water once filled.
+	var view: AnimalsView = main.get_node("WorldView/Animals")
+	_check(view.animal_count(coop.id) == 2, "2 chicken sprites (%d)" % view.animal_count(coop.id))
+	var inside := AnimalsView.interior(coop)
+	var sprites := view.get_children().filter(func(s: Node) -> bool: return s is Sprite2D and (s as Sprite2D).region_rect.position == Vector2(2 * 16, 10 * 16))
+	_check(sprites.size() == 2 and sprites.all(func(s: Sprite2D) -> bool: return inside.has_point(s.position)), "chickens stand inside the fence")
+	_check(not view.trough_full(coop.id), "empty trough art")
+
+	# A rancher fills the trough: job text, art, warning clears.
+	_cmd(host, {type = &"AssignWorker", building_id = coop.id})
+	var rancher: Worker = w.workers[coop.workers[0]]
+	tools.select_worker(rancher.id)
+	w.speed = 1
+	var seen_fill := false
+	for i in 120:
+		host.advance_ticks(1)
+		if rancher.job != null and rancher.job.kind == Job.Kind.TEND:
+			seen_fill = seen_fill or WorkerPanel.job_text(w, rancher) == "Filling the trough"
+		if coop.trough >= 5:
+			break
+	w.speed = 0
+	await _frames(2)
+	_check(seen_fill, "worker panel: Filling the trough")
+	_check(view.trough_full(coop.id), "trough art shows water")
+	tools.select(coop.id)
+	await _frames(2)
+	_check(goods.theme_type_variation == &"Label", "warning clears once the trough covers tomorrow")
+
+	# Birth and loss: sprites follow, toasts say so.
+	coop.trough = 12
+	coop.breed_days = 1
+	_to_dawn(host)
+	await _frames(2)
+	_check(view.animal_count(coop.id) == 3, "a hatched chick appears (%d)" % view.animal_count(coop.id))
+	var texts := func() -> Array: return toasts._toasts.map(func(t: Dictionary) -> String: return t.text)
+	_check(texts.call().has("A chick hatched"), "toast: A chick hatched (%s)" % [texts.call()])
+	_cmd(host, {type = &"UnassignWorker", building_id = coop.id})
+	coop.trough = 0
+	coop.dry_days = 1
+	_to_dawn(host)
+	await _frames(2)
+	_check(view.animal_count(coop.id) == 2, "a lost chicken disappears (%d)" % view.animal_count(coop.id))
+	_check(texts.call().has("A chicken died of thirst") and texts.call().has("The chickens are thirsty"), "toasts: thirst and loss (%s)" % [texts.call()])
+
+	# Top bar: animals' water counts toward the warning.
+	var stock: Label = ui.get_node("TopBar").get_node("%Stock")
+	_set_stock(host, &"water", w.first_town().worker_ids.size())  # enough for villagers only
+	coop.trough = 0
+	host.advance_ticks(0)
+	_cmd(host, {type = &"DebugGrant", items = {&"wood": 1}})
+	await _frames(2)
+	_check(stock.theme_type_variation == &"HudWarn", "top bar warns when troughs + storage can't water everyone")
+	_check(stock.tooltip_text.contains("Animals drink 2 a day"), "tooltip lists the animals' water")
+
+	# Demolish: sprites go.
+	_cmd(host, {type = &"Demolish", building_id = coop.id})
+	await _frames(2)
+	_check(view.animal_count(coop.id) == 0, "demolished pen: no sprites")
+	main.queue_free()
+	await _frames(1)
 
 
 func _test_save() -> void:

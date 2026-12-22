@@ -43,6 +43,18 @@ func _on_event(ev: Dictionary) -> void:
 			var b: Building = world.buildings.get(ev.building_id)
 			if b != null:
 				show_toast("%s built" % b.def().display_name)
+		&"AnimalBorn":
+			var pen := _pen_animal(world, ev.building_id)
+			if pen != null:
+				show_toast(pen.birth_text, Kind.GOOD)
+		&"PenThirsty":
+			var pen := _pen_animal(world, ev.building_id)
+			if pen != null:
+				show_toast("The %s are thirsty" % pen.plural.to_lower(), Kind.WARN)
+		&"AnimalLost":
+			var pen := _pen_animal(world, ev.building_id)
+			if pen != null:
+				show_toast("A %s died of thirst" % pen.display_name.to_lower(), Kind.WARN)
 		&"GoalCompleted":
 			for goal: Dictionary in GoalSystem.GOALS:
 				if goal.id == ev.goal:
@@ -55,6 +67,12 @@ func _on_event(ev: Dictionary) -> void:
 			var town := world.first_town()
 			if town.blueprint_count(world) > 0 and town.idle_count(world) == 0:
 				show_toast("No builders free", Kind.WARN)
+
+
+static func _pen_animal(world: WorldState, building_id: int) -> AnimalDef:
+	var b: Building = world.buildings.get(building_id)
+	var pen := b.def().get_component(AnimalPenComponent) as AnimalPenComponent if b != null else null
+	return Defs.animal(pen.animal) if pen != null else null
 
 
 func show_toast(text: String, kind: Kind = Kind.INFO) -> void:

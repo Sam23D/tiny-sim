@@ -93,4 +93,8 @@ static func job_text(world: WorldState, w: Worker) -> String:
 			if recipe == null:
 				return "Working"
 			return "Drawing water" if recipe.output == &"water" else "Making %s" % Defs.item(recipe.output).display_name.to_lower()
+		Job.Kind.TEND:
+			if job.item == &"water":
+				return "Filling the trough"
+			return "Collecting %s" % ("eggs" if job.item == &"egg" else Defs.item(job.item).display_name.to_lower())
 	return "Idle"
