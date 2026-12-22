@@ -3,7 +3,7 @@ extends SceneTree
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
 ## toasts), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
-## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage (camp panel),
+## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage (camp panel), goals / goals_coop / goals_founded (goal steps),
 ## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
 
@@ -150,6 +150,18 @@ func _run() -> void:
 		cam.position = keep_pos
 		tools.select(-1)
 
+	# Goal steps (M13): 3 houses (1x picture, one step ticked), the coop (½ scale), founded.
+	var gtown := w.first_town()
+	for pair: Array in [[4, "goals"], [9, "goals_coop"], [12, "goals_founded"]]:
+		gtown.goal_step = pair[0]  # fixture
+		gtown.founded = pair[0] >= GoalSystem.STEPS.size()
+		host.submit({type = &"DebugGrant", items = {&"berries": 1}})
+		host.advance_ticks(0)
+		await _frames(3)
+		await _shot(out, pair[1])
+	gtown.goal_step = 0
+	gtown.founded = false
+
 	# Storage panel (M12): the camp with every good, hovering the berries row.
 	var hub: Building = w.buildings[w.first_town().hub_id]
 	var stock := {&"wood": 42, &"stone": 12, &"berries": 30, &"carrot": 18, &"egg": 9, &"milk": 6, &"water": 25}
@@ -174,7 +186,7 @@ func _run() -> void:
 	settings.visible = false
 
 	var banner: Banner = ui.get_node("Banner")
-	banner._show("Hamlet founded!", "All four goals done on day 9 with 10 villagers.", true)
+	banner._show("Hamlet founded!", "20 villagers call it home on day 19.", true)
 	await _frames(4)
 	await _shot(out, "banner")
 	main.queue_free()

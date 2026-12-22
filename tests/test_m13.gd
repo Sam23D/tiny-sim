@@ -19,6 +19,7 @@ func _run() -> void:
 	_test_harvest_and_population()
 	_test_save()
 	_test_sealed_doors()
+	await _test_panel()
 	for f in _failures:
 		printerr("FAIL: " + f)
 	print("M13 tests: %s" % ("PASS" if _failures.is_empty() else "%d failed" % _failures.size()))
@@ -178,6 +179,95 @@ func _test_sealed_doors() -> void:
 	var free: Variant = DevSpawner.best_spot(w, &"house", {})
 	_check(free != null and not BuildingCommands.seals_door(w, house_def, free, town), "an open spot doesn't seal anything")
 	host.free()
+
+
+# --- UI ---
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _test_panel() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await _frames(3)
+	var host: LocalHost = main.get_node("LocalHost")
+	var w := host.world
+	w.speed = 0
+	var town := w.first_town()
+	var ui := main.get_node("UI")
+	var tools: ToolController = main.get_node("Tools")
+	var panel: GoalsPanel = ui.get_node("GoalsPanel")
+	var menu: BlueprintMenu = ui.get_node("BlueprintMenu")
+	var title: Label = panel.get_node("%StepTitle")
+	var count: Label = panel.get_node("%StepCount")
+	var progress: Label = panel.get_node("%Progress")
+	var build: Button = panel.get_node("%Build")
+	var base: TileMapLayer = panel.get_node("%PreviewBase")
+	_check(title.text == "Build a Woodcutter" and count.text == "Step 1 of 12" and progress.text == "0/1", "step 1 shown (%s, %s, %s)" % [title.text, count.text, progress.text])
+	_check(base.get_used_cells().size() == 9, "the woodcutter's 3x3 stamp is drawn (%d cells)" % base.get_used_cells().size())
+	var history: Array = panel.get_node("%History").get_children().filter(func(l: Label) -> bool: return l.text != "")
+	_check(history.is_empty(), "no finished steps yet")
+
+	# Build: affordable -> starts placing the woodcutter.
+	build.pressed.emit()
+	await _frames(1)
+	_check(tools.mode == ToolController.Mode.PLACE and tools.def_id == &"woodcutter", "Build starts placing the step's building")
+	tools.set_mode(ToolController.Mode.SELECT)
+
+	# Finish it: flash, next step, history.
+	_place(host, &"woodcutter", {})
+	host.advance_ticks(1)
+	await _frames(2)
+	_check(panel.flashing() and title.theme_type_variation == &"LabelGood", "a finished step flashes green")
+	_check(title.text == "Dig a Well" and count.text == "Step 2 of 12", "step 2 slides in (%s)" % title.text)
+	history = panel.get_node("%History").get_children().filter(func(l: Label) -> bool: return l.text != "")
+	_check(history.size() == 1 and (history[0] as Label).text == "Build a Woodcutter", "step 1 ticked above")
+	await create_timer(1.2).timeout
+	_check(not panel.flashing() and title.theme_type_variation == &"Label", "the flash ends")
+
+	# Build when it can't be afforded: opens the blueprint menu on the step's tab and building.
+	var camp: Building = w.buildings[town.hub_id]
+	camp.storage[&"wood"] = 0  # fixture
+	town.recompute(w)
+	town.goal_step = 6  # storehouse
+	host.submit({type = &"DebugGrant", items = {&"berries": 1}})
+	host.advance_ticks(0)
+	await _frames(2)
+	build.pressed.emit()
+	await _frames(2)
+	_check(menu.visible and menu.current_tab == &"storage", "unaffordable: the menu opens on the Storage tab (%s)" % menu.current_tab)
+	_check((menu.get_node("%Name") as Label).text == "Storehouse", "and previews the storehouse")
+	menu.close()
+
+	# Same size and place for every step; clear of the building panel.
+	var size0 := panel.size
+	var pos0 := panel.global_position
+	var drift := []
+	for i in GoalSystem.STEPS.size() + 1:
+		town.goal_step = i
+		if i == GoalSystem.STEPS.size():
+			town.founded = true
+		host.submit({type = &"DebugGrant", items = {&"berries": 1}})
+		host.advance_ticks(0)
+		await _frames(2)
+		if panel.size != size0 or panel.global_position != pos0:
+			drift.append("%d %s" % [i, panel.size])
+		var r := panel.get_global_rect()
+		if not Rect2(Vector2.ZERO, Vector2(640, 360)).encloses(r):
+			drift.append("%d off screen" % i)
+		if base.get_used_cells().is_empty():
+			drift.append("%d no picture" % i)
+	_check(panel.size.y <= 132, "short enough to clear the storage list (%d)" % panel.size.y)
+	_check(drift.is_empty(), "panel keeps its size and place through all steps (%s, %s)" % [size0, drift])
+	_check(title.text == "Hamlet founded" and not build.visible and count.text == "All 12 steps done", "founded state (%s)" % title.text)
+	var bp: Control = ui.get_node("BuildingPanel")
+	tools.select(camp.id)
+	await _frames(3)
+	_check(not panel.get_global_rect().intersects(bp.get_global_rect()), "clear of the building panel (%s vs %s)" % [panel.get_global_rect(), bp.get_global_rect()])
+	main.queue_free()
+	await _frames(1)
 
 
 func _test_save() -> void:

@@ -1,12 +1,13 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://ui/goals_panel.gd" id="1_panel"]
+[ext_resource type="TileSet" path="res://data/world_tileset.tres" id="2_tiles"]
 
 [node name="GoalsPanel" type="PanelContainer"]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -106.0
+offset_left = -154.0
 offset_top = 24.0
 offset_right = -2.0
 offset_bottom = 24.0
@@ -14,11 +15,65 @@ grow_horizontal = 0
 script = ExtResource("1_panel")
 
 [node name="Box" type="VBoxContainer" parent="."]
-theme_override_constants/separation = 0
+theme_override_constants/separation = 1
 
 [node name="Title" type="Label" parent="Box"]
+unique_name_in_owner = true
 text = "Goals (G)"
 
-[node name="Rows" type="VBoxContainer" parent="Box"]
+[node name="History" type="VBoxContainer" parent="Box"]
 unique_name_in_owner = true
 theme_override_constants/separation = 0
+
+[node name="Current" type="HBoxContainer" parent="Box"]
+unique_name_in_owner = true
+theme_override_constants/separation = 4
+
+[node name="Preview" type="Control" parent="Box/Current"]
+unique_name_in_owner = true
+clip_contents = true
+custom_minimum_size = Vector2(48, 48)
+mouse_filter = 2
+
+[node name="PreviewBase" type="TileMapLayer" parent="Box/Current/Preview"]
+unique_name_in_owner = true
+tile_set = ExtResource("2_tiles")
+
+[node name="PreviewTop" type="TileMapLayer" parent="Box/Current/Preview"]
+unique_name_in_owner = true
+tile_set = ExtResource("2_tiles")
+
+[node name="Text" type="VBoxContainer" parent="Box/Current"]
+custom_minimum_size = Vector2(86, 0)
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="StepTitle" type="Label" parent="Box/Current/Text"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(86, 26)
+autowrap_mode = 3
+
+[node name="Hint" type="Label" parent="Box/Current/Text"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(86, 39)
+theme_type_variation = &"LabelMuted"
+autowrap_mode = 3
+
+[node name="Bottom" type="HBoxContainer" parent="Box/Current/Text"]
+custom_minimum_size = Vector2(0, 18)
+
+[node name="Progress" type="Label" parent="Box/Current/Text/Bottom"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "0/1"
+
+[node name="Build" type="Button" parent="Box/Current/Text/Bottom"]
+unique_name_in_owner = true
+focus_mode = 0
+theme_type_variation = &"SmallButton"
+text = "Build"
+
+[node name="StepCount" type="Label" parent="Box"]
+unique_name_in_owner = true
+theme_type_variation = &"LabelMuted"
+text = "Step 1 of 12"

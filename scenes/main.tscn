@@ -149,8 +149,10 @@ blueprints = NodePath("../BlueprintMenu")
 host = NodePath("../../LocalHost")
 tools = NodePath("../../Tools")
 
-[node name="GoalsPanel" parent="UI" node_paths=PackedStringArray("host") instance=ExtResource("16_goals")]
+[node name="GoalsPanel" parent="UI" node_paths=PackedStringArray("host", "tools", "menu") instance=ExtResource("16_goals")]
 host = NodePath("../../LocalHost")
+tools = NodePath("../../Tools")
+menu = NodePath("../BlueprintMenu")
 
 [node name="Toasts" parent="UI" node_paths=PackedStringArray("host") instance=ExtResource("17_toasts")]
 host = NodePath("../../LocalHost")
