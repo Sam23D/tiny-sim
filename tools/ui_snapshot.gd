@@ -3,7 +3,7 @@ extends SceneTree
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
 ## toasts), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
-## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage (camp panel), goals / goals_coop / goals_founded (goal steps),
+## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage (camp panel), goals / goals_coop / goals_founded (goal steps), tips (rule tips),
 ## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
 
@@ -22,6 +22,8 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
+	# Never mark the player's rule tips as seen (or touch their settings) from a snapshot run.
+	(main.get_node("Settings") as GameSettings).path = "user://settings_snapshot.cfg"
 	await _frames(WARMUP)
 	var host: LocalHost = main.get_node("LocalHost")
 	var tools: ToolController = main.get_node("Tools")
@@ -149,6 +151,15 @@ func _run() -> void:
 		await _shot(out, "ranch")
 		cam.position = keep_pos
 		tools.select(-1)
+
+	# Rule tips (M14): two first-time tips and a short line.
+	toasts.clear()
+	toasts.show_toast("Mara moved in")
+	toasts.show_toast("Nobody moved in: no free bed", Toasts.Kind.INFO, RuleTips.TIPS[&"arrival_bed"])
+	toasts.show_toast("5 went hungry: no food left", Toasts.Kind.WARN, RuleTips.TIPS[&"food"])
+	await _frames(3)
+	await _shot(out, "tips")
+	toasts.clear()
 
 	# Goal steps (M13): 3 houses (1x picture, one step ticked), the coop (½ scale), founded.
 	var gtown := w.first_town()

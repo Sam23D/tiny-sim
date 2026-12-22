@@ -27,6 +27,7 @@
 [ext_resource type="PackedScene" path="res://ui/blueprint_menu.tscn" id="25_blueprints"]
 [ext_resource type="Script" path="res://scripts/dev/speed_overlay.gd" id="26_speed"]
 [ext_resource type="Script" path="res://view/animals_view.gd" id="27_animals"]
+[ext_resource type="Script" path="res://ui/rule_tips.gd" id="28_rule_tips"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -154,6 +155,12 @@ host = NodePath("../../LocalHost")
 
 [node name="Toasts" parent="UI" node_paths=PackedStringArray("host") instance=ExtResource("17_toasts")]
 host = NodePath("../../LocalHost")
+
+[node name="RuleTips" type="Node" parent="UI" node_paths=PackedStringArray("host", "toasts", "settings")]
+script = ExtResource("28_rule_tips")
+host = NodePath("../../LocalHost")
+toasts = NodePath("../Toasts")
+settings = NodePath("../../Settings")
 
 [node name="Banner" parent="UI" node_paths=PackedStringArray("host") instance=ExtResource("18_banner")]
 host = NodePath("../../LocalHost")

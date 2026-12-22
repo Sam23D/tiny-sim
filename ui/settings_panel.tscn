@@ -42,6 +42,20 @@ unique_name_in_owner = true
 focus_mode = 0
 text = "Volume 80%"
 
+[node name="Tips" type="HBoxContainer" parent="Box"]
+
+[node name="TipsOn" type="Button" parent="Box/Tips"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Rule tips: on"
+
+[node name="TipsReset" type="Button" parent="Box/Tips"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Show tips again"
+
 [node name="KeysTitle" type="Label" parent="Box"]
 text = "Keys (click, then press a key)"
 

@@ -38,6 +38,18 @@ func _on_event(_ev: Dictionary) -> void:
 	_dirty = true
 
 
+## Pop tooltip (M14): what a newcomer at dawn needs, checked against now.
+static func arrival_line(world: WorldState, town: Town) -> String:
+	var pop := town.worker_ids.size()
+	var food_need := DaySystem.FOOD_PER_HEAD * pop
+	var water_need := DaySystem.WATER_PER_HEAD * pop
+	var beds := town.free_beds(world)
+	var mark := func(ok: bool) -> String: return "ok" if ok else "short"
+	return "Newcomer at dawn needs: free bed %d (%s), food %d/%d (%s), water %d/%d (%s)" % [
+		beds, mark.call(beds > 0), town.food(), food_need, mark.call(town.food() >= food_need),
+		town.amount(&"water"), water_need, mark.call(town.amount(&"water") >= water_need)]
+
+
 func _process(_delta: float) -> void:
 	if _dirty and host.world != null:
 		_dirty = false
@@ -77,6 +89,7 @@ func _refresh() -> void:
 	_stock.tooltip_text = "Villagers: %d assigned, %d idle, %d homeless, %d hungry, %d thirsty\nFood: berries %d, carrots %d, eggs %d, milk %d\nWater: %d (%d drink at dawn)%s\nFree beds: %d%s" % [
 		pop - idle, idle, homeless, hungry, thirsty, town.amount(&"berries"), town.amount(&"carrot"), town.amount(&"egg"),
 		town.amount(&"milk"), water, pop, animals_line, town.free_beds(world), "\nNight: workers sleep" if world.is_night() else ""]
+	_stock.tooltip_text += "\n" + arrival_line(world, town)
 	# Gold when someone already suffers, or when tomorrow's dawn won't have water for everyone
 	# (villagers from storage; animals from troughs, refilled from storage).
 	var warn := homeless > 0 or hungry > 0 or thirsty > 0 or water < pop or water + troughs < pop + animals_drink

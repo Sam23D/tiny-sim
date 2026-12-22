@@ -1,6 +1,8 @@
 class_name GameSettings
 extends Node
-## Player settings in user://settings.cfg: window scale, fullscreen, volume and key bindings.
+## Player settings in user://settings.cfg: window scale, fullscreen, volume, key bindings, and
+## rule tips (on/off and which first-time tips were seen, M14). Headless runs (tests) use
+## user://settings_headless.cfg so they never mark the player's tips as seen.
 ## Rebinding replaces an action's first key and keeps any others (e.g. arrows next to WASD).
 
 signal changed
@@ -24,10 +26,14 @@ var window_scale := 2
 var fullscreen := false
 var volume := 0.8
 var keys: Dictionary = {}  # action -> physical keycode overriding the project default
+var tips_on := true
+var seen_tips: Dictionary = {}  # rule id (String) -> true
 var _defaults: Dictionary = {}  # action -> project default physical keycode
 
 
 func _ready() -> void:
+	if DisplayServer.get_name() == "headless" and path == "user://settings.cfg":
+		path = "user://settings_headless.cfg"
 	for pair in REMAPPABLE:
 		_defaults[pair[0]] = _first_key(pair[0])
 	load_file()
@@ -64,6 +70,28 @@ func reset_keys() -> void:
 	_commit()
 
 
+## Tips change no display state, so they save without apply() (which would re-centre the window).
+func set_tips(on: bool) -> void:
+	tips_on = on
+	save_file()
+	changed.emit()
+
+
+func mark_tip_seen(id: StringName) -> void:
+	seen_tips[String(id)] = true
+	save_file()
+
+
+func tip_seen(id: StringName) -> bool:
+	return seen_tips.has(String(id))
+
+
+func reset_tips() -> void:
+	seen_tips.clear()
+	save_file()
+	changed.emit()
+
+
 func key_label(action: StringName) -> String:
 	var key: int = _first_key(action)
 	return OS.get_keycode_string(key) if key != KEY_NONE else "-"
@@ -98,6 +126,10 @@ func load_file() -> void:
 	window_scale = clampi(scale, SCALES[0], SCALES.back())
 	fullscreen = cfg.get_value("display", "fullscreen", fullscreen)
 	volume = cfg.get_value("audio", "volume", volume)
+	tips_on = bool(cfg.get_value("tips", "on", true))
+	seen_tips.clear()
+	for id in cfg.get_value("tips", "seen", []):
+		seen_tips[String(id)] = true
 	keys.clear()
 	if cfg.has_section("keys"):
 		for action in cfg.get_section_keys("keys"):
@@ -113,6 +145,8 @@ func save_file() -> void:
 	cfg.set_value("audio", "volume", volume)
 	for action: StringName in keys:
 		cfg.set_value("keys", String(action), keys[action])
+	cfg.set_value("tips", "on", tips_on)
+	cfg.set_value("tips", "seen", seen_tips.keys())
 	cfg.save(path)
 
 

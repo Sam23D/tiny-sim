@@ -12,6 +12,8 @@ var _key_buttons: Dictionary = {}  # action -> Button
 @onready var _scale: Button = %Scale
 @onready var _fullscreen: Button = %Fullscreen
 @onready var _volume: Button = %Volume
+@onready var _tips_on: Button = %TipsOn
+@onready var _tips_reset: Button = %TipsReset
 @onready var _keys: VBoxContainer = %Keys
 @onready var _reset: Button = %Reset
 @onready var _back: Button = %Back
@@ -27,6 +29,8 @@ func _ready() -> void:
 	_volume.pressed.connect(func() -> void:
 		settings.set_volume(0.0 if settings.volume >= 0.99 else snappedf(settings.volume + 0.2, 0.2)))
 	_reset.pressed.connect(settings.reset_keys)
+	_tips_on.pressed.connect(func() -> void: settings.set_tips(not settings.tips_on))
+	_tips_reset.pressed.connect(settings.reset_tips)
 	_back.pressed.connect(close)
 	for pair in GameSettings.REMAPPABLE:
 		var row := HBoxContainer.new()
@@ -82,5 +86,7 @@ func _refresh() -> void:
 	_scale.text = "Window %dx" % settings.window_scale
 	_fullscreen.text = "Fullscreen: %s" % ("on" if settings.fullscreen else "off")
 	_volume.text = "Volume %d%%" % roundi(settings.volume * 100)
+	_tips_on.text = "Rule tips: %s" % ("on" if settings.tips_on else "off")
+	_tips_reset.disabled = settings.seen_tips.is_empty()
 	for action: StringName in _key_buttons:
 		(_key_buttons[action] as Button).text = "..." if action == _listening else settings.key_label(action)
