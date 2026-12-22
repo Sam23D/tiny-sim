@@ -38,14 +38,15 @@ Rule: only `WorldState.apply()` mutates the sim. UI/input call `LocalHost.submit
 
 ## Goal of the game
 
-Found the hamlet by finishing four goals (G panel): 3 houses, 6 field tiles harvested, 10 villagers, 60 food at dawn. Villagers eat 1 food at every dawn, leave after 2 hungry days or 3 nights without a bed, and one newcomer arrives per day while there is a free bed and 2 food per head. If everyone leaves, the hamlet is lost (Restart).
+Found the hamlet by finishing four goals (G panel): 3 houses, 6 field tiles harvested, 10 villagers, 60 food at dawn. Villagers drink 1 water and eat 1 food at every dawn, leave after 2 hungry or 2 thirsty days or 3 nights without a bed, and one newcomer arrives per day while there is a free bed and 2 food and 2 water per head. Build a Well early and staff it: the camp starts with 20 water (about 4 days), and water takes storage room, so add a Storehouse once stone flows. If everyone leaves, the hamlet is lost (Restart).
 
 ## Run
 
 | What | How |
 |---|---|
 | Game | F5, or `cli.js scene play --mode main` |
-| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m4.gd`, `test_m6.gd`, `test_m7.gd`, `test_m8.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log in test_m3 |
+| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m4.gd`, `test_m6.gd`, `test_m7.gd`, `test_m8.gd`, `test_m9.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log (with water and who left why) in test_m3 |
+| Water probe | `godot --headless --path . -s tools/probe_water.gd` (`SEEDS=1,2 DAYS=12`): per-day water drawn/drunk, thirst, storage use and how busy the well's carrier is |
 | Perf bench | `godot --headless --path . -s tests/bench_m4.gd` → tick avg/p95/max with 60 workers (fails above 8 ms) |
 | Saves / settings | `user://saves/{quick,autosave}.json`, `user://settings.cfg` (Linux: `~/.local/share/godot/app_userdata/tiny-sim/`) |
 | MCP smoke playtest | open the editor, then `tests/mcp_playtest.sh` (set `MCP_CLI` if cli.js lives elsewhere) |
