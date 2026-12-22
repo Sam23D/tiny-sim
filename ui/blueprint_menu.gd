@@ -1,7 +1,8 @@
 class_name BlueprintMenu
 extends PanelContainer
 ## Blueprint menu: category tabs over a list of that category's buildable defs, with a 1x
-## preview of the hovered building. Clicking a row starts placing it and closes the menu.
+## preview of the hovered building. Centred on screen; its size never changes (fixed preview
+## column, wrapping labels with reserved lines). Clicking a row starts placing it and closes the menu.
 ## Opened by the Build button on the bottom bar or B; ×, Esc, right-click or a click outside
 ## closes it. Tab and
 ## Shift+Tab cycle categories; opening while placing jumps to that blueprint's category.

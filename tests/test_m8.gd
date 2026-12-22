@@ -127,11 +127,12 @@ func _test_menu() -> void:
 	_check(menu.row_button(&"storehouse").disabled, "storehouse row disabled when unaffordable")
 	_check(not menu.row_button(&"house").disabled, "house row enabled with starting wood")
 
-	# Layout: inside the view, above the bar, clear of the jobs and building panels.
+	# Layout: centred on screen, between the bars, clear of the building/worker/goals panels.
+	# (The Jobs panel grows up from the bottom-left corner; the menu draws over it while open.)
 	var r := menu.get_global_rect()
-	_check(Rect2(0, 0, 640, 360).encloses(r), "menu inside 640x360 (%s)" % r)
-	_check(r.end.y <= bar.global_position.y, "menu ends above the bottom bar (%s)" % r)
-	for panel_name in ["JobsPanel", "BuildingPanel", "WorkerPanel"]:
+	_check(r.get_center().distance_to(Vector2(320, 180)) <= 1.0, "menu centred on screen (%s)" % r.get_center())
+	_check(r.position.y >= 22 and r.end.y <= bar.global_position.y, "menu between the top and bottom bars (%s)" % r)
+	for panel_name in ["BuildingPanel", "WorkerPanel", "GoalsPanel"]:
 		var p: Control = ui.get_node(panel_name)
 		p.visible = true
 		await _frames(1)
@@ -203,7 +204,7 @@ func _test_menu() -> void:
 	camera.zoom = zoom
 	# Control: the same wheel up over open map does zoom, so the check above isn't vacuous.
 	var map_wheel := wheel_up.duplicate() as InputEventMouseButton
-	map_wheel.position = Vector2(320, 60)
+	map_wheel.position = Vector2(40, 60)
 	map_wheel.global_position = map_wheel.position
 	root.push_input(map_wheel)
 	var map_wheel_up := map_wheel.duplicate() as InputEventMouseButton
@@ -221,10 +222,26 @@ func _test_menu() -> void:
 		"storehouse preview cells (%d base, %d top)" % [base.get_used_cells().size(), top.get_used_cells().size()])
 	_check((menu.get_node("%Missing") as Label).text.begins_with("Need"), "preview lists missing materials for the storehouse")
 	await _frames(2)
-	var height_store := menu.size.y
+	# Constant size: hovering any blueprint or walkway, in any tab, never resizes or moves it.
+	var size_store := menu.size
+	var pos_store := menu.position
+	var drift := []
+	for tab: StringName in menu.tab_ids():
+		menu.select_tab(tab)
+		await _frames(2)
+		for d in Defs.buildable_buildings():
+			menu._show(d)
+			await _frames(2)
+			if menu.size != size_store or menu.position != pos_store:
+				drift.append("%s/%s %s" % [tab, d.id, menu.size])
+		for d in Defs.walkway_list():
+			menu._show_path(d)
+			await _frames(2)
+			if menu.size != size_store or menu.position != pos_store:
+				drift.append("%s/%s %s" % [tab, d.id, menu.size])
+	_check(drift.is_empty(), "menu keeps size %s for every entry and tab (%s)" % [size_store, drift])
 	menu._show(Defs.building(&"house"))
 	await _frames(2)
-	_check(menu.size.y == height_store, "hovering another building keeps the panel height (%s vs %s)" % [height_store, menu.size.y])
 	_check((menu.get_node("%Missing") as Label).text == "", "no missing line for an affordable house")
 	var widths := {}
 	for tab: StringName in menu.tab_ids():  # hidden rows aren't laid out: measure tab by tab
@@ -302,7 +319,7 @@ func _test_close() -> void:
 	var bar: BuildMenu = ui.get_node("BuildMenu")
 	var game: GameMenu = ui.get_node("GameMenu")
 	var settings: SettingsPanel = ui.get_node("SettingsPanel")
-	var map_spot := Vector2(320, 60)
+	var map_spot := Vector2(40, 60)
 
 	# Every closable panel has a × in its title row.
 	for p: Control in [menu, game, settings, ui.get_node("BuildingPanel"), ui.get_node("WorkerPanel"), ui.get_node("JobsPanel")]:
@@ -350,6 +367,7 @@ func _test_close() -> void:
 	host.advance_ticks(0)
 	await _frames(1)
 	_check(game.visible and host.world.speed == 0, "pause menu opens paused")
+	_check(game.get_global_rect().get_center().distance_to(Vector2(320, 180)) <= 1.0, "pause menu centred (%s)" % game.get_global_rect())
 	await _click(map_spot)
 	host.advance_ticks(0)
 	_check(not game.visible and host.world.speed == 2, "a click outside closes the pause menu and resumes (speed %d)" % host.world.speed)
@@ -370,6 +388,7 @@ func _test_close() -> void:
 	(game.get_node("%Settings") as Button).pressed.emit()
 	await _frames(1)
 	_check(settings.visible and not game.visible, "settings open from the pause menu")
+	_check(settings.get_global_rect().get_center().distance_to(Vector2(320, 180)) <= 1.0, "settings centred (%s)" % settings.get_global_rect())
 	await _click(map_spot)
 	_check(not settings.visible and game.visible, "a click outside settings returns to the pause menu")
 	game.close()
