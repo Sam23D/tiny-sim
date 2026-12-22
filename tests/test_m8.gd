@@ -68,19 +68,58 @@ func _test_menu() -> void:
 	await _frames(2)
 	_check(menu.visible and bar.build_button().button_pressed, "Build opens the menu and stays pressed")
 
-	# Rows: one per buildable def in menu order, one header per used category.
+	# Rows: one per buildable def in menu order, one section (and tab) per used category.
 	var rows: Array[StringName] = []
-	var headers := 0
-	for child in list.get_children():
-		if child is Label:
-			headers += 1
-		else:
-			var b := child.get_child(0) as Button
+	for section in list.get_children():
+		for row in section.get_children():
+			var b := row.get_child(0) as Button
 			for id in MENU_ORDER:
 				if menu.row_button(id) == b:
 					rows.append(id)
 	_check(rows == MENU_ORDER, "menu rows follow menu_order (got %s)" % [rows])
-	_check(headers == 6, "one header per category, plus Paths (got %d)" % headers)
+	var tabs: Array = menu.tab_ids()
+	_check(tabs == [&"housing", &"water", &"gathering", &"farming", &"storage", &"paths"],
+		"one tab per category, plus Paths (got %s)" % [tabs])
+	var tab_texts := tabs.map(func(t: StringName) -> String: return menu.tab_button(t).text)
+	_check(tab_texts == ["Housing", "Water", "Gathering", "Farming", "Storage", "Paths"], "tab labels (%s)" % [tab_texts])
+
+	# Tabs: only the selected category's rows show; the preview follows; Tab cycles.
+	_check(menu.current_tab == &"housing" and menu.tab_button(&"housing").button_pressed, "Housing tab selected first")
+	_check(menu.row_button(&"house").is_visible_in_tree() and not menu.row_button(&"quarry").is_visible_in_tree(),
+		"only Housing rows visible")
+	menu.tab_button(&"gathering").pressed.emit()
+	await _frames(1)
+	var visible_rows := MENU_ORDER.filter(func(id: StringName) -> bool: return menu.row_button(id).is_visible_in_tree())
+	_check(visible_rows == [&"woodcutter", &"forager", &"quarry"], "Gathering tab shows its 3 rows (%s)" % [visible_rows])
+	_check(menu.tab_button(&"gathering").button_pressed and not menu.tab_button(&"housing").button_pressed, "tab buttons toggle")
+	_check((menu.get_node("%Name") as Label).text == "Woodcutter's Lodge", "preview shows the tab's first entry")
+	var tab_key := InputEventKey.new()
+	tab_key.keycode = KEY_TAB
+	tab_key.pressed = true
+	root.push_input(tab_key)
+	await _frames(1)
+	_check(menu.current_tab == &"farming", "Tab moves to the next category (%s)" % menu.current_tab)
+	var back := tab_key.duplicate() as InputEventKey
+	back.shift_pressed = true
+	root.push_input(back)
+	root.push_input(back)
+	root.push_input(back)
+	root.push_input(back)
+	await _frames(1)
+	_check(menu.current_tab == &"paths", "Shift+Tab goes back and wraps around (%s)" % menu.current_tab)
+	_check(menu.row_button(&"stone_road").is_visible_in_tree(), "Paths tab shows walkway rows")
+	var tabs_rect: Rect2 = menu.get_node("%Tabs").get_global_rect()
+	_check(menu.get_global_rect().encloses(tabs_rect), "tabs fit inside the menu (%s in %s)" % [tabs_rect, menu.get_global_rect()])
+	# Opening while placing jumps to that blueprint's tab.
+	menu.row_button(&"storehouse").disabled = false
+	menu.close()
+	main.get_node("Tools").set_mode(ToolController.Mode.PLACE, &"storehouse")
+	menu.open()
+	await _frames(1)
+	_check(menu.current_tab == &"storage", "opening while placing a storehouse shows Storage (%s)" % menu.current_tab)
+	main.get_node("Tools").set_mode(ToolController.Mode.SELECT)
+	menu.select_tab(&"housing")
+	await _frames(1)
 
 	# Affordability: a fresh town can't pay for a storehouse (20 wood 10 stone).
 	_check(menu.row_button(&"storehouse").disabled, "storehouse row disabled when unaffordable")
@@ -97,9 +136,8 @@ func _test_menu() -> void:
 		_check(not r.intersects(p.get_global_rect()), "menu clear of %s (%s vs %s)" % [panel_name, r, p.get_global_rect()])
 		p.visible = false
 
-	# Scroll: today's 6 buildings fit the box (it stretches to the preview's height), so add filler
-	# rows like future buildings would; then the wheel scrolls the list without zooming the camera.
-	for i in 6:
+	# Scroll: a tab's rows fit the box today, so add filler rows like a crowded future tab would; then the wheel scrolls the list without zooming the camera.
+	for i in 24:
 		var filler := Label.new()
 		filler.text = "Filler %d" % i
 		filler.name = "Filler%d" % i
@@ -127,6 +165,9 @@ func _test_menu() -> void:
 	var wheel_up := wheel.duplicate() as InputEventMouseButton
 	wheel_up.button_index = MOUSE_BUTTON_WHEEL_UP
 	root.push_input(wheel_up)
+	var wheel_up_release := wheel_up.duplicate() as InputEventMouseButton
+	wheel_up_release.pressed = false
+	root.push_input(wheel_up_release)
 	await _frames(3)
 	_check(scroll.scroll_vertical < scrolled, "wheel up over the list scrolls back (%d -> %d)" % [scrolled, scroll.scroll_vertical])
 	_check(camera.zoom == zoom, "wheel over the list leaves camera zoom alone (%s -> %s)" % [zoom, camera.zoom])
@@ -147,8 +188,11 @@ func _test_menu() -> void:
 		e.button_index = p[1]
 		e.position = (p[0] as Control).get_global_rect().get_center()
 		e.global_position = e.position
-		for i in 3:
+		var e_up := e.duplicate() as InputEventMouseButton
+		e_up.pressed = false
+		for i in 3:  # real wheels send press + release; a stuck press crashes a later click
 			root.push_input(e)
+			root.push_input(e_up)
 		await _frames(2)
 		if camera.zoom != Vector2(2, 2):
 			leaks.append("%s -> %s" % [what, camera.zoom])
@@ -160,6 +204,9 @@ func _test_menu() -> void:
 	map_wheel.position = Vector2(320, 60)
 	map_wheel.global_position = map_wheel.position
 	root.push_input(map_wheel)
+	var map_wheel_up := map_wheel.duplicate() as InputEventMouseButton
+	map_wheel_up.pressed = false
+	root.push_input(map_wheel_up)
 	await _frames(2)
 	_check(camera.zoom != zoom, "wheel over the map still zooms (%s -> %s)" % [zoom, camera.zoom])
 	camera.zoom = zoom
@@ -178,8 +225,12 @@ func _test_menu() -> void:
 	_check(menu.size.y == height_store, "hovering another building keeps the panel height (%s vs %s)" % [height_store, menu.size.y])
 	_check((menu.get_node("%Missing") as Label).text == "", "no missing line for an affordable house")
 	var widths := {}
-	for id in MENU_ORDER:
-		widths[menu.row_button(id).size.x] = true
+	for tab: StringName in menu.tab_ids():  # hidden rows aren't laid out: measure tab by tab
+		menu.select_tab(tab)
+		await _frames(2)
+		for id in MENU_ORDER:
+			if menu.row_button(id).is_visible_in_tree():
+				widths[menu.row_button(id).size.x] = true
 	_check(widths.size() == 1, "every row button has the same width (%s)" % [widths.keys()])
 	_check(BlueprintMenu.short_cost(Defs.building(&"farmhouse")) == "12 wood 4 stone", "costs list the largest amount first")
 

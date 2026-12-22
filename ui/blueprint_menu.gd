@@ -1,10 +1,11 @@
 class_name BlueprintMenu
 extends PanelContainer
-## Blueprint menu: a scrollable list of every buildable def, grouped by category, with a 1x
+## Blueprint menu: category tabs over a list of that category's buildable defs, with a 1x
 ## preview of the hovered building. Clicking a row starts placing it and closes the menu.
-## Opened by the Build button on the bottom bar or B; Esc or right-click closes it.
-## Rows come from Defs.buildable_buildings(), so new defs show up without UI changes. A Paths
-## section at the end lists Defs.walkway_list(); picking one starts drawing walkways (M10).
+## Opened by the Build button on the bottom bar or B; Esc or right-click closes it. Tab and
+## Shift+Tab cycle categories; opening while placing jumps to that blueprint's category.
+## Rows come from Defs.buildable_buildings(), so new defs show up without UI changes. The Paths
+## tab lists Defs.walkway_list(); picking one starts drawing walkways (M10).
 
 ## [category id, header] in display order. Unknown categories go under "Other" at the end.
 const CATEGORIES := [
@@ -23,7 +24,15 @@ var _path_rows: Dictionary = {}  # walkway def id -> Button
 var _shown: BuildingDef
 var _shown_path: WalkwayDef
 var _group := ButtonGroup.new()
+var _tab_group := ButtonGroup.new()
+var _sections: Dictionary = {}  # tab id -> VBoxContainer of its rows
+var _tab_buttons: Dictionary = {}  # tab id -> Button
+var _tab_order: Array[StringName] = []
+var _tab_of: Dictionary = {}  # building/walkway def id -> tab id
+## Selected tab (kept between openings).
+var current_tab: StringName = &""
 
+@onready var _tabs: HBoxContainer = %Tabs
 @onready var _list: VBoxContainer = %List
 @onready var _scroll: ScrollContainer = %Scroll
 @onready var _stamp: Control = %Stamp
@@ -52,22 +61,19 @@ func _ready() -> void:
 			return d.category == group[0] if group[0] != &"" else not known.has(d.category))
 		if in_group.is_empty():
 			continue
-		var header := Label.new()
-		header.text = group[1]
-		header.theme_type_variation = &"LabelMuted"
-		_list.add_child(header)
+		var tab_id: StringName = group[0] if group[0] != &"" else &"other"
+		var section := _add_tab(tab_id, group[1])
 		for d: BuildingDef in in_group:
-			_add_row(d)
+			_add_row(d, section)
+			_tab_of[d.id] = tab_id
 	var paths := Defs.walkway_list()
 	if not paths.is_empty():
-		var header := Label.new()
-		header.text = "Paths"
-		header.theme_type_variation = &"LabelMuted"
-		_list.add_child(header)
+		var section := _add_tab(&"paths", "Paths")
 		for d in paths:
-			_add_path_row(d)
-	if not defs.is_empty():
-		_show(defs[0])
+			_add_path_row(d, section)
+			_tab_of[d.id] = &"paths"
+	if not _tab_order.is_empty():
+		select_tab(_tab_order[0])
 	tools.mode_changed.connect(_on_mode_changed)
 
 
@@ -79,8 +85,47 @@ func toggle() -> void:
 
 
 func open() -> void:
+	if tools.mode in [ToolController.Mode.PLACE, ToolController.Mode.PATH] and _tab_of.has(tools.def_id):
+		select_tab(_tab_of[tools.def_id])
 	visible = true
 	_refresh_rows()
+
+
+## Shows only `tab_id`'s rows and previews its first entry.
+func select_tab(tab_id: StringName) -> void:
+	if not _sections.has(tab_id):
+		return
+	current_tab = tab_id
+	for id: StringName in _sections:
+		(_sections[id] as Control).visible = id == tab_id
+		(_tab_buttons[id] as Button).set_pressed_no_signal(id == tab_id)
+	_scroll.scroll_vertical = 0
+	var first: StringName = &""
+	for def_id: StringName in _tab_of:
+		if _tab_of[def_id] == tab_id:
+			first = def_id
+			break
+	if Defs.walkways.has(first):
+		_show_path(Defs.walkway(first))
+	elif first != &"":
+		_show(Defs.building(first))
+
+
+## Next (or previous) tab, wrapping around.
+func cycle_tab(step: int) -> void:
+	if _tab_order.is_empty():
+		return
+	var i := maxi(_tab_order.find(current_tab), 0)
+	select_tab(_tab_order[posmod(i + step, _tab_order.size())])
+
+
+## Tab buttons for tests and tools: tab id -> Button.
+func tab_button(tab_id: StringName) -> Button:
+	return _tab_buttons.get(tab_id)
+
+
+func tab_ids() -> Array[StringName]:
+	return _tab_order.duplicate()
 
 
 func close() -> void:
@@ -98,6 +143,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"tool_build"):
 		toggle()
 		get_viewport().set_input_as_handled()
+	elif visible and event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_TAB:
+		cycle_tab(-1 if (event as InputEventKey).shift_pressed else 1)
+		get_viewport().set_input_as_handled()
 	elif visible and (event.is_action_pressed(&"tool_cancel") or (event is InputEventMouseButton
 			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT and event.pressed)):
 		close()
@@ -109,7 +157,26 @@ func _process(_delta: float) -> void:
 		_refresh_rows()
 
 
-func _add_row(def: BuildingDef) -> void:
+func _add_tab(tab_id: StringName, label: String) -> VBoxContainer:
+	var b := Button.new()
+	b.text = label
+	b.toggle_mode = true
+	b.button_group = _tab_group
+	b.focus_mode = Control.FOCUS_NONE
+	b.theme_type_variation = &"SmallButton"
+	b.pressed.connect(func() -> void: select_tab(tab_id))
+	_tabs.add_child(b)
+	var section := VBoxContainer.new()
+	section.name = String(tab_id).capitalize().replace(" ", "")
+	section.add_theme_constant_override(&"separation", 1)
+	_list.add_child(section)
+	_sections[tab_id] = section
+	_tab_buttons[tab_id] = b
+	_tab_order.append(tab_id)
+	return section
+
+
+func _add_row(def: BuildingDef, parent: Container) -> void:
 	var row := HBoxContainer.new()
 	var b := Button.new()
 	b.text = def.display_name
@@ -125,11 +192,11 @@ func _add_row(def: BuildingDef) -> void:
 	cost.text = short_cost(def)
 	cost.custom_minimum_size.x = COST_WIDTH
 	row.add_child(cost)
-	_list.add_child(row)
+	parent.add_child(row)
 	_rows[def.id] = {button = b, cost = cost}
 
 
-func _add_path_row(def: WalkwayDef) -> void:
+func _add_path_row(def: WalkwayDef, parent: Container) -> void:
 	var row := HBoxContainer.new()
 	var b := Button.new()
 	b.text = def.display_name
@@ -145,7 +212,7 @@ func _add_path_row(def: WalkwayDef) -> void:
 	cost.text = path_cost(def)
 	cost.custom_minimum_size.x = COST_WIDTH
 	row.add_child(cost)
-	_list.add_child(row)
+	parent.add_child(row)
 	_path_rows[def.id] = b
 
 

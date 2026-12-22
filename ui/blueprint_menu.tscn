@@ -24,6 +24,10 @@ script = ExtResource("1_menu")
 text = "Blueprints (B)"
 theme_type_variation = &"LabelMuted"
 
+[node name="Tabs" type="HBoxContainer" parent="Box"]
+unique_name_in_owner = true
+theme_override_constants/separation = 1
+
 [node name="Columns" type="HBoxContainer" parent="Box"]
 theme_override_constants/separation = 6
 

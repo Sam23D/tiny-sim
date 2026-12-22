@@ -458,6 +458,7 @@ func _test_ui() -> void:
 	var menu: BlueprintMenu = ui.get_node("BlueprintMenu")
 	var bar: BuildMenu = ui.get_node("BuildMenu")
 	menu.open()
+	menu.select_tab(&"paths")
 	await _frames(2)
 	var row := menu.row_button(&"stone_road")
 	_check(row != null and menu.row_button(&"dirt_path") != null, "menu has dirt path and stone road rows")
