@@ -152,10 +152,12 @@ func _test_gathering(map_seed: int) -> void:
 	var carried := 0
 	for worker: Worker in w.workers.values():
 		carried += worker.carry_qty
+	for pile: Pile in w.piles.values():
+		carried += pile.total()
 	var total_harvest := 0
 	for qty: int in harvested.values():
 		total_harvest += qty
-	_check(stored + carried == total_harvest, tag + "harvest = stored + carried (%d = %d + %d)" % [total_harvest, stored, carried])
+	_check(stored + carried == total_harvest, tag + "harvest = stored + carried/piled (%d = %d + %d)" % [total_harvest, stored, carried])
 	host.free()
 
 

@@ -1,6 +1,6 @@
 class_name JobSystem
-## Idle workers pick their next job: deliver what they carry -> work their slot ->
-## (M2: build, haul) -> wander. Also runs the wander job itself.
+## Idle workers pick their next job: deliver (or drop) what they carry -> work their slot
+## (gather / farm) -> if unassigned: build, haul piles -> wander. Also runs the wander job.
 
 const WANDER_RADIUS := 4
 const WANDER_TRIES := 6
@@ -14,17 +14,35 @@ static func tick(world: WorldState, emit: Callable) -> void:
 			if w.job.kind == Job.Kind.WANDER:
 				_run_wander(world, w, emit)
 			continue
-		if w.carry_qty > 0 and HaulSystem.try_deliver(world, w, emit):
+		if w.carry_qty > 0:
+			HaulSystem.deliver_or_drop(world, w, emit)
 			continue
-		if w.assignment >= 0 and GatherSystem.try_take(world, w, emit):
+		if w.assignment >= 0:
+			if _take_workplace_job(world, w, emit):
+				continue
+		elif ConstructionSystem.try_take(world, w, emit) or HaulSystem.try_haul(world, w, emit):
 			continue
 		_start_wander(world, w, emit)
+
+
+## Read-only: does the workplace have anything for its workers to do?
+static func has_work(world: WorldState, b: Building) -> bool:
+	if b.def().get_component(FarmComponent) != null:
+		return FarmSystem.has_targets(world, b)
+	return GatherSystem.has_targets(world, b)
+
+
+static func _take_workplace_job(world: WorldState, w: Worker, emit: Callable) -> bool:
+	var b: Building = world.buildings[w.assignment]
+	if b.def().get_component(FarmComponent) != null:
+		return FarmSystem.try_take(world, w, emit)
+	return GatherSystem.try_take(world, w, emit)
 
 
 ## Assigned workers mill around their workplace; everyone else around the camp.
 static func _start_wander(world: WorldState, w: Worker, emit: Callable) -> void:
 	var anchor_id: int = w.assignment if w.assignment >= 0 else (world.towns[w.town_id] as Town).hub_id
-	var anchor: Vector2i = world.buildings[anchor_id].door_cell() + Vector2i.DOWN
+	var anchor: Vector2i = world.buildings[anchor_id].door_front()
 	for i in WANDER_TRIES:
 		var target := anchor + Vector2i(world.rng.randi_range(-WANDER_RADIUS, WANDER_RADIUS),
 			world.rng.randi_range(0, WANDER_RADIUS))
@@ -34,11 +52,10 @@ static func _start_wander(world: WorldState, w: Worker, emit: Callable) -> void:
 		if path == null:
 			continue
 		emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.WANDER, phase = Job.Phase.TO_TARGET,
-			node_id = -1, building_id = w.assignment, storage_id = -1, work_until = -1, path = path})
+			building_id = w.assignment, path = path})
 		return
 	emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.WANDER, phase = Job.Phase.WORKING,
-		node_id = -1, building_id = w.assignment, storage_id = -1,
-		work_until = world.tick + PAUSE_MAX, path = []})
+		building_id = w.assignment, work_until = world.tick + PAUSE_MAX, path = []})
 
 
 static func _run_wander(world: WorldState, w: Worker, emit: Callable) -> void:

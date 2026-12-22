@@ -12,6 +12,12 @@ var state: State
 var storage: Dictionary = {}  # StringName item id -> int
 ## Assigned worker ids in assignment order (last = first to be released).
 var workers: Array[int] = []
+var residents: Array[int] = []
+# Construction (BLUEPRINT only)
+var delivered: Dictionary = {}  # item -> qty on site
+var incoming: Dictionary = {}   # item -> qty reserved by workers on the way
+var work_done: int = 0
+var labor_reserved: int = 0
 
 
 func _init(building_id: int, building_def: StringName, owner_town: int, top_left: Vector2i, initial: State) -> void:
@@ -26,8 +32,16 @@ func def() -> BuildingDef:
 	return Defs.building(def_id)
 
 
+func is_complete() -> bool:
+	return state == State.COMPLETE
+
+
 func door_cell() -> Vector2i:
 	return cell + def().door
+
+
+func door_front() -> Vector2i:
+	return door_cell() + Vector2i.DOWN
 
 
 ## Middle of the footprint in cell units, for radius checks.
@@ -57,3 +71,25 @@ func free_capacity() -> int:
 	if comp == null or state != State.COMPLETE:
 		return 0
 	return comp.capacity - stored_total()
+
+
+func beds() -> int:
+	var housing := def().get_component(HousingComponent) as HousingComponent
+	return housing.beds if housing != null and is_complete() else 0
+
+
+## Materials still to be brought (cost - delivered - incoming), per item.
+func supply_needed() -> Dictionary:
+	var out := {}
+	for item: StringName in def().cost:
+		var need: int = def().cost[item] - delivered.get(item, 0) - incoming.get(item, 0)
+		if need > 0:
+			out[item] = need
+	return out
+
+
+func fully_supplied() -> bool:
+	for item: StringName in def().cost:
+		if delivered.get(item, 0) < def().cost[item]:
+			return false
+	return true

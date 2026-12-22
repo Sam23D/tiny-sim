@@ -53,8 +53,12 @@ func _process(delta: float) -> void:
 ## One sim tick, systems in spec §13.4 order.
 func _step() -> void:
 	_emit(&"ClockTicked", {})
+	ConstructionSystem.tick(world, _emit)
 	GatherSystem.tick(world, _emit)
+	FarmSystem.tick(world, _emit)
 	HaulSystem.tick(world, _emit)
+	HousingSystem.tick(world, _emit)
+	AutoFillSystem.tick(world, _emit)
 	JobSystem.tick(world, _emit)
 	MovementSystem.tick(world, _emit)
 	if world.time_of_day() == 0:
@@ -78,3 +82,4 @@ func _setup() -> void:
 	SpeedCommands.register(gateway)
 	WorkerCommands.register(gateway)
 	BuildingCommands.register(gateway)
+	FieldCommands.register(gateway)

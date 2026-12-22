@@ -1,0 +1,106 @@
+class_name FarmSystem
+## Farmhouse workers tend their farm's fields: harvest > sow > till > clear withered.
+
+## Work ticks per task, keyed by the field state the task starts from.
+const WORK := {
+	FieldTile.State.UNTILLED: 8,
+	FieldTile.State.TILLED: 4,
+	FieldTile.State.RIPE: 6,
+	FieldTile.State.WITHERED: 4,
+}
+## Lower = done first.
+const PRIORITY := {
+	FieldTile.State.RIPE: 0,
+	FieldTile.State.TILLED: 1,
+	FieldTile.State.UNTILLED: 2,
+	FieldTile.State.WITHERED: 3,
+}
+const NEXT := {
+	FieldTile.State.UNTILLED: FieldTile.State.TILLED,
+	FieldTile.State.TILLED: FieldTile.State.SEEDED,
+	FieldTile.State.RIPE: FieldTile.State.TILLED,
+	FieldTile.State.WITHERED: FieldTile.State.TILLED,
+}
+
+
+static func tick(world: WorldState, emit: Callable) -> void:
+	for w: Worker in world.workers.values():
+		var job := w.job
+		if job == null or job.kind != Job.Kind.FARM:
+			continue
+		if job.phase == Job.Phase.TO_TARGET and w.path.is_empty():
+			_start_work(world, w, emit)
+		elif job.phase == Job.Phase.WORKING and world.tick >= job.work_until:
+			_finish(world, w, emit)
+
+
+static func try_take(world: WorldState, w: Worker, emit: Callable) -> bool:
+	var farm: Building = world.buildings[w.assignment]
+	var best: FieldTile = null
+	for f: FieldTile in world.fields.values():
+		if f.farm_id != farm.id or f.reserved_by >= 0 or not WORK.has(f.state):
+			continue
+		if best == null or _better(f, best, w.cell):
+			best = f
+	if best == null:
+		return false
+	var path: Variant = world.nav.steps(w.cell, best.cell)
+	if path == null:
+		return false
+	emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.FARM, phase = Job.Phase.TO_TARGET,
+		building_id = farm.id, cell = best.cell, path = path})
+	return true
+
+
+## Higher priority first, then nearer, then top-left (deterministic tie-break).
+static func _better(a: FieldTile, b: FieldTile, from: Vector2i) -> bool:
+	var pa: int = PRIORITY[a.state]
+	var pb: int = PRIORITY[b.state]
+	if pa != pb:
+		return pa < pb
+	var da := Vector2(a.cell).distance_squared_to(from)
+	var db := Vector2(b.cell).distance_squared_to(from)
+	if da != db:
+		return da < db
+	return a.cell.y < b.cell.y or (a.cell.y == b.cell.y and a.cell.x < b.cell.x)
+
+
+## Read-only: does this farm have any field that needs a hand?
+static func has_targets(world: WorldState, farm: Building) -> bool:
+	for f: FieldTile in world.fields.values():
+		if f.farm_id == farm.id and WORK.has(f.state):
+			return true
+	return false
+
+
+static func field_count(world: WorldState, farm: Building) -> int:
+	var n := 0
+	for f: FieldTile in world.fields.values():
+		if f.farm_id == farm.id:
+			n += 1
+	return n
+
+
+static func _start_work(world: WorldState, w: Worker, emit: Callable) -> void:
+	var f: FieldTile = world.fields.get(w.job.cell)
+	if f == null or f.farm_id != w.job.building_id or not WORK.has(f.state):
+		emit.call(&"JobEnded", {worker_id = w.id, reason = &"target_gone"})
+		return
+	var workplace := world.buildings[w.job.building_id].def().get_component(WorkplaceComponent) as WorkplaceComponent
+	emit.call(&"JobPhaseChanged", {worker_id = w.id, phase = Job.Phase.WORKING,
+		work_until = world.tick + ceili(WORK[f.state] / workplace.work_speed), storage_id = -1, path = []})
+
+
+static func _finish(world: WorldState, w: Worker, emit: Callable) -> void:
+	var f: FieldTile = world.fields.get(w.job.cell)
+	if f == null or not WORK.has(f.state):
+		emit.call(&"JobEnded", {worker_id = w.id, reason = &"target_gone"})
+		return
+	var crop := Defs.crop(f.crop)
+	var harvest := f.state == FieldTile.State.RIPE
+	emit.call(&"FieldWorked", {worker_id = w.id, cell = f.cell, state = NEXT[f.state],
+		item = crop.yield_item, qty = mini(crop.yield_qty, Worker.CARRY_MAX - w.carry_qty) if harvest else 0})
+	if harvest:
+		HaulSystem.continue_to_storage(world, w, emit)
+	else:
+		emit.call(&"JobEnded", {worker_id = w.id, reason = &"tended"})

@@ -10,6 +10,11 @@ var building_ids: Array[int] = []
 var worker_ids: Array[int] = []
 var stock: Dictionary = {}  # StringName item id -> int
 var capacity: int = 0
+## Workplace ids in fill priority (Jobs panel order).
+var job_order: Array[int] = []
+var auto_fill: bool = false
+## Set by events that should trigger an auto-fill pass; cleared by AutoFillApplied.
+var autofill_dirty: bool = false
 
 
 func _init(town_id: int, town_name: String) -> void:
@@ -51,9 +56,32 @@ func used() -> int:
 	return total
 
 
+func can_afford(cost: Dictionary) -> bool:
+	for item: StringName in cost:
+		if amount(item) < cost[item]:
+			return false
+	return true
+
+
 func idle_count(world: WorldState) -> int:
 	var n := 0
 	for wid in worker_ids:
 		if (world.workers[wid] as Worker).assignment < 0:
+			n += 1
+	return n
+
+
+func homeless_count(world: WorldState) -> int:
+	var n := 0
+	for wid in worker_ids:
+		if (world.workers[wid] as Worker).home < 0:
+			n += 1
+	return n
+
+
+func blueprint_count(world: WorldState) -> int:
+	var n := 0
+	for bid in building_ids:
+		if not (world.buildings[bid] as Building).is_complete():
 			n += 1
 	return n

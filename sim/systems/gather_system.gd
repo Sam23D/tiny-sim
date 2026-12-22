@@ -30,7 +30,7 @@ static func try_take(world: WorldState, w: Worker, emit: Callable) -> bool:
 		return da < dc or (da == dc and a.id < c.id))
 	for i in mini(candidates.size(), MAX_TRIES):
 		var node: ResourceNode = candidates[i]
-		var path: Variant = _path_to_side(world, w.cell, node.cell)
+		var path: Variant = path_to_side(world, w.cell, node.cell)
 		if path == null:
 			continue
 		emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.GATHER, phase = Job.Phase.TO_TARGET,
@@ -65,7 +65,8 @@ static func _in_range(n: ResourceNode, gather: GatherComponent, center: Vector2)
 		and center.distance_to(n.cell) <= gather.radius + 0.5
 
 
-static func _path_to_side(world: WorldState, from: Vector2i, target: Vector2i) -> Variant:
+## Steps to a walkable cell beside `target` (null when none is reachable).
+static func path_to_side(world: WorldState, from: Vector2i, target: Vector2i) -> Variant:
 	for side in SIDES:
 		var stand := target + side
 		if stand != from and not world.is_walkable(stand):

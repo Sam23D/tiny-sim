@@ -6,6 +6,31 @@ class_name WorkerCommands
 static func register(gateway: CommandGateway) -> void:
 	gateway.register(&"AssignWorker", WorkerCommands.assign)
 	gateway.register(&"UnassignWorker", WorkerCommands.unassign)
+	gateway.register(&"SetAutoFill", WorkerCommands.set_auto_fill)
+	gateway.register(&"ReorderJobs", WorkerCommands.reorder_jobs)
+
+
+## SetAutoFill{on}: see AutoFillSystem for when slots get filled.
+static func set_auto_fill(world: WorldState, _actor_id: int, cmd: Dictionary) -> Dictionary:
+	var town: Town = world.towns.get(int(cmd.get("town_id", world.first_town().id)))
+	var on := bool(cmd.get("on", false))
+	if on == town.auto_fill:
+		return {ok = true, events = []}
+	return {ok = true, events = [[&"AutoFillChanged", {town_id = town.id, on = on}]]}
+
+
+## ReorderJobs{ids}: new fill priority; must list exactly the town's workplaces.
+static func reorder_jobs(world: WorldState, _actor_id: int, cmd: Dictionary) -> Dictionary:
+	var town: Town = world.towns.get(int(cmd.get("town_id", world.first_town().id)))
+	var ids: Array[int] = []
+	ids.assign(cmd.get("ids", []))
+	var a := ids.duplicate()
+	var b := town.job_order.duplicate()
+	a.sort()
+	b.sort()
+	if a != b:
+		return {ok = false, reason = &"order_mismatch"}
+	return {ok = true, events = [[&"JobsReordered", {town_id = town.id, ids = ids}]]}
 
 
 static func assign(world: WorldState, _actor_id: int, cmd: Dictionary) -> Dictionary:

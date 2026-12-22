@@ -19,7 +19,9 @@ var buildings: Dictionary = {}    # int -> Building
 var workers: Dictionary = {}      # int -> Worker
 var nodes: Dictionary = {}        # int -> ResourceNode
 var node_at: Dictionary = {}      # Vector2i -> node id
-var building_at: Dictionary = {}  # Vector2i -> building id
+var building_at: Dictionary = {}  # Vector2i -> building id (blueprints included)
+var fields: Dictionary = {}       # Vector2i -> FieldTile
+var piles: Dictionary = {}        # Vector2i -> Pile
 var _next_id: int = 1
 
 
@@ -33,27 +35,61 @@ func apply(ev: Dictionary) -> void:
 			day = ev.day
 		&"SpeedChanged":
 			speed = ev.speed
+
+		# Buildings
 		&"BuildingPlaced":
-			var b := _add_building(ev.building_id, ev.def_id, ev.cell, ev.town_id, ev.state)
-			_block_building(b)
-			towns[b.town_id].recompute(self)
+			var b := _add_building(ev.building_id, ev.def_id, ev.cell, ev.town_id, Building.State.COMPLETE)
+			_on_completed(b)
+		&"BlueprintPlaced":
+			_add_building(ev.building_id, ev.def_id, ev.cell, ev.town_id, Building.State.BLUEPRINT)
+		&"BlueprintCancelled":
+			_remove_building(buildings[ev.building_id])
+		&"BuildingCompleted":
+			var b: Building = buildings[ev.building_id]
+			b.state = Building.State.COMPLETE
+			b.delivered.clear()
+			b.incoming.clear()
+			_on_completed(b)
+		&"BuildingDemolished":
+			var b: Building = buildings[ev.building_id]
+			for wid in b.residents:
+				workers[wid].home = -1
+			for c in b.cells():
+				nav.set_blocked(c, false)
+			_remove_building(b)
+		&"HomeAssigned":
+			workers[ev.worker_id].home = ev.building_id
+			buildings[ev.building_id].residents.append(ev.worker_id)
+
+		# Workers & slots
 		&"WorkerArrived":
 			var w := Worker.new(ev.worker_id, ev.town_id, ev.name, ev.tint, ev.cell)
 			_claim_id(w.id)
 			workers[w.id] = w
-			towns[w.town_id].worker_ids.append(w.id)
+			var town: Town = towns[w.town_id]
+			town.worker_ids.append(w.id)
+			town.autofill_dirty = town.auto_fill
 		&"WorkerAssigned":
 			workers[ev.worker_id].assignment = ev.building_id
 			buildings[ev.building_id].workers.append(ev.worker_id)
 		&"WorkerUnassigned":
 			workers[ev.worker_id].assignment = -1
 			buildings[ev.building_id].workers.erase(ev.worker_id)
+		&"AutoFillChanged":
+			var town: Town = towns[ev.town_id]
+			town.auto_fill = ev.on
+			town.autofill_dirty = ev.on
+		&"AutoFillApplied":
+			towns[ev.town_id].autofill_dirty = false
+		&"JobsReordered":
+			towns[ev.town_id].job_order.assign(ev.ids)
+
+		# Jobs
 		&"JobTaken":
 			var w: Worker = workers[ev.worker_id]
 			w.job = Job.from_event(ev)
 			w.path.assign(ev.path)
-			if w.job.node_id >= 0:
-				nodes[w.job.node_id].reserved_by = w.id
+			_reserve(w)
 		&"JobPhaseChanged":
 			var w: Worker = workers[ev.worker_id]
 			w.job.phase = ev.phase
@@ -62,29 +98,99 @@ func apply(ev: Dictionary) -> void:
 			w.path.assign(ev.path)
 		&"JobEnded":
 			var w: Worker = workers[ev.worker_id]
-			_release_node(w)
+			_release(w)
 			w.job = null
 			w.path.clear()
 		&"WorkerMoved":
 			var w: Worker = workers[ev.worker_id]
 			w.cell = ev.to
 			w.path.pop_front()
+
+		# Nodes
 		&"NodeHarvested":
 			var w: Worker = workers[ev.worker_id]
 			_release_node(w)
-			w.carry_item = ev.item
-			w.carry_qty += ev.qty
+			if ev.qty > 0:
+				w.carry_item = ev.item
+				w.carry_qty += ev.qty
 			_set_node_stage(nodes[ev.node_id], ev.stage)
 		&"NodeStageChanged":
 			_set_node_stage(nodes[ev.node_id], ev.stage)
+
+		# Goods
 		&"ItemsStored":
 			var w: Worker = workers[ev.worker_id]
 			var b: Building = buildings[ev.building_id]
 			b.storage[ev.item] = b.storage.get(ev.item, 0) + ev.qty
-			w.carry_qty -= ev.qty
-			if w.carry_qty == 0:
-				w.carry_item = &""
+			_take_carry(w, ev.qty)
 			towns[b.town_id].recompute(self)
+		&"ItemsWithdrawn":
+			var w: Worker = workers[ev.worker_id]
+			var b: Building = buildings[ev.building_id]
+			_add_to(b.storage, ev.item, -ev.qty)
+			w.carry_item = ev.item
+			w.carry_qty += ev.qty
+			if w.job != null and w.job.kind == Job.Kind.SUPPLY:
+				var site: Building = buildings.get(w.job.site_id)
+				if site != null:
+					_add_to(site.incoming, ev.item, ev.qty - w.job.amount)
+				w.job.amount = ev.qty
+			towns[b.town_id].recompute(self)
+		&"MaterialsDelivered":
+			var w: Worker = workers[ev.worker_id]
+			var site: Building = buildings[ev.building_id]
+			_add_to(site.delivered, ev.item, ev.qty)
+			_add_to(site.incoming, ev.item, -w.job.amount)
+			w.job.amount = 0
+			_take_carry(w, ev.qty)
+		&"BuildProgress":
+			var w: Worker = workers[ev.worker_id]
+			var site: Building = buildings[ev.building_id]
+			site.work_done += ev.amount
+			site.labor_reserved -= w.job.amount
+			w.job.amount = 0
+		&"PileDropped":
+			var pile := _pile_at(ev.cell)
+			for item: StringName in ev.items:
+				_add_to(pile.items, item, ev.items[item])
+		&"ItemsDropped":
+			var w: Worker = workers[ev.worker_id]
+			_add_to(_pile_at(ev.cell).items, ev.item, ev.qty)
+			_take_carry(w, ev.qty)
+		&"ItemsPickedUp":
+			var w: Worker = workers[ev.worker_id]
+			var pile: Pile = piles[ev.cell]
+			_add_to(pile.items, ev.item, -ev.qty)
+			pile.reserved_by = -1
+			if pile.items.is_empty():
+				piles.erase(ev.cell)
+			w.carry_item = ev.item
+			w.carry_qty += ev.qty
+
+		# Fields
+		&"FieldPainted":
+			for c: Vector2i in ev.cells:
+				var f: FieldTile = fields.get(c)
+				if f == null:
+					fields[c] = FieldTile.new(c, ev.farm_id, ev.crop, day)
+				else:
+					f.farm_id = ev.farm_id
+		&"FieldErased":
+			for c: Vector2i in ev.cells:
+				fields.erase(c)
+		&"FieldWorked":
+			var w: Worker = workers[ev.worker_id]
+			var f: FieldTile = fields[ev.cell]
+			f.state = ev.state
+			f.stage_day = day
+			f.reserved_by = -1
+			if ev.qty > 0:
+				w.carry_item = ev.item
+				w.carry_qty += ev.qty
+		&"FieldStageChanged":
+			var f: FieldTile = fields[ev.cell]
+			f.state = ev.state
+			f.stage_day = day
 
 
 ## Id the next introduced entity will get. Put it in the event; apply() claims it.
@@ -142,10 +248,69 @@ func _add_building(id: int, def_id: StringName, cell: Vector2i, town_id: int, st
 	return b
 
 
+func _on_completed(b: Building) -> void:
+	_block_building(b)
+	var town: Town = towns[b.town_id]
+	if b.def().get_component(WorkplaceComponent) != null:
+		town.job_order.append(b.id)
+		town.autofill_dirty = town.auto_fill
+	town.recompute(self)
+
+
+func _remove_building(b: Building) -> void:
+	for c in b.cells():
+		building_at.erase(c)
+	buildings.erase(b.id)
+	var town: Town = towns[b.town_id]
+	town.building_ids.erase(b.id)
+	if town.job_order.has(b.id):
+		town.job_order.erase(b.id)
+		town.autofill_dirty = town.auto_fill
+	town.recompute(self)
+
+
 func _block_building(b: Building) -> void:
 	var door := b.door_cell()
 	for c in b.cells():
 		nav.set_blocked(c, c != door)
+
+
+func _reserve(w: Worker) -> void:
+	var job := w.job
+	if job.node_id >= 0:
+		nodes[job.node_id].reserved_by = w.id
+	match job.kind:
+		Job.Kind.SUPPLY:
+			_add_to(buildings[job.site_id].incoming, job.item, job.amount)
+		Job.Kind.BUILD:
+			buildings[job.site_id].labor_reserved += job.amount
+		Job.Kind.FARM:
+			fields[job.cell].reserved_by = w.id
+		Job.Kind.HAUL:
+			piles[job.cell].reserved_by = w.id
+
+
+func _release(w: Worker) -> void:
+	var job := w.job
+	if job == null:
+		return
+	_release_node(w)
+	var site: Building = buildings.get(job.site_id)
+	match job.kind:
+		Job.Kind.SUPPLY:
+			if site != null and job.amount > 0:
+				_add_to(site.incoming, job.item, -job.amount)
+		Job.Kind.BUILD:
+			if site != null:
+				site.labor_reserved -= job.amount
+		Job.Kind.FARM:
+			var f: FieldTile = fields.get(job.cell)
+			if f != null and f.reserved_by == w.id:
+				f.reserved_by = -1
+		Job.Kind.HAUL:
+			var pile: Pile = piles.get(job.cell)
+			if pile != null and pile.reserved_by == w.id:
+				pile.reserved_by = -1
 
 
 func _release_node(w: Worker) -> void:
@@ -167,6 +332,26 @@ func _set_node_stage(n: ResourceNode, stage: int) -> void:
 	n.stage_day = day
 
 
+func _take_carry(w: Worker, qty: int) -> void:
+	w.carry_qty -= qty
+	if w.carry_qty == 0:
+		w.carry_item = &""
+
+
+func _pile_at(cell: Vector2i) -> Pile:
+	if not piles.has(cell):
+		piles[cell] = Pile.new(cell)
+	return piles[cell]
+
+
+static func _add_to(bag: Dictionary, item: StringName, qty: int) -> void:
+	var n: int = bag.get(item, 0) + qty
+	if n == 0:
+		bag.erase(item)
+	else:
+		bag[item] = n
+
+
 func _rebuild_nav() -> void:
 	nav = NavGrid.new(Vector2i(map.width, map.height))
 	for y in map.height:
@@ -177,4 +362,5 @@ func _rebuild_nav() -> void:
 	for c: Vector2i in node_at:
 		nav.set_blocked(c, true)
 	for b: Building in buildings.values():
-		_block_building(b)
+		if b.is_complete():
+			_block_building(b)
