@@ -13,12 +13,14 @@ const REMAPPABLE := [
 	[&"quick_save", "Quick save"], [&"quick_load", "Quick load"],
 	[&"cam_up", "Pan up"], [&"cam_down", "Pan down"], [&"cam_left", "Pan left"], [&"cam_right", "Pan right"],
 ]
-const SCALES := [2, 3, 4, 5, 6]
-const BASE_SIZE := Vector2i(320, 180)
+const SCALES := [1, 2, 3, 4]
+const BASE_SIZE := Vector2i(640, 360)
+## Window scales saved before this width (320x180 base) are halved on load.
+const OLD_BASE_WIDTH := 320
 
 @export var path := "user://settings.cfg"
 
-var window_scale := 4
+var window_scale := 2
 var fullscreen := false
 var volume := 0.8
 var keys: Dictionary = {}  # action -> physical keycode overriding the project default
@@ -89,7 +91,11 @@ func load_file() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
 		return
-	window_scale = cfg.get_value("display", "window_scale", window_scale)
+	var scale: int = int(cfg.get_value("display", "window_scale", window_scale))
+	var base_width: int = int(cfg.get_value("display", "base_width", OLD_BASE_WIDTH))
+	if base_width == OLD_BASE_WIDTH and cfg.has_section_key("display", "window_scale"):
+		scale = maxi(1, ceili(scale / 2.0))  # saved against the old 320x180 base
+	window_scale = clampi(scale, SCALES[0], SCALES.back())
 	fullscreen = cfg.get_value("display", "fullscreen", fullscreen)
 	volume = cfg.get_value("audio", "volume", volume)
 	keys.clear()
@@ -101,6 +107,7 @@ func load_file() -> void:
 func save_file() -> void:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var cfg := ConfigFile.new()
+	cfg.set_value("display", "base_width", BASE_SIZE.x)
 	cfg.set_value("display", "window_scale", window_scale)
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("audio", "volume", volume)

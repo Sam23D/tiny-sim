@@ -16,6 +16,6 @@ show_behind_parent = true
 tile_set = ExtResource("2_tiles")
 
 [node name="DevCamera" type="Camera2D" parent="."]
-position = Vector2(216, 110)
-zoom = Vector2(0.75, 0.75)
+position = Vector2(210, 108)
+zoom = Vector2(1.25, 1.25)
 script = ExtResource("3_cam")
