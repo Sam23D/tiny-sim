@@ -7,7 +7,8 @@ extends PanelContainer
 
 ## [category id, header] in display order. Unknown categories go under "Other" at the end.
 const CATEGORIES := [
-	[&"housing", "Housing"], [&"gathering", "Gathering"], [&"farming", "Farming"], [&"storage", "Storage"],
+	[&"housing", "Housing"], [&"water", "Water"], [&"gathering", "Gathering"], [&"farming", "Farming"],
+	[&"storage", "Storage"],
 ]
 const TILE := 16
 ## Fixed cost column so every row button has the same width ("10 stone 20 wood" fits).
@@ -159,8 +160,11 @@ static func facts(def: BuildingDef) -> String:
 	var work := def.get_component(WorkplaceComponent) as WorkplaceComponent
 	var home := def.get_component(HousingComponent) as HousingComponent
 	var store := def.get_component(StorageComponent) as StorageComponent
+	var recipe := def.get_component(RecipeComponent) as RecipeComponent
 	if work != null:
-		parts.append("%d workers" % work.slots)
+		parts.append("%d worker%s" % [work.slots, "" if work.slots == 1 else "s"])
+	if recipe != null and recipe.inputs.is_empty():
+		parts.append("%d %s a trip" % [recipe.output_qty, Defs.item(recipe.output).display_name.to_lower()])
 	if home != null:
 		parts.append("%d beds" % home.beds)
 	if store != null:

@@ -7,6 +7,7 @@ const N := Vector2i(-1, -1)
 ## Blueprint menu data per buildable building: [category, menu_order, description].
 const MENU := {
 	&"house": [&"housing", 10, "Two beds. Villagers sleep here instead of at the camp."],
+	&"well": [&"water", 15, "Villagers draw water here. Everyone drinks one bucket a day."],
 	&"woodcutter": [&"gathering", 20, "Workers chop mature trees nearby and haul the wood."],
 	&"forager": [&"gathering", 30, "Workers pick ripe berry bushes nearby for food."],
 	&"quarry": [&"gathering", 40, "Workers break rocks nearby into stone. Rocks run out."],
@@ -21,6 +22,7 @@ func _initialize() -> void:
 	_item(&"stone", "Stone", [&"material"], F, Vector2i(5, 7))
 	_item(&"berries", "Berries", [&"food"], F, Vector2i(6, 6))
 	_item(&"carrot", "Carrot", [&"food"], F, Vector2i(8, 0))
+	_item(&"water", "Water", [&"drink"], T, Vector2i(11, 10))
 
 	var house_roof := [Vector2i(0,4), Vector2i(1,4), Vector2i(2,4), Vector2i(0,5), Vector2i(3,5), Vector2i(2,5)]
 	var red_roof := [Vector2i(4,4), Vector2i(5,4), Vector2i(6,4), Vector2i(4,5), Vector2i(7,5), Vector2i(6,5)]
@@ -47,6 +49,12 @@ func _initialize() -> void:
 		 Vector2i(6,7), Vector2i(7,7), Vector2i(8,7), Vector2i(6,9), Vector2i(7,9), Vector2i(8,9), Vector2i(6,10), Vector2i(7,10), Vector2i(8,10)],
 		[_c(StorageComponent, {capacity = 300})],
 		[N, N, N, N, N, N, N, N, N, Vector2i(9,10), N, Vector2i(11,10), N, N, N, N, N, N])
+
+	# Well: roof over the well shaft; the door is the shaft, workers stand below it.
+	_building(&"well", "Well", Vector2i(1, 2), Vector2i(0, 1), {&"wood": 8}, 25, true, T,
+		[Vector2i(8, 7), Vector2i(8, 8)],
+		[_c(WorkplaceComponent, {slots = 1, tool_source = T, tool_atlas = Vector2i(10, 10)}),
+		 _c(RecipeComponent, {output = &"water", output_qty = 4, work_ticks = 12, keep_per_head = 4, keep_min = 20})])
 
 	# Tree: 0 sapling -> 1 young -> 2 mature (chop) -> 3 stump -> 0
 	_node(&"tree", &"tree", 1, 20, &"wood", 3, [

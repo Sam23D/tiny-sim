@@ -4,7 +4,7 @@ extends SceneTree
 ## the 640x360 layout without covering the panels, scrolls with the wheel and previews stamps.
 ## Run: godot --headless --path . -s tests/test_m8.gd
 
-const MENU_ORDER: Array[StringName] = [&"house", &"woodcutter", &"forager", &"quarry", &"farmhouse", &"storehouse"]
+const MENU_ORDER: Array[StringName] = [&"house", &"well", &"woodcutter", &"forager", &"quarry", &"farmhouse", &"storehouse"]
 
 var _failures: Array[String] = []
 
@@ -80,7 +80,7 @@ func _test_menu() -> void:
 				if menu.row_button(id) == b:
 					rows.append(id)
 	_check(rows == MENU_ORDER, "menu rows follow menu_order (got %s)" % [rows])
-	_check(headers == 4, "one header per category (got %d)" % headers)
+	_check(headers == 5, "one header per category (got %d)" % headers)
 
 	# Affordability: a fresh town can't pay for a storehouse (20 wood 10 stone).
 	_check(menu.row_button(&"storehouse").disabled, "storehouse row disabled when unaffordable")
