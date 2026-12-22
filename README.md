@@ -5,7 +5,7 @@
 
 **Play in the browser: https://sam23d.github.io/tiny-sim/** · downloads: [Releases](https://github.com/Sam23D/tiny-sim/releases/latest)
 
-Town-management sim (working title **Tiny Hamlet**). Godot 4.5.1, GL Compatibility, 640×360 pixel viewport (integer scaling on desktop, fractional in the browser). Kenney Tiny Farm, Tiny Town and the Kenney Mini font (all CC0) under `assets/kenney/`.
+Town-management sim (working title **Tiny Hamlet**). Godot 4.5.1, GL Compatibility, 640×360 pixel viewport (integer scaling on desktop, fractional in the browser). Kenney Tiny Farm, Tiny Town, UI Pack – Pixel Adventure 2.0 (the UI skin) and the Kenney Mini font (all CC0) under `assets/kenney/`.
 
 Godot MCP Pro (editor automation) is used locally but is proprietary, so it is not in the repo: `addons/godot_mcp/` and `.mcp.json` are gitignored. Copy them in from the purchased package; the game and tests run without them.
 
@@ -45,7 +45,7 @@ Found the hamlet by finishing four goals (G panel): 3 houses, 6 field tiles harv
 | What | How |
 |---|---|
 | Game | F5, or `cli.js scene play --mode main` |
-| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m4.gd`, `test_m6.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log in test_m3 |
+| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m4.gd`, `test_m6.gd`, `test_m7.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log in test_m3 |
 | Perf bench | `godot --headless --path . -s tests/bench_m4.gd` → tick avg/p95/max with 60 workers (fails above 8 ms) |
 | Saves / settings | `user://saves/{quick,autosave}.json`, `user://settings.cfg` (Linux: `~/.local/share/godot/app_userdata/tiny-sim/`) |
 | MCP smoke playtest | open the editor, then `tests/mcp_playtest.sh` (set `MCP_CLI` if cli.js lives elsewhere) |
@@ -55,6 +55,8 @@ Found the hamlet by finishing four goals (G panel): 3 houses, 6 field tiles harv
 | Farming dev | `scenes/dev/farming_dev.tscn`: farmhouse with 2 farmers, 12 fields, 120-tick days |
 | Perf dev | `scenes/dev/perf_dev.tscn`: 60 workers, every workplace, fields, auto-fill, 4×, F3 overlay on (FPS + sim ms/tick) |
 | Defs gallery | `scenes/dev/defs_gallery_dev.tscn`: every building stamp (red outline = door), node stage, item icon |
+| UI gallery | `scenes/dev/ui_gallery_dev.tscn`: every theme type and button state (hover/pressed as swatches), clock bar fills, scroll list, toasts, title ribbon |
+| UI snapshots | `OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd` (needs a window, not CI): main, panels, worker, menu, settings, banner and the UI gallery at 1× and 2× |
 
 Game controls:
 
