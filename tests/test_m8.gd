@@ -130,6 +130,31 @@ func _test_menu() -> void:
 	await _frames(3)
 	_check(scroll.scroll_vertical < scrolled, "wheel up over the list scrolls back (%d -> %d)" % [scrolled, scroll.scroll_vertical])
 	_check(camera.zoom == zoom, "wheel over the list leaves camera zoom alone (%s -> %s)" % [zoom, camera.zoom])
+	# The list's scroll limits and the preview column let the wheel through to the camera
+	# unless it checks for a hovered control. Start mid-zoom so both directions can show a leak.
+	camera.zoom = Vector2(2, 2)
+	var leaks := []
+	var probes := {"list at top, wheel up": [scroll, MOUSE_BUTTON_WHEEL_UP, 0],
+		"list at bottom, wheel down": [scroll, MOUSE_BUTTON_WHEEL_DOWN, 100000],
+		"preview, wheel up": [menu.get_node("Box/Columns/Preview"), MOUSE_BUTTON_WHEEL_UP, -1],
+		"preview, wheel down": [menu.get_node("Box/Columns/Preview"), MOUSE_BUTTON_WHEEL_DOWN, -1]}
+	for what: String in probes:
+		var p: Array = probes[what]
+		if p[2] >= 0:
+			scroll.scroll_vertical = p[2]
+			await _frames(1)
+		var e := wheel.duplicate() as InputEventMouseButton
+		e.button_index = p[1]
+		e.position = (p[0] as Control).get_global_rect().get_center()
+		e.global_position = e.position
+		for i in 3:
+			root.push_input(e)
+		await _frames(2)
+		if camera.zoom != Vector2(2, 2):
+			leaks.append("%s -> %s" % [what, camera.zoom])
+			camera.zoom = Vector2(2, 2)
+	_check(leaks.is_empty(), "wheel anywhere over the open menu never zooms (%s)" % [leaks])
+	camera.zoom = zoom
 	# Control: the same wheel up over open map does zoom, so the check above isn't vacuous.
 	var map_wheel := wheel_up.duplicate() as InputEventMouseButton
 	map_wheel.position = Vector2(320, 60)

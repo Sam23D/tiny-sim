@@ -20,6 +20,11 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
+		# Wheel over a panel never zooms. A ScrollContainer at its top/bottom limit (or a
+		# non-scrolling part of a panel) lets the wheel through to _unhandled_input.
+		if mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] \
+				and get_viewport().gui_get_hovered_control() != null:
+			return
 		match mb.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
 				if mb.pressed: _set_zoom(zoom.x + zoom_step)
