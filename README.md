@@ -1,6 +1,13 @@
 # tiny-sim
 
-Town-management sim (working title **Tiny Hamlet**). Godot 4.5.1, GL Compatibility, 320×180 pixel viewport. Kenney Tiny Farm, Tiny Town and the Kenney Mini font (all CC0) under `assets/kenney/`. Godot MCP Pro 1.14.1 in `addons/godot_mcp/`.
+[![ci](https://github.com/Sam23D/tiny-sim/actions/workflows/ci.yml/badge.svg)](https://github.com/Sam23D/tiny-sim/actions/workflows/ci.yml)
+[![release-web](https://github.com/Sam23D/tiny-sim/actions/workflows/release-web.yml/badge.svg)](https://github.com/Sam23D/tiny-sim/actions/workflows/release-web.yml)
+
+**Play in the browser: https://sam23d.github.io/tiny-sim/** · downloads: [Releases](https://github.com/Sam23D/tiny-sim/releases/latest)
+
+Town-management sim (working title **Tiny Hamlet**). Godot 4.5.1, GL Compatibility, 320×180 pixel viewport. Kenney Tiny Farm, Tiny Town and the Kenney Mini font (all CC0) under `assets/kenney/`.
+
+Godot MCP Pro (editor automation) is used locally but is proprietary, so it is not in the repo: `addons/godot_mcp/` and `.mcp.json` are gitignored. Copy them in from the purchased package; the game and tests run without them.
 
 Living spec: `~/Documents/hermes_artifacts/tiny-sim-spec.md` (milestones, systems, asset map). Research: `tiny-sim-research.md` next to it.
 
@@ -23,7 +30,8 @@ audio/         Sfx (event -> cue hooks; drop sounds in audio/sfx/)
 input/         ToolController (select/place/field/demolish + previews), GameHotkeys
 scenes/        main.tscn (game), dev/ (sandbox, defs gallery, workers, construction, farming, day loop, perf)
 tests/         headless tests, bench_m4.gd (perf), mcp_playtest.sh
-tools/         gen_data.gd (regenerates data/*.tres)
+tools/         gen_data.gd (regenerates data/*.tres), ci/ (install_godot.sh, prepare_build.sh, HOW-TO-PLAY.txt)
+.github/       workflows ci.yml + release-web.yml, actions/godot-web-build (shared build steps)
 ```
 
 Rule: only `WorldState.apply()` mutates the sim. UI/input call `LocalHost.submit(cmd)`; views listen to `LocalHost.event_emitted` and read `LocalHost.world`.
@@ -64,6 +72,15 @@ Game controls:
 | WASD/arrows, wheel, MMB drag | pan, zoom 1×–4×, pan |
 | Space, 1/2/3 | pause, speed 1×/2×/4× |
 | F3 | debug overlay |
+
+## Web build and releases
+
+| What | How |
+|---|---|
+| CI | every push to `main` and every PR: headless tests, perf bench (warning only), Web export, build artifact kept 14 days |
+| Release | `git tag v0.6.1 && git push origin v0.6.1` → tests + Web export → deploys https://sam23d.github.io/tiny-sim/ and creates a GitHub Release with `tiny-sim-web-v0.6.1.zip`. Only version tags update the live link. |
+| Local web build | in a throwaway copy (the script edits `project.godot`): `GODOT=path/to/godot tools/ci/prepare_build.sh 0.6.0-local && mkdir -p build/web && godot --headless --path . --export-release Web build/web/index.html`, then `python3 -m http.server 8060 -d build/web` |
+| Web specifics | single-threaded export (no special headers needed), saves in browser storage (IndexedDB), Quit and window scale hidden, debug commands disabled in release builds |
 
 New content (a building, node, item) is a `.tres` under `data/`. Check it in the defs gallery before using it in the game.
 
