@@ -174,6 +174,7 @@ func _test_immigration() -> void:
 	for i in 4:
 		_debug_place(host, &"house", reserved)
 	_set_stock(host, &"berries", 100)
+	_set_stock(host, &"water", 100)  # immigrants also need 2 water per head (M9)
 	var arrived := _count(host, &"WorkerArrived")
 	host.advance_ticks(DAY)
 	_check(arrived.size() == 1, "one immigrant per day (%d)" % arrived.size())
@@ -221,12 +222,17 @@ func _play_to_win(map_seed: int, max_days: int) -> Dictionary:
 	var host := _host(map_seed)
 	var w := host.world
 	var town := w.first_town()
-	var plan: Array[StringName] = [&"woodcutter", &"house", &"forager", &"house", &"house",
-		&"quarry", &"farmhouse", &"house", &"house", &"forager"]
+	# Water (M9) shares storage, so the player adds a well early and a storehouse once stone flows.
+	var plan: Array[StringName] = [&"woodcutter", &"well", &"house", &"forager", &"house", &"house",
+		&"quarry", &"storehouse", &"farmhouse", &"house", &"house", &"forager"]
 	var reserved := {}
 	var painted := false
 	var log := PackedStringArray()
 	_cmd(host, {type = &"SetAutoFill", on = true})
+	if OS.has_environment("TRACE"):
+		host.event_emitted.connect(func(ev: Dictionary) -> void:
+			if ev.type == &"WorkerLeaving":
+				print("    s%d d%d %s left: %s" % [map_seed, w.day, ev.name, ev.reason]))
 	var founded_day := -1
 	for t in DAY * max_days:
 		if not plan.is_empty() and town.blueprint_count(w) == 0:
@@ -261,9 +267,9 @@ func _play_to_win(map_seed: int, max_days: int) -> Dictionary:
 						_cmd(host, {type = &"EraseField", cells = extra})
 		host.advance_ticks(1)
 		if w.time_of_day() == 0 and OS.has_environment("TRACE"):
-			print("    s%d d%d pop %d idle %d homeless %d food %d wood %d stone %d goals %s fields %d harvested %d" % [map_seed, w.day,
-				town.worker_ids.size(), town.idle_count(w), town.homeless_count(w), town.food(), town.amount(&"wood"),
-				town.amount(&"stone"), town.goals.keys(), w.fields.size(), town.harvested_cells.size()])
+			print("    s%d d%d pop %d idle %d homeless %d food %d water %d wood %d stone %d goals %s fields %d harvested %d" % [map_seed, w.day,
+				town.worker_ids.size(), town.idle_count(w), town.homeless_count(w), town.food(), town.amount(&"water"),
+				town.amount(&"wood"), town.amount(&"stone"), town.goals.keys(), w.fields.size(), town.harvested_cells.size()])
 		if town.founded:
 			founded_day = w.day
 			break
@@ -275,9 +281,12 @@ func _play_to_win(map_seed: int, max_days: int) -> Dictionary:
 	return result
 
 
-## Workplaces go where DevSpawner scores best; houses near the camp.
+## Workplaces go where DevSpawner scores best; houses near the camp. When the spacing ring
+## DevSpawner keeps around earlier picks leaves no room (the 3x6 storehouse eats a lot), try
+## again without it: placement rules (overlap, blocked doors) still apply.
 func _player_spot(w: WorldState, def_id: StringName, reserved: Dictionary) -> Variant:
-	return DevSpawner.best_spot(w, def_id, reserved)
+	var spot: Variant = DevSpawner.best_spot(w, def_id, reserved)
+	return spot if spot != null else DevSpawner.best_spot(w, def_id, {})
 
 
 func _test_restart() -> void:

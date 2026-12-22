@@ -133,8 +133,8 @@ func _test_gathering(map_seed: int) -> void:
 				bad_moves += 1
 		elif ev.type == &"NodeHarvested":
 			harvested[ev.item] = harvested.get(ev.item, 0) + ev.qty
-		elif ev.type == &"WorkerAte":
-			eaten[0] += 1
+		elif ev.type == &"WorkerAte" or ev.type == &"WorkerDrank":
+			eaten[0] += 1  # eating and drinking both take 1 unit out of storage
 	host.event_emitted.connect(on_event)
 	for t in TICKS_PER_DAY:
 		host.advance_ticks(1)
@@ -161,7 +161,7 @@ func _test_gathering(map_seed: int) -> void:
 	for qty: int in harvested.values():
 		total_harvest += qty
 	_check(stored + carried + eaten[0] == total_harvest,
-		tag + "harvest = stored + carried/piled + eaten (%d = %d + %d + %d)" % [total_harvest, stored, carried, eaten[0]])
+		tag + "harvest = stored + carried/piled + eaten/drunk (%d = %d + %d + %d)" % [total_harvest, stored, carried, eaten[0]])
 	host.free()
 
 
@@ -189,8 +189,8 @@ func _test_storage_capacity() -> void:
 	var host := _host(2)
 	var w := host.world
 	var camp: Building = w.buildings[w.first_town().hub_id]
-	# Fixture: fill the camp to 2 below capacity.
-	camp.storage[&"stone"] = 93
+	# Fixture: fill the camp to 2 below capacity, whatever the starting stock is.
+	camp.storage[&"stone"] = camp.def().get_component(StorageComponent).capacity - 2 - camp.stored_total()
 	w.first_town().recompute(w)
 	_check(camp.free_capacity() == 2, "camp nearly full (%d free)" % camp.free_capacity())
 	_place(host, &"woodcutter", 2, {})

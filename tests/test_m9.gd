@@ -19,6 +19,11 @@ func _run() -> void:
 	_test_draw()
 	_test_reserve_and_full()
 	_test_draw_save_load()
+	_test_drinking()
+	_test_thirst_leaves()
+	_test_immigration_needs_water()
+	_test_thirst_saved()
+	_test_conservation_over_days()
 	for f in _failures:
 		printerr("FAIL: " + f)
 	print("M9 tests: %s" % ("PASS" if _failures.is_empty() else "%d failed" % _failures.size()))
@@ -145,6 +150,92 @@ func _test_reserve_and_full() -> void:
 	_check(crafted.is_empty(), "no water drawn with storage full (%d)" % crafted.size())
 	_check(w.piles.values().all(func(p: Pile) -> bool: return not p.items.has(&"water")), "no water piles")
 	_check(ProductionSystem.status(w, well) == "Storage full", "status: %s" % ProductionSystem.status(w, well))
+	host.free()
+
+
+# --- drinking and thirst ---
+
+func _test_drinking() -> void:
+	_check(WorldState.START_STOCK.get(&"water", 0) == 20, "new games start with 20 water")
+	var host := _host(5)
+	var w := host.world
+	var town := w.first_town()
+	var drank := _count(host, &"WorkerDrank")
+	host.advance_ticks(DAY)
+	_check(drank.size() == 5, "5 drinks at the rollover (%d)" % drank.size())
+	_check(town.amount(&"water") == 15, "water down by 5 (%d)" % town.amount(&"water"))
+	_check(w.workers.values().all(func(x: Worker) -> bool: return x.thirst_days == 0), "nobody thirsty")
+	_check(town.food() == 25, "food still eaten as before (%d)" % town.food())
+	host.free()
+
+
+func _test_thirst_leaves() -> void:
+	var host := _host(6)
+	var w := host.world
+	var town := w.first_town()
+	var reserved := {}
+	for i in 3:
+		_debug_place(host, &"house", reserved)  # beds, so nobody leaves homeless first
+	_set_stock(host, &"water", 2)
+	var leaving := _count(host, &"WorkerLeaving")
+	host.advance_ticks(DAY)
+	var thirsty := w.workers.values().filter(func(x: Worker) -> bool: return x.thirst_days == 1).size()
+	_check(thirsty == 3, "the 3 without water went thirsty (%d)" % thirsty)
+	_check(town.amount(&"water") == 0, "the 2 water were drunk")
+	host.advance_ticks(DAY)
+	_check(leaving.size() == 3, "thirsty twice -> 3 leave (%d)" % leaving.size())
+	_check(leaving.all(func(ev: Dictionary) -> bool: return ev.reason == &"thirsty"), "reason: thirsty")
+	_check(town.worker_ids.size() == 2, "2 stay (%d)" % town.worker_ids.size())
+	host.free()
+
+
+func _test_immigration_needs_water() -> void:
+	var host := _host(7)
+	var w := host.world
+	var town := w.first_town()
+	var reserved := {}
+	for i in 4:
+		_debug_place(host, &"house", reserved)
+	_set_stock(host, &"berries", 100)
+	_set_stock(host, &"water", 14)  # 5 drink -> 9 left, under 2 x 5
+	var arrived := _count(host, &"WorkerArrived")
+	host.advance_ticks(DAY)
+	_check(arrived.is_empty(), "no immigrant without 2 water per head (%d)" % arrived.size())
+	_set_stock(host, &"water", 100)
+	host.advance_ticks(DAY)
+	_check(arrived.size() == 1, "an immigrant once there is water (%d)" % arrived.size())
+	host.free()
+
+
+func _test_thirst_saved() -> void:
+	var host := _host(8)
+	var first: Worker = host.world.workers.values()[0]
+	first.thirst_days = 1  # fixture
+	var data := host.save_state()
+	var back := LocalHost.new()
+	_check(back.load_state(data), "save with thirst loads")
+	_check((back.world.workers[first.id] as Worker).thirst_days == 1, "thirst_days survives save/load")
+	for d: Dictionary in data.workers:
+		d.erase("thirst_days")  # a save from before M9
+	var old := LocalHost.new()
+	_check(old.load_state(data), "a save without thirst_days loads")
+	_check(old.world.workers.values().all(func(x: Worker) -> bool: return x.thirst_days == 0), "old saves start unthirsty")
+	host.free()
+	back.free()
+	old.free()
+
+
+func _test_conservation_over_days() -> void:
+	var host := _host(9)
+	var w := host.world
+	var crafted := _count(host, &"CraftCompleted")
+	var drank := _count(host, &"WorkerDrank")
+	_well_with_worker(host)
+	host.advance_ticks(DAY * 3)
+	var drawn: int = crafted.reduce(func(acc: int, ev: Dictionary) -> int: return acc + ev.qty, 0)
+	_check(drawn > 0 and drank.size() == 15, "3 days: drew %d, %d drinks" % [drawn, drank.size()])
+	_check(20 + drawn - drank.size() == _water_everywhere(w),
+		"water conserved over 3 days: 20 + %d - %d == %d" % [drawn, drank.size(), _water_everywhere(w)])
 	host.free()
 
 

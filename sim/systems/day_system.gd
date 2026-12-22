@@ -1,15 +1,18 @@
 class_name DaySystem
-## Day rollover (spec §10): eat, emigrate, immigrate, growth, goals. Also walks leavers off.
+## Day rollover (spec §10): drink, eat, emigrate, immigrate, growth, goals. Also walks leavers off.
 
 ## Leavers given a path per tick, so a mass departure doesn't spike one tick.
 const DEPARTURES_PER_TICK := 3
 const HUNGER_LIMIT := 2
+const THIRST_LIMIT := 2
 const HOMELESS_LIMIT := 3
 const FOOD_PER_HEAD := 2
+const WATER_PER_HEAD := 2
 
 
 static func rollover(world: WorldState, emit: Callable) -> void:
 	for town: Town in world.towns.values():
+		_drink(world, town, emit)
 		_eat(world, town, emit)
 		_emigrate(world, town, emit)
 		_immigrate(world, town, emit)
@@ -40,6 +43,15 @@ static func tick(world: WorldState, emit: Callable) -> void:
 			emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.LEAVE, phase = Job.Phase.TO_TARGET, path = path})
 
 
+## Each worker (id order) drinks 1 water from the store holding most of it, or goes thirsty.
+static func _drink(world: WorldState, town: Town, emit: Callable) -> void:
+	for wid in town.worker_ids.duplicate():
+		if town.amount(&"water") <= 0:
+			emit.call(&"WorkerThirsty", {worker_id = wid})
+			continue
+		emit.call(&"WorkerDrank", {worker_id = wid, building_id = _richest_store(world, town, &"water"), item = &"water"})
+
+
 ## Each worker (id order) eats 1 of the most plentiful food, from the store holding most of it.
 static func _eat(world: WorldState, town: Town, emit: Callable) -> void:
 	for wid in town.worker_ids.duplicate():
@@ -56,6 +68,8 @@ static func _emigrate(world: WorldState, town: Town, emit: Callable) -> void:
 		var reason := &""
 		if w.hunger_days >= HUNGER_LIMIT:
 			reason = &"hungry"
+		elif w.thirst_days >= THIRST_LIMIT:
+			reason = &"thirsty"
 		elif w.homeless_days >= HOMELESS_LIMIT:
 			reason = &"homeless"
 		if reason == &"":
@@ -69,11 +83,13 @@ static func _emigrate(world: WorldState, town: Town, emit: Callable) -> void:
 		emit.call(&"WorkerLeaving", {worker_id = w.id, name = w.name, reason = reason})
 
 
-## At most one immigrant a day, when there is a free bed and food for two days per head.
+## At most one immigrant a day, when there is a free bed and food and water for two days per head.
 static func _immigrate(world: WorldState, town: Town, emit: Callable) -> void:
 	if town.lost or town.free_beds(world) <= 0:
 		return
 	if town.food() < FOOD_PER_HEAD * town.worker_ids.size():
+		return
+	if town.amount(&"water") < WATER_PER_HEAD * town.worker_ids.size():
 		return
 	Population.arrive_at_camp(world, town, emit)
 

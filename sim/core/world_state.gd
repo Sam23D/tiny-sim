@@ -4,7 +4,7 @@ extends RefCounted
 ## read it. Ids that an event introduces travel in the event (from peek_id()) so replay
 ## recreates the same ids.
 
-const START_STOCK := {&"berries": 30, &"wood": 25}
+const START_STOCK := {&"berries": 30, &"wood": 25, &"water": 20}
 
 var map_seed: int = 0
 var tick: int = 0
@@ -220,6 +220,13 @@ func apply(ev: Dictionary) -> void:
 			var w: Worker = workers[ev.worker_id]
 			w.hunger_days += 1
 			_tally_home(w)
+		&"WorkerDrank":
+			var b: Building = buildings[ev.building_id]
+			_add_to(b.storage, ev.item, -1)
+			(workers[ev.worker_id] as Worker).thirst_days = 0
+			towns[b.town_id].recompute(self)
+		&"WorkerThirsty":
+			(workers[ev.worker_id] as Worker).thirst_days += 1
 		&"WorkerLeaving":
 			var w: Worker = workers[ev.worker_id]
 			w.leaving = true

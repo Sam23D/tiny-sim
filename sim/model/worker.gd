@@ -20,6 +20,8 @@ var home: int = -1
 var carry_item: StringName = &""
 var carry_qty: int = 0
 var hunger_days: int = 0
+## Dawns in a row without water.
+var thirst_days: int = 0
 var homeless_days: int = 0
 ## Set by WorkerLeaving: no longer in the town, walking off the map.
 var leaving: bool = false

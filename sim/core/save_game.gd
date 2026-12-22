@@ -21,7 +21,7 @@ static func capture(world: WorldState, last_event_id: int) -> Dictionary:
 	for w: Worker in world.workers.values():
 		workers.append({id = w.id, town_id = w.town_id, name = w.name, tint = w.tint.to_html(), cell = _v(w.cell),
 			assignment = w.assignment, home = w.home, carry_item = w.carry_item, carry_qty = w.carry_qty,
-			hunger_days = w.hunger_days, homeless_days = w.homeless_days, leaving = w.leaving})
+			hunger_days = w.hunger_days, thirst_days = w.thirst_days, homeless_days = w.homeless_days, leaving = w.leaving})
 	var nodes := []
 	for n: ResourceNode in world.nodes.values():
 		nodes.append({id = n.id, def = n.def_id, cell = _v(n.cell), stage = n.stage, stage_day = n.stage_day})
@@ -81,6 +81,7 @@ static func restore(data: Dictionary) -> WorldState:
 		w.carry_item = StringName(d.carry_item)
 		w.carry_qty = int(d.carry_qty)
 		w.hunger_days = int(d.hunger_days)
+		w.thirst_days = int(d.get("thirst_days", 0))  # saves before M9 have no thirst
 		w.homeless_days = int(d.homeless_days)
 		w.leaving = d.leaving
 		world.workers[w.id] = w
