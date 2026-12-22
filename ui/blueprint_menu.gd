@@ -12,7 +12,7 @@ extends PanelContainer
 ## [category id, header] in display order. Unknown categories go under "Other" at the end.
 const CATEGORIES := [
 	[&"housing", "Housing"], [&"water", "Water"], [&"gathering", "Gathering"], [&"farming", "Farming"],
-	[&"storage", "Storage"],
+	[&"storage", "Storage"], [&"ranching", "Ranching"],
 ]
 const TILE := 16
 ## Fixed cost column so every row button has the same width ("10 stone 20 wood" fits).
@@ -330,6 +330,9 @@ static func facts(def: BuildingDef) -> String:
 		parts.append("%d beds" % home.beds)
 	if store != null:
 		parts.append("holds %d" % store.capacity)
+	var pen := def.get_component(AnimalPenComponent) as AnimalPenComponent
+	if pen != null:
+		parts.append("up to %d %s" % [pen.capacity, Defs.animal(pen.animal).plural.to_lower()])
 	return ", ".join(parts)
 
 

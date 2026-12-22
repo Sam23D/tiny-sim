@@ -13,16 +13,20 @@ const MENU := {
 	&"quarry": [&"gathering", 40, "Workers break rocks nearby into stone. Rocks run out."],
 	&"farmhouse": [&"farming", 50, "Workers sow and harvest carrot fields you paint nearby."],
 	&"storehouse": [&"storage", 60, "Holds 300 goods, so haulers walk less."],
+	&"chicken_coop": [&"ranching", 70, "Chickens lay an egg a day. Keep the trough full and they multiply."],
+	&"cow_pasture": [&"ranching", 80, "Cows give milk. They drink a lot: build a well nearby."],
 }
 
 func _initialize() -> void:
-	for d in ["items", "buildings", "nodes", "crops", "walkways"]:
+	for d in ["items", "buildings", "nodes", "crops", "walkways", "animals"]:
 		DirAccess.make_dir_recursive_absolute("res://data/" + d)
 	_item(&"wood", "Wood", [&"material"], T, Vector2i(10, 8))
 	_item(&"stone", "Stone", [&"material"], F, Vector2i(5, 7))
 	_item(&"berries", "Berries", [&"food"], F, Vector2i(6, 6))
 	_item(&"carrot", "Carrot", [&"food"], F, Vector2i(8, 0))
 	_item(&"water", "Water", [&"drink"], T, Vector2i(11, 10))
+	_item(&"egg", "Egg", [&"food"], F, Vector2i(5, 10))
+	_item(&"milk", "Milk", [&"food"], F, Vector2i(3, 10))
 
 	var house_roof := [Vector2i(0,4), Vector2i(1,4), Vector2i(2,4), Vector2i(0,5), Vector2i(3,5), Vector2i(2,5)]
 	var red_roof := [Vector2i(4,4), Vector2i(5,4), Vector2i(6,4), Vector2i(4,5), Vector2i(7,5), Vector2i(6,5)]
@@ -55,6 +59,21 @@ func _initialize() -> void:
 		[Vector2i(8, 7), Vector2i(8, 8)],
 		[_c(WorkplaceComponent, {slots = 1, tool_source = T, tool_atlas = Vector2i(10, 10)}),
 		 _c(RecipeComponent, {output = &"water", output_qty = 4, work_ticks = 12, keep_per_head = 4, keep_min = 20})])
+
+	# Ranch pens (M11): Town fences, the gate is the door (open cell in the bottom row).
+	# Animals and the trough are drawn by AnimalsView inside the fence.
+	_animal(&"chicken", "Chicken", "Chickens", Vector2i(2, 10), &"egg", 1, 1, 2, "A chick hatched")
+	_animal(&"cow", "Cow", "Cows", Vector2i(1, 10), &"milk", 2, 2, 4, "A calf was born")
+	_building(&"chicken_coop", "Chicken Coop", Vector2i(5, 4), Vector2i(2, 3), {&"wood": 10}, 40, true, T,
+		_pen_stamp(5, 4),
+		[_c(WorkplaceComponent, {slots = 1, tool_source = T, tool_atlas = Vector2i(10, 10)}),
+		 _c(AnimalPenComponent, {animal = &"chicken", capacity = 6, starting = 2, trough_capacity = 12, nest_capacity = 12,
+			collect_ticks = 8, trough_atlas = _v2([Vector2i(2, 8), Vector2i(3, 8)]), trough_full_atlas = _v2([Vector2i(2, 9), Vector2i(3, 9)])})])
+	_building(&"cow_pasture", "Cow Pasture", Vector2i(6, 5), Vector2i(2, 4), {&"wood": 16, &"stone": 4}, 60, true, T,
+		_pen_stamp(6, 5),
+		[_c(WorkplaceComponent, {slots = 1, tool_source = F, tool_atlas = Vector2i(4, 10)}),
+		 _c(AnimalPenComponent, {animal = &"cow", capacity = 4, starting = 2, trough_capacity = 16, nest_capacity = 16,
+			collect_ticks = 10, trough_atlas = _v2([Vector2i(2, 8), Vector2i(3, 8)]), trough_full_atlas = _v2([Vector2i(2, 9), Vector2i(3, 9)])})])
 
 	# Tree: 0 sapling -> 1 young -> 2 mature (chop) -> 3 stump -> 0. Last arg: move cost
 	# (100 = grass): every node is walkable, just slow (spec §3.3, M10).
@@ -129,6 +148,43 @@ func _node(id: StringName, tag: StringName, grow_days: int, work: int, item: Str
 	for s in stages: typed.append(s)
 	d.stages = typed
 	_save(d, "nodes/" + id)
+
+## Fence ring w x h (Town fences): corners, rails, and a gate gap at bottom column 2 flanked
+## by rail ends. Interior cells are empty (grass shows through).
+func _pen_stamp(w: int, h: int) -> Array:
+	var N := Vector2i(-1, -1)
+	var out := []
+	for y in h:
+		for x in w:
+			var c := N
+			if y == 0:
+				c = Vector2i(8, 3) if x == 0 else (Vector2i(10, 3) if x == w - 1 else Vector2i(9, 3))
+			elif y == h - 1:
+				if x == 0: c = Vector2i(8, 5)
+				elif x == w - 1: c = Vector2i(11, 5)
+				elif x == 1: c = Vector2i(10, 6)      # rail ends at the gate
+				elif x == 2: c = N                    # gate (door)
+				elif x == 3: c = Vector2i(8, 6)       # rail starts after the gate
+				else: c = Vector2i(9, 6)
+			elif x == 0:
+				c = Vector2i(8, 4)
+			elif x == w - 1:
+				c = Vector2i(10, 4)
+			out.append(c)
+	return out
+
+func _v2(a: Array) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for v in a: out.append(v)
+	return out
+
+func _animal(id: StringName, label: String, plural: String, atlas: Vector2i, product: StringName, per_day: int,
+		water: int, breed: int, birth: String) -> void:
+	var d := AnimalDef.new()
+	d.id = id; d.display_name = label; d.plural = plural; d.atlas_source = F; d.atlas = atlas
+	d.product = product; d.product_per_day = per_day; d.water_per_day = water; d.breed_days = breed
+	d.birth_text = birth
+	_save(d, "animals/" + id)
 
 func _walkway(id: StringName, label: String, move_cost: int, cost: Dictionary, labour: int, src: int,
 		atlas: Vector2i, order: int, desc: String) -> void:

@@ -18,6 +18,12 @@ var delivered: Dictionary = {}  # item -> qty on site
 var incoming: Dictionary = {}   # item -> qty reserved by workers on the way
 var work_done: int = 0
 var labor_reserved: int = 0
+# Animal pens (M11; 0 elsewhere). Saved.
+var animals: int = 0       # head count
+var trough: int = 0        # water in the trough
+var produce: int = 0       # eggs/milk waiting in the nest
+var dry_days: int = 0      # consecutive dawns the trough fell short
+var breed_days: int = 0    # watered dawns since the last birth
 
 
 func _init(building_id: int, building_def: StringName, owner_town: int, top_left: Vector2i, initial: State) -> void:

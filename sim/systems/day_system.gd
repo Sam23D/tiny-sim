@@ -1,5 +1,6 @@
 class_name DaySystem
-## Day rollover (spec §10): drink, eat, emigrate, immigrate, growth, goals. Also walks leavers off.
+## Day rollover (spec §10): drink, pens (drink/produce/breed), eat, emigrate, immigrate,
+## growth, goals. Also walks leavers off.
 
 ## Leavers given a path per tick, so a mass departure doesn't spike one tick.
 const DEPARTURES_PER_TICK := 3
@@ -13,6 +14,9 @@ const WATER_PER_HEAD := 2
 static func rollover(world: WorldState, emit: Callable) -> void:
 	for town: Town in world.towns.values():
 		_drink(world, town, emit)
+	# Villagers drink first; pens drink only from their own troughs (M11).
+	RanchSystem.on_day(world, emit)
+	for town: Town in world.towns.values():
 		_eat(world, town, emit)
 		_emigrate(world, town, emit)
 		_immigrate(world, town, emit)

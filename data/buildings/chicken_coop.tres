@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="BuildingDef" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/components/workplace_component.gd" id="1_h3c4n"]
+[ext_resource type="Script" path="res://sim/defs/components/animal_pen_component.gd" id="2_rwjxg"]
+[ext_resource type="Script" path="res://sim/defs/building_def.gd" id="3_y571i"]
+
+[sub_resource type="Resource" id="Resource_5ta0c"]
+script = ExtResource("1_h3c4n")
+slots = 1
+tool_atlas = Vector2i(10, 10)
+
+[sub_resource type="Resource" id="Resource_4fak1"]
+script = ExtResource("2_rwjxg")
+animal = &"chicken"
+trough_atlas = Array[Vector2i]([Vector2i(2, 8), Vector2i(3, 8)])
+trough_full_atlas = Array[Vector2i]([Vector2i(2, 9), Vector2i(3, 9)])
+
+[resource]
+script = ExtResource("3_y571i")
+id = &"chicken_coop"
+display_name = "Chicken Coop"
+footprint = Vector2i(5, 4)
+door = Vector2i(2, 3)
+cost = {
+&"wood": 10
+}
+category = &"ranching"
+menu_order = 70
+description = "Chickens lay an egg a day. Keep the trough full and they multiply."
+stamp = Array[Vector2i]([Vector2i(8, 3), Vector2i(9, 3), Vector2i(9, 3), Vector2i(9, 3), Vector2i(10, 3), Vector2i(8, 4), Vector2i(-1, -1), Vector2i(-1, -1), Vector2i(-1, -1), Vector2i(10, 4), Vector2i(8, 4), Vector2i(-1, -1), Vector2i(-1, -1), Vector2i(-1, -1), Vector2i(10, 4), Vector2i(8, 5), Vector2i(10, 6), Vector2i(-1, -1), Vector2i(8, 6), Vector2i(11, 5)])
+components = Array[Resource]([SubResource("Resource_5ta0c"), SubResource("Resource_4fak1")])

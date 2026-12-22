@@ -5,7 +5,8 @@ extends SceneTree
 ## Panels close with a × button, and pop-up menus close on a click outside.
 ## Run: godot --headless --path . -s tests/test_m8.gd
 
-const MENU_ORDER: Array[StringName] = [&"house", &"well", &"woodcutter", &"forager", &"quarry", &"farmhouse", &"storehouse"]
+const MENU_ORDER: Array[StringName] = [&"house", &"well", &"woodcutter", &"forager", &"quarry", &"farmhouse", &"storehouse",
+	&"chicken_coop", &"cow_pasture"]
 
 var _failures: Array[String] = []
 
@@ -80,10 +81,10 @@ func _test_menu() -> void:
 					rows.append(id)
 	_check(rows == MENU_ORDER, "menu rows follow menu_order (got %s)" % [rows])
 	var tabs: Array = menu.tab_ids()
-	_check(tabs == [&"housing", &"water", &"gathering", &"farming", &"storage", &"paths"],
+	_check(tabs == [&"housing", &"water", &"gathering", &"farming", &"storage", &"ranching", &"paths"],
 		"one tab per category, plus Paths (got %s)" % [tabs])
 	var tab_texts := tabs.map(func(t: StringName) -> String: return menu.tab_button(t).text)
-	_check(tab_texts == ["Housing", "Water", "Gathering", "Farming", "Storage", "Paths"], "tab labels (%s)" % [tab_texts])
+	_check(tab_texts == ["Housing", "Water", "Gathering", "Farming", "Storage", "Ranching", "Paths"], "tab labels (%s)" % [tab_texts])
 
 	# Tabs: only the selected category's rows show; the preview follows; Tab cycles.
 	_check(menu.current_tab == &"housing" and menu.tab_button(&"housing").button_pressed, "Housing tab selected first")

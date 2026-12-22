@@ -54,8 +54,13 @@ static func demolish(world: WorldState, _actor_id: int, cmd: Dictionary) -> Dict
 	for wid in b.workers:
 		events.append([&"WorkerUnassigned", {worker_id = wid, building_id = b.id}])
 	events.append_array(_end_jobs_for(world, b))
-	if not b.storage.is_empty():
-		events.append([&"PileDropped", {cell = b.door_cell(), items = b.storage.duplicate()}])
+	var dropped := b.storage.duplicate()
+	var pen := b.def().get_component(AnimalPenComponent) as AnimalPenComponent
+	if pen != null and b.produce > 0:  # the nest's eggs/milk aren't lost with the pen
+		var product := Defs.animal(pen.animal).product
+		dropped[product] = int(dropped.get(product, 0)) + b.produce
+	if not dropped.is_empty():
+		events.append([&"PileDropped", {cell = b.door_cell(), items = dropped}])
 	events.append([&"BuildingDemolished", {building_id = b.id}])
 	return {ok = true, events = events}
 

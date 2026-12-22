@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="AnimalDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/animal_def.gd" id="1_eaanp"]
+
+[resource]
+script = ExtResource("1_eaanp")
+id = &"chicken"
+display_name = "Chicken"
+plural = "Chickens"
+atlas = Vector2i(2, 10)
+product = &"egg"
+birth_text = "A chick hatched"

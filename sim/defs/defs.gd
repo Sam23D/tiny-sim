@@ -6,6 +6,7 @@ static var buildings: Dictionary = {}  # StringName -> BuildingDef
 static var nodes: Dictionary = {}      # StringName -> NodeDef
 static var crops: Dictionary = {}      # StringName -> CropDef
 static var walkways: Dictionary = {}   # StringName -> WalkwayDef
+static var animals: Dictionary = {}    # StringName -> AnimalDef
 static var _loaded := false
 
 
@@ -18,6 +19,7 @@ static func ensure_loaded() -> void:
 	nodes = _load_dir("res://data/nodes")
 	crops = _load_dir("res://data/crops")
 	walkways = _load_dir("res://data/walkways")
+	animals = _load_dir("res://data/animals")
 
 
 static func item(id: StringName) -> ItemDef:
@@ -49,6 +51,11 @@ static func node(id: StringName) -> NodeDef:
 static func crop(id: StringName) -> CropDef:
 	ensure_loaded()
 	return crops[id]
+
+
+static func animal(id: StringName) -> AnimalDef:
+	ensure_loaded()
+	return animals[id]
 
 
 static func walkway(id: StringName) -> WalkwayDef:

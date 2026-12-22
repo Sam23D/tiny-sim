@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AnimalDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/animal_def.gd" id="1_w1hge"]
+
+[resource]
+script = ExtResource("1_w1hge")
+id = &"cow"
+display_name = "Cow"
+plural = "Cows"
+atlas = Vector2i(1, 10)
+product = &"milk"
+product_per_day = 2
+water_per_day = 2
+breed_days = 4
+birth_text = "A calf was born"

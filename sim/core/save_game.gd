@@ -3,8 +3,8 @@ class_name SaveGame
 ## restart idle and rebuild their work from state, so a loaded game is consistent but its
 ## future differs from the uninterrupted run. Map terrain is regenerated from the seed.
 
-## 2 (M10) adds walkways; version 1 saves still load (no walkways).
-const VERSION := 2
+## 2 (M10) adds walkways; 3 (M11) adds pen state on buildings. Older saves still load.
+const VERSION := 3
 const OLDEST := 1
 
 
@@ -18,7 +18,8 @@ static func capture(world: WorldState, last_event_id: int) -> Dictionary:
 	for b: Building in world.buildings.values():
 		buildings.append({id = b.id, def = b.def_id, town_id = b.town_id, cell = _v(b.cell),
 			complete = b.is_complete(), storage = _bag(b.storage), workers = b.workers, residents = b.residents,
-			delivered = _bag(b.delivered), work_done = b.work_done})
+			delivered = _bag(b.delivered), work_done = b.work_done,
+			animals = b.animals, trough = b.trough, produce = b.produce, dry_days = b.dry_days, breed_days = b.breed_days})
 	var workers := []
 	for w: Worker in world.workers.values():
 		workers.append({id = w.id, town_id = w.town_id, name = w.name, tint = w.tint.to_html(), cell = _v(w.cell),
@@ -80,6 +81,11 @@ static func restore(data: Dictionary) -> WorldState:
 		b.residents.assign(_ints(d.residents))
 		b.delivered = _unbag(d.delivered)
 		b.work_done = int(d.work_done)
+		b.animals = int(d.get("animals", 0))
+		b.trough = int(d.get("trough", 0))
+		b.produce = int(d.get("produce", 0))
+		b.dry_days = int(d.get("dry_days", 0))
+		b.breed_days = int(d.get("breed_days", 0))
 		world.buildings[b.id] = b
 	for d: Dictionary in data.workers:
 		var w := Worker.new(int(d.id), int(d.town_id), d.name, Color.html(d.tint), _cell(d.cell))

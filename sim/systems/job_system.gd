@@ -39,6 +39,8 @@ static func has_work(world: WorldState, b: Building) -> bool:
 		return FarmSystem.has_targets(world, b)
 	if b.def().get_component(RecipeComponent) != null:
 		return ProductionSystem.has_targets(world, b)
+	if b.def().get_component(AnimalPenComponent) != null:
+		return RanchSystem.has_targets(world, b)
 	return GatherSystem.has_targets(world, b)
 
 
@@ -48,6 +50,8 @@ static func _take_workplace_job(world: WorldState, w: Worker, emit: Callable) ->
 		return FarmSystem.try_take(world, w, emit)
 	if b.def().get_component(RecipeComponent) != null:
 		return ProductionSystem.try_take(world, w, emit)
+	if b.def().get_component(AnimalPenComponent) != null:
+		return RanchSystem.try_take(world, w, emit)
 	return GatherSystem.try_take(world, w, emit)
 
 

@@ -51,10 +51,15 @@ static func status(world: WorldState, b: Building) -> String:
 
 
 ## How much of the recipe's output the town keeps before workers stop (0 = no limit).
-static func reserve(_world: WorldState, town: Town, recipe: RecipeComponent) -> int:
+## Water recipes also keep each pen's daily drink (M11), so troughs don't run dry while the
+## well sits at its villager reserve.
+static func reserve(world: WorldState, town: Town, recipe: RecipeComponent) -> int:
 	if recipe.keep_per_head <= 0:
 		return 0
-	return maxi(recipe.keep_min, recipe.keep_per_head * town.worker_ids.size())
+	var keep := maxi(recipe.keep_min, recipe.keep_per_head * town.worker_ids.size())
+	if recipe.output == &"water":
+		keep += RanchSystem.daily_water(world, town)
+	return keep
 
 
 ## &"blueprint", &"enough" (reserve met), &"full" (no storage room) or &"working".

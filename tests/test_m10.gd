@@ -405,7 +405,7 @@ func _test_walkway_save() -> void:
 	_cmd(host, {type = &"DebugBuildWalkway", def_id = &"stone_road", cells = lane.slice(0, 2)})
 	_cmd(host, {type = &"PlanWalkway", def_id = &"dirt_path", cells = lane.slice(2, 4)})
 	var data := host.save_state()
-	_check(int(data.version) == 2, "saves are version 2")
+	_check(int(data.version) >= 2 and data.has("walkways"), "saves are version 2+ with walkways")
 	var back := LocalHost.new()
 	_check(back.load_state(JSON.parse_string(JSON.stringify(data))), "v2 save loads through JSON")
 	var bw := back.world

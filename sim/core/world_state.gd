@@ -216,6 +216,37 @@ func apply(ev: Dictionary) -> void:
 			f.stage_day = day
 			_refresh_cost(f.cell)
 
+		# Ranches (M11)
+		&"TroughFilled":
+			var w: Worker = workers[ev.worker_id]
+			var b: Building = buildings[ev.building_id]
+			b.trough += ev.qty
+			_take_carry(w, ev.qty)
+		&"PenProduced":
+			var b: Building = buildings[ev.building_id]
+			var pen := b.def().get_component(AnimalPenComponent) as AnimalPenComponent
+			b.trough -= ev.drank
+			b.produce = mini(b.produce + ev.made, pen.nest_capacity)
+			b.dry_days = 0
+			b.breed_days += 1
+		&"AnimalBorn":
+			var b: Building = buildings[ev.building_id]
+			b.animals += 1
+			b.breed_days = 0
+		&"PenThirsty":
+			(buildings[ev.building_id] as Building).dry_days += 1
+		&"AnimalLost":
+			var b: Building = buildings[ev.building_id]
+			b.animals = maxi(b.animals - 1, 0)
+			b.breed_days = 0
+		&"ProduceCollected":
+			var w: Worker = workers[ev.worker_id]
+			var b: Building = buildings[ev.building_id]
+			b.produce -= ev.qty
+			if ev.qty > 0:
+				w.carry_item = ev.item
+				w.carry_qty += ev.qty
+
 		# Walkways
 		&"WalkwayPlanned":
 			for c: Vector2i in ev.cells:
@@ -377,6 +408,9 @@ func _add_building(id: int, def_id: StringName, cell: Vector2i, town_id: int, st
 
 func _on_completed(b: Building) -> void:
 	_block_building(b)
+	var pen := b.def().get_component(AnimalPenComponent) as AnimalPenComponent
+	if pen != null:
+		b.animals = pen.starting  # the founding pair comes with the pen
 	var town: Town = towns[b.town_id]
 	if b.def().get_component(WorkplaceComponent) != null:
 		town.job_order.append(b.id)
