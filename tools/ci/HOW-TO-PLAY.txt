@@ -1,0 +1,18 @@
+Tiny Hamlet - web build
+=======================
+
+Play online (no download needed):  https://sam23d.github.io/tiny-sim/
+
+Offline:
+  Browsers won't run this game from a double-clicked index.html. Serve the folder instead:
+
+    cd tiny-sim
+    python3 -m http.server 8060
+
+  then open http://localhost:8060 in Firefox or Chrome.
+
+Saves and settings live in your browser's storage for that exact address. Use the same port
+every time to keep them, and avoid private/incognito windows (they forget everything).
+
+Controls: LMB select/place, RMB cancel, B build bar, F fields, X demolish, J jobs, G goals,
+Space pause, 1/2/3 speed, F10 or the = button for the menu (save, load, settings, key remap).

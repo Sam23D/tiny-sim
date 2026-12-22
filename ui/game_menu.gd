@@ -20,6 +20,8 @@ var _resume_speed := 1
 
 func _ready() -> void:
 	visible = false
+	_quit.visible = not OS.has_feature("web")
+	%Version.text = "Tiny Hamlet v%s" % ProjectSettings.get_setting("application/config/version", "dev")
 	_resume.pressed.connect(close)
 	_save.pressed.connect(func() -> void:
 		saves.quick_save()

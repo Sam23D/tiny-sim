@@ -19,6 +19,7 @@ var _key_buttons: Dictionary = {}  # action -> Button
 
 func _ready() -> void:
 	visible = false
+	_scale.visible = not OS.has_feature("web")
 	_scale.pressed.connect(func() -> void:
 		var i := GameSettings.SCALES.find(settings.window_scale)
 		settings.set_window_scale(GameSettings.SCALES[(i + 1) % GameSettings.SCALES.size()]))

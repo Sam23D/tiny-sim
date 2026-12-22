@@ -1,6 +1,6 @@
 class_name SaveService
 extends Node
-## Writes and reads save slots (user://saves/<slot>.json). Autosaves at every dawn;
+## Writes and reads save slots (SaveGame.saves_dir()/<slot>.json). Autosaves at every dawn;
 ## F5 quick-saves, F9 quick-loads. Talks to the host only through save_state/load_state.
 
 const AUTOSAVE := "autosave"
@@ -13,6 +13,8 @@ const QUICK := "quick"
 
 func _ready() -> void:
 	host.event_emitted.connect(_on_event)
+	if OS.has_feature("web") and not OS.is_userfs_persistent():
+		_toast.call_deferred("Saves won't persist in this browser mode")
 
 
 func _on_event(ev: Dictionary) -> void:

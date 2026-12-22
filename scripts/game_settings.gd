@@ -39,6 +39,9 @@ func set_window_scale(value: int) -> void:
 
 func set_fullscreen(on: bool) -> void:
 	fullscreen = on
+	if OS.has_feature("web"):
+		# Browsers only allow fullscreen from a click, so it is applied here, never at startup.
+		get_window().mode = Window.MODE_FULLSCREEN if on else Window.MODE_WINDOWED
 	_commit()
 
 
@@ -68,8 +71,8 @@ func apply() -> void:
 	for action: StringName in keys:
 		_set_first_key(action, keys[action])
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
-	# Headless runs and the editor's embedded game view keep their own window.
-	if DisplayServer.get_name() == "headless" or Engine.is_embedded_in_editor():
+	# Headless runs, the editor's embedded game view and the browser canvas size themselves.
+	if DisplayServer.get_name() == "headless" or Engine.is_embedded_in_editor() or OS.has_feature("web"):
 		return
 	var window := get_window()
 	if window == null:
@@ -96,6 +99,7 @@ func load_file() -> void:
 
 
 func save_file() -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var cfg := ConfigFile.new()
 	cfg.set_value("display", "window_scale", window_scale)
 	cfg.set_value("display", "fullscreen", fullscreen)

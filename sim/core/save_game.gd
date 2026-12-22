@@ -1,10 +1,9 @@
 class_name SaveGame
-## JSON snapshot of WorldState (spec §14). Jobs, paths and reservations are not saved: workers
+## JSON snapshot of WorldState (spec §14), stored in saves_dir() as <slot>.json. Jobs, paths and reservations are not saved: workers
 ## restart idle and rebuild their work from state, so a loaded game is consistent but its
 ## future differs from the uninterrupted run. Map terrain is regenerated from the seed.
 
 const VERSION := 1
-const DIR := "user://saves"
 
 
 static func capture(world: WorldState, last_event_id: int) -> Dictionary:
@@ -100,8 +99,13 @@ static func restore(data: Dictionary) -> WorldState:
 	return world
 
 
+## user:// is already per project everywhere (on the web: IndexedDB /userfs/godot/app_userdata/<name>).
+static func saves_dir() -> String:
+	return "user://saves"
+
+
 static func write(slot: String, data: Dictionary) -> Error:
-	DirAccess.make_dir_recursive_absolute(DIR)
+	DirAccess.make_dir_recursive_absolute(saves_dir())
 	var file := FileAccess.open(path_for(slot), FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
@@ -118,7 +122,7 @@ static func read(slot: String) -> Dictionary:
 
 
 static func path_for(slot: String) -> String:
-	return DIR.path_join(slot + ".json")
+	return saves_dir().path_join(slot + ".json")
 
 
 static func _v(c: Vector2i) -> Array:

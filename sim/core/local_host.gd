@@ -115,4 +115,5 @@ func _setup() -> void:
 	WorkerCommands.register(gateway)
 	BuildingCommands.register(gateway)
 	FieldCommands.register(gateway)
-	DebugCommands.register(gateway)
+	if OS.is_debug_build():  # release exports (the web build) don't accept debug commands
+		DebugCommands.register(gateway)
