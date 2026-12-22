@@ -42,6 +42,8 @@ Found the hamlet by finishing four goals (G panel): 3 houses, 6 field tiles harv
 
 Villagers walk at the speed of the ground (grass 1×, fields 0.7–0.9×, saplings and young trees 0.5–0.67×, mature trees 0.4×, bushes 0.5×, rocks 0.3×; forest and buildings block) and always take the fastest route. Draw **walkways** from the Paths tab of the blueprint menu (drag between two points and the path routes around trees, rocks and buildings, reusing roads already there; Shift bends the other way, Ctrl erases): a **Dirt path** is free and 1.3× faster, a **Stone road** costs 1 stone a tile and is 1.7× faster. Idle villagers without a job lay them. A road from the camp to busy workplaces cuts each delivery trip by about a quarter.
 
+Click the **Camp** or a **Storehouse** to see what it holds: a capacity bar, then each good with its icon and amount (hover a row for the town's total). The same icons show the town's stock in the top bar and the costs in the blueprint menu, where the goods you're short of turn red.
+
 **Ranches** (Ranching tab): a **Chicken Coop** (10 wood) and a **Cow Pasture** (16 wood, 4 stone) each come with two animals. Give the pen a rancher with **+**: they fill the trough with water from storage and carry the nest to storage. Every watered dawn each chicken lays an egg and each cow gives 2 milk (both food), and the herd grows (a chick every 2 days, up to 6; a calf every 4, up to 4). A dry trough means no eggs, and from the second dry dawn an animal dies each day. Animals drink a lot, so keep a well running; the rancher leaves eggs in the nest rather than filling the last storage room the well needs. If everyone leaves, the hamlet is lost (Restart).
 
 ## Run
@@ -49,7 +51,7 @@ Villagers walk at the speed of the ground (grass 1×, fields 0.7–0.9×, saplin
 | What | How |
 |---|---|
 | Game | F5, or `cli.js scene play --mode main` |
-| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m4.gd`, `test_m6.gd`, `test_m7.gd`, `test_m8.gd`, `test_m9.gd`, `test_m10.gd`, `test_m11.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log (with water and who left why) in test_m3 |
+| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m4.gd`, `test_m6.gd`, `test_m7.gd`, `test_m8.gd`, `test_m9.gd`, `test_m10.gd`, `test_m11.gd`, `test_m12.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log (with water and who left why) in test_m3 |
 | Water probe | `godot --headless --path . -s tools/probe_water.gd` (`SEEDS=1,2 DAYS=12`): per-day water drawn/drunk, thirst, storage use and how busy the well's carrier is |
 | Ranch probe | `godot --headless --path . -s tools/probe_ranch.gd` (`SEEDS=1,2 DAYS=20 WELLS=2 NO_STORE=1`): animals, eggs/milk laid and stored, troughs, dry dawns, rancher busy % and water per day |
 | Walkway probe | `godot --headless --path . -s tools/probe_walkways.gd` (`SEEDS=1,2 DAYS=2`): delivery-leg ticks and goods stored with no road, a dirt path or a stone road from each workplace to the camp |
