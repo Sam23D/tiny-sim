@@ -2,7 +2,8 @@ extends SceneTree
 ## UI snapshots for visual checks (local only: needs a GPU window, not run in CI).
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
-## toasts), worker, blueprints + blueprints_house (stocked town), menu, settings, banner and, when
+## toasts), worker, well (panel + low-water top bar), blueprints + blueprints_house (stocked town),
+## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
 
 const WARMUP := 20
@@ -62,6 +63,22 @@ func _run() -> void:
 	await _frames(6)
 	await _shot(out, "worker")
 	tools.select_worker(-1)
+
+	# Well with a carrier, its panel open; water run low so the top bar warns.
+	var well_id := host.world.peek_id()
+	host.submit({type = &"DebugPlaceBuilding", def_id = &"well", cell = DevSpawner.best_spot(host.world, &"well", reserved)})
+	host.advance_ticks(0)
+	host.submit({type = &"AssignWorker", building_id = well_id})
+	host.advance_ticks(20)
+	var camp: Building = host.world.buildings[host.world.first_town().hub_id]
+	camp.storage[&"water"] = 3  # fixture: less water than villagers
+	host.world.first_town().recompute(host.world)
+	host.submit({type = &"DebugGrant", items = {&"wood": 1}})  # an event refreshes the top bar
+	host.advance_ticks(0)
+	tools.select(well_id)
+	await _frames(6)
+	await _shot(out, "well")
+	tools.select(-1)
 
 	# Blueprint menu with the jobs panel open beside it; storehouse previewed (wood short).
 	var blueprints: BlueprintMenu = ui.get_node("BlueprintMenu")
