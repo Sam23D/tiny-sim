@@ -16,6 +16,8 @@ const FOREST_ORIGIN := Vector2i(6, 0)
 
 @export var host: LocalHost
 
+var _node_cells: Dictionary = {}  # node id -> cell
+
 @onready var _ground: TileMapLayer = $Ground
 @onready var _forest: TileMapLayer = $Forest
 @onready var _nodes: TileMapLayer = $Nodes
@@ -32,11 +34,29 @@ func _on_event(ev: Dictionary) -> void:
 	match ev.type:
 		&"WorldCreated":
 			redraw()
+		&"BuildingPlaced":
+			_draw_building(host.world.buildings[ev.building_id])
+		&"NodeHarvested", &"NodeStageChanged":
+			_redraw_node_cell(ev.node_id)
+
+
+## Node ids are never reused, so a missing id means the node was removed; the cell comes
+## from the view's own record.
+func _redraw_node_cell(node_id: int) -> void:
+	var cell: Vector2i = _node_cells.get(node_id, Vector2i(-1, -1))
+	_nodes.erase_cell(cell)
+	_canopy.erase_cell(cell + Vector2i.UP)
+	var n: ResourceNode = host.world.nodes.get(node_id)
+	if n == null:
+		_node_cells.erase(node_id)
+	else:
+		_draw_node(n)
 
 
 func redraw() -> void:
 	for layer: TileMapLayer in [_ground, _forest, _nodes, _buildings, _buildings_top, _canopy]:
 		layer.clear()
+	_node_cells.clear()
 	var world := host.world
 	_draw_terrain(world.map)
 	for n: ResourceNode in world.nodes.values():
@@ -70,6 +90,7 @@ func _forest_piece(map: MapData, c: Vector2i) -> Vector2i:
 
 
 func _draw_node(n: ResourceNode) -> void:
+	_node_cells[n.id] = n.cell
 	var stage := n.stage_def()
 	_nodes.set_cell(n.cell, stage.source, stage.atlas)
 	if stage.top_atlas.x >= 0:

@@ -1,0 +1,22 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://view/worker_view.gd" id="1_view"]
+[ext_resource type="Texture2D" path="res://assets/kenney/tiny_town/tilemap_packed.png" id="2_town"]
+[ext_resource type="Texture2D" path="res://assets/kenney/tiny_farm/tilemap_packed.png" id="3_farm"]
+
+[node name="WorkerView" type="Node2D"]
+script = ExtResource("1_view")
+source_textures = Array[Texture2D]([ExtResource("2_town"), ExtResource("3_farm")])
+
+[node name="Body" type="Sprite2D" parent="."]
+texture = ExtResource("3_farm")
+region_enabled = true
+region_rect = Rect2(0, 144, 16, 16)
+
+[node name="Badge" type="Sprite2D" parent="."]
+visible = false
+position = Vector2(5, -6)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("2_town")
+region_enabled = true
+region_rect = Rect2(160, 128, 16, 16)

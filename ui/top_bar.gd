@@ -4,6 +4,8 @@ extends PanelContainer
 
 @export var host: LocalHost
 
+var _dirty := true
+
 @onready var _day: Label = %Day
 @onready var _clock: ProgressBar = %Clock
 @onready var _stock: Label = %Stock
@@ -19,8 +21,14 @@ func _ready() -> void:
 
 func _on_event(ev: Dictionary) -> void:
 	match ev.type:
-		&"WorldCreated", &"ClockTicked", &"DayStarted", &"SpeedChanged":
-			_refresh()
+		&"WorldCreated", &"ClockTicked", &"DayStarted", &"SpeedChanged", &"ItemsStored", &"WorkerArrived":
+			_dirty = true
+
+
+func _process(_delta: float) -> void:
+	if _dirty and host.world != null:
+		_dirty = false
+		_refresh()
 
 
 func _refresh() -> void:
@@ -30,5 +38,5 @@ func _refresh() -> void:
 	for multiplier: int in _speed_buttons:
 		(_speed_buttons[multiplier] as Button).set_pressed_no_signal(multiplier == world.speed)
 	var town := world.first_town()
-	_stock.text = "Wood %d  Stone %d  Food %d  [%d/%d]" % [
+	_stock.text = "Pop %d  Wood %d  Stone %d  Food %d  %d/%d" % [town.worker_ids.size(),
 		town.amount(&"wood"), town.amount(&"stone"), town.amount_tagged(&"food"), town.used(), town.capacity]

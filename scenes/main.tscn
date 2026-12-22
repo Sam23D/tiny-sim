@@ -8,6 +8,8 @@
 [ext_resource type="PackedScene" path="res://ui/top_bar.tscn" id="6_bar"]
 [ext_resource type="Script" path="res://input/game_hotkeys.gd" id="7_keys"]
 [ext_resource type="PackedScene" path="res://scenes/dev/debug_overlay.tscn" id="8_debug"]
+[ext_resource type="Script" path="res://view/workers_view.gd" id="9_workers"]
+[ext_resource type="PackedScene" path="res://ui/jobs_panel.tscn" id="10_jobs"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -31,6 +33,11 @@ tile_set = ExtResource("4_tiles")
 [node name="Buildings" type="TileMapLayer" parent="WorldView"]
 tile_set = ExtResource("4_tiles")
 
+[node name="Workers" type="Node2D" parent="WorldView" node_paths=PackedStringArray("host")]
+y_sort_enabled = true
+script = ExtResource("9_workers")
+host = NodePath("../../LocalHost")
+
 [node name="BuildingsTop" type="TileMapLayer" parent="WorldView"]
 tile_set = ExtResource("4_tiles")
 
@@ -52,7 +59,11 @@ host = NodePath("../LocalHost")
 [node name="TopBar" parent="UI" node_paths=PackedStringArray("host") instance=ExtResource("6_bar")]
 host = NodePath("../../LocalHost")
 
+[node name="JobsPanel" parent="UI" node_paths=PackedStringArray("host") instance=ExtResource("10_jobs")]
+host = NodePath("../../LocalHost")
+
 [node name="DebugOverlay" parent="." node_paths=PackedStringArray("ground") instance=ExtResource("8_debug")]
+visible = false
 offset = Vector2(0, 13)
 transform = Transform2D(1, 0, 0, 1, 0, 13)
 ground = NodePath("../WorldView/Ground")
