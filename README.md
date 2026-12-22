@@ -10,13 +10,14 @@ Living spec: `~/Documents/hermes_artifacts/tiny-sim-spec.md` (milestones, system
 sim/core/      LocalHost, SimClock, EventBus, CommandGateway, WorldState, SimRng
 sim/commands/  command handlers (validate → events)
 sim/defs/      ItemDef, BuildingDef (+ components/), NodeDef, CropDef, Defs registry
-sim/model/     Town, Building, ResourceNode, Worker, Job
-sim/systems/   Gather, Haul, Job, Movement, Growth, Population (static, stateless)
+sim/model/     Town, Building, ResourceNode, Worker, Job, FieldTile, Pile
+sim/systems/   Construction, Gather, Farm, Haul, Housing, AutoFill, Job, Movement, Growth,
+               Population (static, stateless)
 sim/map/       MapData, MapGen (seeded), NavGrid (AStarGrid2D)
 data/          .tres defs + world_tileset.tres (source 0 = Tiny Town, 1 = Tiny Farm)
-view/          WorldView (TileMapLayers), WorkersView/WorkerView (read-only)
-ui/            TopBar, JobsPanel, theme
-input/         GameHotkeys
+view/          WorldView, FieldsView (TileMapLayers), WorkersView/WorkerView (read-only)
+ui/            TopBar, BuildMenu, BuildingPanel, JobsPanel, theme
+input/         ToolController (select/place/field/demolish + previews), GameHotkeys
 scenes/        main.tscn (game), dev/ (sandbox, defs gallery, debug overlay)
 tests/         headless tests
 tools/         gen_data.gd (regenerates data/*.tres)
@@ -29,11 +30,22 @@ Rule: only `WorldState.apply()` mutates the sim. UI/input call `LocalHost.submit
 | What | How |
 |---|---|
 | Game | F5, or `cli.js scene play --mode main` |
-| Tests | `godot --headless --path . -s tests/test_m0.gd` (and `test_m1.gd`) → `M0 tests: PASS` |
+| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd`, `test_m2.gd`) → `M0 tests: PASS` |
 | Workers dev | `scenes/dev/workers_dev.tscn`: main + DevSpawner placing a woodcutter, forager and quarry with workers assigned |
 | Defs gallery | `scenes/dev/defs_gallery_dev.tscn`: every building stamp (red outline = door), node stage, item icon |
 
-Game controls: WASD/arrows pan, wheel zoom (1×–4×), middle-drag pan, Space pause, 1/2/3 speed 1×/2×/4×, J jobs panel, F3 debug overlay.
+Game controls:
+
+| Input | Action |
+|---|---|
+| LMB | select a building / place / paint fields (drag) / demolish, depending on the tool |
+| RMB, Esc | cancel the tool, then deselect |
+| Build bar buttons | place House, Woodcutter, Forager, Quarry, Farmhouse, Storehouse (Shift+click keeps placing) |
+| F / X / B | field tool (Ctrl+drag erases) / demolish tool / hide the build bar |
+| J | jobs panel: [^] priority, [-] n/slots [+], Auto fill |
+| WASD/arrows, wheel, MMB drag | pan, zoom 1×–4×, pan |
+| Space, 1/2/3 | pause, speed 1×/2×/4× |
+| F3 | debug overlay |
 
 New content (a building, node, item) is a `.tres` under `data/`. Check it in the defs gallery before using it in the game.
 
