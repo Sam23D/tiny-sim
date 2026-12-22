@@ -4,8 +4,8 @@ class_name SaveGame
 ## future differs from the uninterrupted run. Map terrain is regenerated from the seed.
 
 ## 2 (M10) adds walkways; 3 (M11) adds pen state on buildings; 4 (M13) replaces the goal
-## set with goal_step. Older saves still load (their goals map to a step).
-const VERSION := 4
+## set with goal_step; 5 (M14) adds idle_reported on buildings. Older saves still load.
+const VERSION := 5
 const OLDEST := 1
 
 
@@ -20,7 +20,7 @@ static func capture(world: WorldState, last_event_id: int) -> Dictionary:
 		buildings.append({id = b.id, def = b.def_id, town_id = b.town_id, cell = _v(b.cell),
 			complete = b.is_complete(), storage = _bag(b.storage), workers = b.workers, residents = b.residents,
 			delivered = _bag(b.delivered), work_done = b.work_done,
-			animals = b.animals, trough = b.trough, produce = b.produce, dry_days = b.dry_days, breed_days = b.breed_days})
+			animals = b.animals, trough = b.trough, produce = b.produce, dry_days = b.dry_days, breed_days = b.breed_days, idle_reported = b.idle_reported})
 	var workers := []
 	for w: Worker in world.workers.values():
 		workers.append({id = w.id, town_id = w.town_id, name = w.name, tint = w.tint.to_html(), cell = _v(w.cell),
@@ -86,6 +86,7 @@ static func restore(data: Dictionary) -> WorldState:
 		b.produce = int(d.get("produce", 0))
 		b.dry_days = int(d.get("dry_days", 0))
 		b.breed_days = int(d.get("breed_days", 0))
+		b.idle_reported = bool(d.get("idle_reported", false))
 		world.buildings[b.id] = b
 	for d: Dictionary in data.workers:
 		var w := Worker.new(int(d.id), int(d.town_id), d.name, Color.html(d.tint), _cell(d.cell))

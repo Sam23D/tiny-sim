@@ -41,6 +41,12 @@ func apply(ev: Dictionary) -> void:
 			tick += 1
 		&"DayStarted":
 			day = ev.day
+		&"ArrivalSkipped", &"NightFell":
+			pass  # reports only (M14): the UI explains the rule
+		&"WorkplaceIdle":
+			(buildings[ev.building_id] as Building).idle_reported = true
+		&"WorkplaceBusy":
+			(buildings[ev.building_id] as Building).idle_reported = false
 		&"SpeedChanged":
 			speed = ev.speed
 

@@ -40,6 +40,24 @@ static func try_take(world: WorldState, w: Worker, emit: Callable) -> bool:
 
 
 ## Read-only: does this building have anything harvestable in range (reserved or not)?
+## Every WATCH_EVERY ticks: a staffed gatherer whose last target in reach is gone reports
+## WorkplaceIdle once; WorkplaceBusy when targets are back (trees regrow, rocks don't).
+const WATCH_EVERY := 10
+
+
+static func watch(world: WorldState, emit: Callable) -> void:
+	if world.tick % WATCH_EVERY != 0:
+		return
+	for b: Building in world.buildings.values():
+		if not b.is_complete() or b.def().get_component(GatherComponent) == null:
+			continue
+		var has := has_targets(world, b)
+		if not has and not b.idle_reported and not b.workers.is_empty():
+			emit.call(&"WorkplaceIdle", {building_id = b.id})
+		elif has and b.idle_reported:
+			emit.call(&"WorkplaceBusy", {building_id = b.id})
+
+
 static func has_targets(world: WorldState, b: Building) -> bool:
 	var gather := b.def().get_component(GatherComponent) as GatherComponent
 	if gather == null:

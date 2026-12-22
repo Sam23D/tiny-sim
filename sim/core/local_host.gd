@@ -96,6 +96,9 @@ func _run_systems() -> void:
 	DaySystem.tick(world, _emit)
 	MovementSystem.tick(world, _emit)
 	GoalSystem.tick(world, _emit)
+	GatherSystem.watch(world, _emit)
+	if world.time_of_day() == world.night_start():
+		_emit(&"NightFell", {day = world.day})
 	if world.time_of_day() == 0:
 		_emit(&"DayStarted", {day = world.day + 1})
 		DaySystem.rollover(world, _emit)

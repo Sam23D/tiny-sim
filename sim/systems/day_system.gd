@@ -88,14 +88,28 @@ static func _emigrate(world: WorldState, town: Town, emit: Callable) -> void:
 
 
 ## At most one immigrant a day, when there is a free bed and food and water for two days per head.
+## When nobody comes, ArrivalSkipped says why (M14: the UI explains the rule; apply is a no-op).
 static func _immigrate(world: WorldState, town: Town, emit: Callable) -> void:
-	if town.lost or town.free_beds(world) <= 0:
+	if town.lost:
 		return
-	if town.food() < FOOD_PER_HEAD * town.worker_ids.size():
-		return
-	if town.amount(&"water") < WATER_PER_HEAD * town.worker_ids.size():
+	var block := arrival_block(world, town)
+	if not block.is_empty():
+		block.town_id = town.id
+		emit.call(&"ArrivalSkipped", block)
 		return
 	Population.arrive_at_camp(world, town, emit)
+
+
+## What stops a newcomer right now: {reason = no_bed|food|water, have, need}, or {} if nothing.
+static func arrival_block(world: WorldState, town: Town) -> Dictionary:
+	var pop := town.worker_ids.size()
+	if town.free_beds(world) <= 0:
+		return {reason = &"no_bed", have = 0, need = 1}
+	if town.food() < FOOD_PER_HEAD * pop:
+		return {reason = &"food", have = town.food(), need = FOOD_PER_HEAD * pop}
+	if town.amount(&"water") < WATER_PER_HEAD * pop:
+		return {reason = &"water", have = town.amount(&"water"), need = WATER_PER_HEAD * pop}
+	return {}
 
 
 static func _most_plentiful_food(town: Town) -> StringName:

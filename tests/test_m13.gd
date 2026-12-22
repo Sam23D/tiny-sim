@@ -293,7 +293,7 @@ func _test_save() -> void:
 	var town := host.world.first_town()
 	town.goal_step = 7  # fixture
 	var data := host.save_state()
-	_check(int(data.version) == 4, "saves are version 4")
+	_check(int(data.version) >= 4, "saves are version 4+")
 	var back := LocalHost.new()
 	_check(back.load_state(JSON.parse_string(JSON.stringify(data))), "v4 loads")
 	_check(back.world.first_town().goal_step == 7, "goal_step restored")

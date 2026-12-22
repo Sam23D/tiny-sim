@@ -24,6 +24,7 @@ var trough: int = 0        # water in the trough
 var produce: int = 0       # eggs/milk waiting in the nest
 var dry_days: int = 0      # consecutive dawns the trough fell short
 var breed_days: int = 0    # watered dawns since the last birth
+var idle_reported := false  # a gatherer with nothing in reach was reported (WorkplaceIdle, M14)
 
 
 func _init(building_id: int, building_def: StringName, owner_town: int, top_left: Vector2i, initial: State) -> void:
