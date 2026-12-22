@@ -1,6 +1,8 @@
 class_name DaySystem
 ## Day rollover (spec §10): eat, emigrate, immigrate, growth, goals. Also walks leavers off.
 
+## Leavers given a path per tick, so a mass departure doesn't spike one tick.
+const DEPARTURES_PER_TICK := 3
 const HUNGER_LIMIT := 2
 const HOMELESS_LIMIT := 3
 const FOOD_PER_HEAD := 2
@@ -15,11 +17,27 @@ static func rollover(world: WorldState, emit: Callable) -> void:
 	GoalSystem.on_day(world, emit)
 
 
-## Leavers vanish once they reach the map edge (or get stuck on the way).
+## Leavers get a path to the exit (a few per tick) and vanish once there or stuck.
 static func tick(world: WorldState, emit: Callable) -> void:
+	var budget := DEPARTURES_PER_TICK
+	var exit: Variant = null
 	for w: Worker in world.workers.values():
-		if w.leaving and w.path.is_empty():
+		if not w.leaving:
+			continue
+		if w.job != null:
+			if w.path.is_empty():
+				emit.call(&"WorkerLeft", {worker_id = w.id})
+			continue
+		if budget == 0:
+			continue
+		budget -= 1
+		if exit == null:
+			exit = _exit_cell(world, (world.buildings[(world.towns[w.town_id] as Town).hub_id] as Building).door_front())
+		var path: Variant = world.nav.steps(w.cell, exit)
+		if path == null or (path as Array).is_empty():
 			emit.call(&"WorkerLeft", {worker_id = w.id})
+		else:
+			emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.LEAVE, phase = Job.Phase.TO_TARGET, path = path})
 
 
 ## Each worker (id order) eats 1 of the most plentiful food, from the store holding most of it.
@@ -49,9 +67,6 @@ static func _emigrate(world: WorldState, town: Town, emit: Callable) -> void:
 		if w.carry_qty > 0:
 			emit.call(&"ItemsDropped", {worker_id = w.id, cell = w.cell, item = w.carry_item, qty = w.carry_qty})
 		emit.call(&"WorkerLeaving", {worker_id = w.id, name = w.name, reason = reason})
-		var path: Variant = _exit_path(world, w.cell)
-		if path != null:
-			emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.LEAVE, phase = Job.Phase.TO_TARGET, path = path})
 
 
 ## At most one immigrant a day, when there is a free bed and food for two days per head.
@@ -83,8 +98,8 @@ static func _richest_store(world: WorldState, town: Town, item: StringName) -> i
 	return best.id
 
 
-## Path to the reachable cell nearest a map edge (breadth-first, so ties go to the closest).
-static func _exit_path(world: WorldState, from: Vector2i) -> Variant:
+## Reachable cell nearest a map edge, searched from `from` (breadth-first: ties go to the closest).
+static func _exit_cell(world: WorldState, from: Vector2i) -> Vector2i:
 	var size := world.map.size()
 	var best := from
 	var best_d := _edge_distance(from, size)
@@ -101,7 +116,7 @@ static func _exit_path(world: WorldState, from: Vector2i) -> Variant:
 			if not seen.has(n) and world.is_walkable(n):
 				seen[n] = true
 				frontier.append(n)
-	return world.nav.steps(from, best)
+	return best
 
 
 static func _edge_distance(c: Vector2i, size: Vector2i) -> int:

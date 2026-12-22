@@ -21,7 +21,8 @@ static func tick(world: WorldState, emit: Callable) -> void:
 			HaulSystem.deliver_or_drop(world, w, emit)
 			continue
 		if world.is_night():
-			SleepSystem.start(world, w, emit)
+			if SleepSystem.bedtime(world, w):
+				SleepSystem.start(world, w, emit)
 			continue
 		if w.assignment >= 0:
 			if _take_workplace_job(world, w, emit):

@@ -3,6 +3,8 @@ class_name SleepSystem
 ## camp when homeless) and sleep until dawn. Carriers finish their trip first.
 
 const CAMP_SPREAD := 2
+## Workers wake over this many ticks after dawn (by id), so they don't all path at once.
+const WAKE_SPREAD := 10
 
 
 static func tick(world: WorldState, emit: Callable) -> void:
@@ -23,10 +25,19 @@ static func start(world: WorldState, w: Worker, emit: Callable) -> void:
 	var path: Variant = world.nav.steps(w.cell, target)
 	if path == null or (path as Array).is_empty():
 		emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.SLEEP, phase = Job.Phase.WORKING,
-			work_until = world.dawn_tick(), path = []})
+			work_until = wake_tick(world, w), path = []})
 		return
 	emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.SLEEP, phase = Job.Phase.TO_TARGET,
 		building_id = w.home, path = path})
+
+
+## Bedtime is spread over the first ticks of the night like waking is.
+static func bedtime(world: WorldState, w: Worker) -> bool:
+	return world.time_of_day() >= world.night_start() + w.id % WAKE_SPREAD
+
+
+static func wake_tick(world: WorldState, w: Worker) -> int:
+	return world.dawn_tick() + w.id % WAKE_SPREAD
 
 
 ## Asleep inside a house (views hide these workers).
@@ -39,7 +50,7 @@ static func _run(world: WorldState, w: Worker, emit: Callable) -> void:
 	var job := w.job
 	if job.phase == Job.Phase.TO_TARGET and w.path.is_empty():
 		emit.call(&"JobPhaseChanged", {worker_id = w.id, phase = Job.Phase.WORKING,
-			work_until = world.dawn_tick(), storage_id = -1, path = []})
+			work_until = wake_tick(world, w), storage_id = -1, path = []})
 	elif job.phase == Job.Phase.WORKING and world.tick >= job.work_until:
 		emit.call(&"JobEnded", {worker_id = w.id, reason = &"dawn"})
 

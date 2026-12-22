@@ -89,7 +89,7 @@ func _test_night() -> void:
 	_check(indoors == 2, "the two residents sleep indoors (%d)" % indoors)
 	var reserved_nodes := w.nodes.values().filter(func(n: ResourceNode) -> bool: return n.reserved_by >= 0).size()
 	_check(reserved_nodes == 0, "no node stays reserved overnight (%d)" % reserved_nodes)
-	host.advance_ticks(DAY - w.time_of_day() + 2)
+	host.advance_ticks(DAY - w.time_of_day() + SleepSystem.WAKE_SPREAD + 1)
 	var sleeping := w.workers.values().filter(func(x: Worker) -> bool: return x.job != null and x.job.kind == Job.Kind.SLEEP).size()
 	_check(sleeping == 0, "everyone up after dawn (%d)" % sleeping)
 	host.free()
