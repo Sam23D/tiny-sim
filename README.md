@@ -1,8 +1,40 @@
 # tiny-sim
 
-Godot 4.5.1, GL Compatibility, 320×180 pixel viewport. Kenney Tiny Farm + Tiny Town (CC0) under `assets/kenney/`. Godot MCP Pro 1.14.1 in `addons/godot_mcp/`.
+Town-management sim (working title **Tiny Hamlet**). Godot 4.5.1, GL Compatibility, 320×180 pixel viewport. Kenney Tiny Farm + Tiny Town (CC0) under `assets/kenney/`. Godot MCP Pro 1.14.1 in `addons/godot_mcp/`.
 
-## Dev sandbox — `scenes/dev/sandbox.tscn`
+Living spec: `~/Documents/hermes_artifacts/tiny-sim-spec.md` (milestones, systems, asset map). Research: `tiny-sim-research.md` next to it.
+
+## Layout
+
+```
+sim/core/      LocalHost, SimClock, EventBus, CommandGateway, WorldState, SimRng
+sim/commands/  command handlers (validate → events)
+sim/defs/      ItemDef, BuildingDef (+ components/), NodeDef, CropDef, Defs registry
+sim/model/     Town, Building, ResourceNode
+sim/map/       MapData, MapGen (seeded), NavGrid (AStarGrid2D)
+data/          .tres defs + world_tileset.tres (source 0 = Tiny Town, 1 = Tiny Farm)
+view/          WorldView (TileMapLayers, read-only)
+ui/            TopBar, theme
+input/         GameHotkeys
+scenes/        main.tscn (game), dev/ (sandbox, defs gallery, debug overlay)
+tests/         headless tests
+```
+
+Rule: only `WorldState.apply()` mutates the sim. UI/input call `LocalHost.submit(cmd)`; views listen to `LocalHost.event_emitted` and read `LocalHost.world`.
+
+## Run
+
+| What | How |
+|---|---|
+| Game | F5, or `cli.js scene play --mode main` |
+| Tests | `godot --headless --path . -s tests/test_m0.gd` → `M0 tests: PASS` |
+| Defs gallery | `scenes/dev/defs_gallery_dev.tscn`: every building stamp (red outline = door), node stage, item icon |
+
+Game controls: WASD/arrows pan, wheel zoom (1×–4×), middle-drag pan, Space pause, 1/2/3 speed 1×/2×/4×, F3 debug overlay.
+
+New content (a building, node, item) is a `.tres` under `data/`. Check it in the defs gallery before using it in the game.
+
+## Dev sandbox: `scenes/dev/sandbox.tscn`
 
 Playground for every new node/system before it goes into a real scene. Run with **F6** (Run Current Scene) or MCP: `cli.js scene play --mode res://scenes/dev/sandbox.tscn`.
 
@@ -20,11 +52,11 @@ Sandbox (Node2D)
 
 | Control | Action |
 |---|---|
-| Arrows | Pan camera |
+| WASD / arrows | Pan camera |
 | Mouse wheel | Zoom (0.5×–6×) |
 | Middle-drag | Pan camera |
 | F3 | Toggle debug overlay (FPS, mouse world pos, hovered tile + atlas coords) |
 
 Workflow: build a component as its own small scene → instance it under `Entities` or `Systems` → iterate → move it to the real scene once it works. Keep test-only nodes in the sandbox; don't commit them into `main.tscn`.
 
-`DevCamera` and `DebugOverlay` are reusable: drop them into any scene (set `DebugOverlay.ground` to read tile coords).
+`DevCamera` and `DebugOverlay` are reusable: drop them into any scene (set `DebugOverlay.ground` to read tile coords). `DevCamera` respects `Camera2D` limits.
