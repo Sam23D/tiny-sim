@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="TileSet" path="res://assets/kenney/tiny_town/tiny_town_tileset.tres" id="1_town"]
+[ext_resource type="TileSet" path="res://assets/kenney/tiny_farm/tiny_farm_tileset.tres" id="2_farm"]
+
+[node name="Main" type="Node2D"]
+
+[node name="World" type="Node2D" parent="."]
+
+[node name="Ground" type="TileMapLayer" parent="World"]
+tile_set = ExtResource("1_town")
+
+[node name="Farm" type="TileMapLayer" parent="World"]
+tile_set = ExtResource("2_farm")
+
+[node name="Props" type="TileMapLayer" parent="World"]
+y_sort_enabled = true
+tile_set = ExtResource("1_town")
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(160, 90)
