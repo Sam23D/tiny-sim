@@ -37,7 +37,7 @@ static func cancel(world: WorldState, _actor_id: int, cmd: Dictionary) -> Dictio
 	var events: Array = _end_jobs_for(world, b)
 	if not b.delivered.is_empty():
 		events.append([&"PileDropped", {cell = b.door_cell(), items = b.delivered.duplicate()}])
-	events.append([&"BlueprintCancelled", {building_id = b.id}])
+	events.append([&"BlueprintCancelled", {building_id = b.id, town_id = b.town_id}])
 	return {ok = true, events = events}
 
 
