@@ -1,0 +1,96 @@
+extends SceneTree
+## UI snapshots for visual checks (local only: needs a GPU window, not run in CI).
+## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
+## Saves 640x360 frames: main, panels (jobs + goals + building + toasts), worker, menu,
+## settings, banner and, when present, the UI gallery dev scene. Upscale with nearest to inspect.
+
+const WARMUP := 20
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	await process_frame
+	var out := OS.get_environment("OUT")
+	if out == "":
+		out = OS.get_cache_dir().path_join("tiny-sim-ui")
+	DirAccess.make_dir_recursive_absolute(out)
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await _frames(WARMUP)
+	var host: LocalHost = main.get_node("LocalHost")
+	var tools: ToolController = main.get_node("Tools")
+	var ui := main.get_node("UI")
+	await _shot(out, "main")
+
+	# A small working town: grant, a woodcutter and a house blueprint, a few ticks in.
+	host.submit({type = &"DebugGrant", items = {&"wood": 60, &"stone": 10}})
+	host.advance_ticks(0)
+	var reserved := {}
+	for def_id: StringName in [&"woodcutter", &"house"]:
+		host.submit({type = &"DebugPlaceBuilding", def_id = def_id, cell = DevSpawner.best_spot(host.world, def_id, reserved)})
+		host.advance_ticks(0)
+	host.submit({type = &"PlaceBuilding", def_id = &"house", cell = DevSpawner.best_spot(host.world, &"house", reserved)})
+	host.advance_ticks(40)
+	var woodcutter := -1
+	for b: Building in host.world.buildings.values():
+		if b.def_id == &"woodcutter":
+			woodcutter = b.id
+	(ui.get_node("JobsPanel") as Control).visible = true
+	(ui.get_node("GoalsPanel") as Control).visible = true
+	var toasts: Toasts = ui.get_node("Toasts")
+	toasts.show_toast("Cora arrived")
+	toasts.show_toast("Storage full", Toasts.Kind.WARN)
+	toasts.show_toast("Goal: Shelter", Toasts.Kind.GOOD)
+	tools.select(woodcutter)
+	await _frames(6)
+	await _shot(out, "panels")
+
+	tools.select(-1)
+	tools.select_worker(host.world.workers.keys()[0])
+	await _frames(6)
+	await _shot(out, "worker")
+	tools.select_worker(-1)
+
+	var menu: GameMenu = ui.get_node("GameMenu")
+	menu.open()
+	await _frames(4)
+	await _shot(out, "menu")
+	menu.close()
+
+	var settings: SettingsPanel = ui.get_node("SettingsPanel")
+	settings.open(null)
+	await _frames(4)
+	await _shot(out, "settings")
+	settings.visible = false
+
+	var banner: Banner = ui.get_node("Banner")
+	banner._show("Hamlet founded!", "All four goals done on day 9 with 10 villagers.", true)
+	await _frames(4)
+	await _shot(out, "banner")
+	main.queue_free()
+	await _frames(2)
+
+	if ResourceLoader.exists("res://scenes/dev/ui_gallery_dev.tscn"):
+		var gallery: Node = load("res://scenes/dev/ui_gallery_dev.tscn").instantiate()
+		root.add_child(gallery)
+		await _frames(6)
+		await _shot(out, "gallery")
+	print("ui_snapshot: saved to %s" % out)
+	quit(0)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _shot(out: String, name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := root.get_texture().get_image()
+	img.save_png(out.path_join(name + ".png"))
+	var big := img.duplicate() as Image
+	big.resize(img.get_width() * 2, img.get_height() * 2, Image.INTERPOLATE_NEAREST)
+	big.save_png(out.path_join(name + "_2x.png"))
