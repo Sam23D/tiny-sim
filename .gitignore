@@ -4,3 +4,7 @@
 
 # Export output
 build/
+
+# Local-only tools: Godot MCP Pro is proprietary (install from the purchased package)
+addons/godot_mcp/
+.mcp.json
