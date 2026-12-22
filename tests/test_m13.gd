@@ -98,14 +98,20 @@ func _test_progression() -> void:
 	var reserved := {}
 	var done := _count(host, &"GoalCompleted")
 	_check(town.goal_step == 0 and _step_id(town) == &"S_woodcutter", "a new town starts at step 1")
+	_check(not town.auto_fill, "auto-fill starts off: the player assigns workers")
 	host.advance_ticks(5)
 	_check(done.is_empty(), "nothing completes on its own")
-	_place(host, &"woodcutter", reserved)
+	var wood := _place(host, &"woodcutter", reserved)
+	host.advance_ticks(2)
+	_check(done.is_empty() and town.goal_step == 0, "a built woodcutter without a worker isn't done")
+	_check(GoalSystem.needs_worker(GoalSystem.current(town)) and GoalSystem.staffed(w, town, GoalSystem.current(town)) == 0, "step 1 needs a worker, has none")
+	_cmd(host, {type = &"AssignWorker", building_id = wood.id})
 	host.advance_ticks(1)
-	_check(done.size() == 1 and done[0].step == &"S_woodcutter" and done[0].index == 0 and town.goal_step == 1, "woodcutter: step 1 done (%s)" % [done])
-	# Built early: house and forager before the well count once their steps come up.
+	_check(done.size() == 1 and done[0].step == &"S_woodcutter" and done[0].index == 0 and town.goal_step == 1, "woodcutter + worker: step 1 done (%s)" % [done])
+	# Built early: house and a staffed forager before the well count once their steps come up.
 	_place(host, &"house", reserved)
-	_place(host, &"forager", reserved)
+	var forager := _place(host, &"forager", reserved)
+	_cmd(host, {type = &"AssignWorker", building_id = forager.id})
 	host.advance_ticks(3)
 	_check(town.goal_step == 1, "later steps wait for the well (step %d)" % town.goal_step)
 	# Blueprints don't count.
@@ -114,16 +120,18 @@ func _test_progression() -> void:
 	host.advance_ticks(2)
 	_check(w.buildings.has(bp) and not (w.buildings[bp] as Building).is_complete() and town.goal_step == 1, "a well blueprint doesn't count")
 	_cmd(host, {type = &"CancelBuilding", building_id = bp})
-	_place(host, &"well", reserved)
+	var well := _place(host, &"well", reserved)
+	_cmd(host, {type = &"AssignWorker", building_id = well.id})
 	host.advance_ticks(1)
-	_check(town.goal_step == 2, "well done (step %d)" % town.goal_step)
+	_check(town.goal_step == 2, "well + worker done (step %d)" % town.goal_step)
 	host.advance_ticks(1)
-	_check(town.goal_step == 3, "house already built: next tick (step %d)" % town.goal_step)
+	_check(town.goal_step == 3, "a house needs no worker: next tick (step %d)" % town.goal_step)
 	host.advance_ticks(1)
-	_check(town.goal_step == 4 and _step_id(town) == &"S_houses3", "forager already built: one step per tick (%s)" % _step_id(town))
+	_check(town.goal_step == 4 and _step_id(town) == &"S_houses3", "staffed forager already built: one step per tick (%s)" % _step_id(town))
 	var ids: Array = done.map(func(ev: Dictionary) -> StringName: return ev.step)
 	_check(ids == [&"S_woodcutter", &"S_well", &"S_house1", &"S_forager"], "each step its own event, in order (%s)" % [ids])
 	_check(GoalSystem.progress(w, town, GoalSystem.current(town)) == 1, "3 houses step shows 1/3")
+	_check(not GoalSystem.needs_worker(GoalSystem.current(town)), "houses need no worker")
 	host.free()
 
 
@@ -199,49 +207,60 @@ func _test_panel() -> void:
 	var ui := main.get_node("UI")
 	var tools: ToolController = main.get_node("Tools")
 	var panel: GoalsPanel = ui.get_node("GoalsPanel")
-	var menu: BlueprintMenu = ui.get_node("BlueprintMenu")
 	var title: Label = panel.get_node("%StepTitle")
 	var count: Label = panel.get_node("%StepCount")
-	var progress: Label = panel.get_node("%Progress")
-	var build: Button = panel.get_node("%Build")
+	var where: Label = panel.get_node("%Where")
+	var built: Label = panel.get_node("%Built")
+	var worker: Label = panel.get_node("%Worker")
 	var base: TileMapLayer = panel.get_node("%PreviewBase")
-	_check(title.text == "Build a Woodcutter" and count.text == "Step 1 of 12" and progress.text == "0/1", "step 1 shown (%s, %s, %s)" % [title.text, count.text, progress.text])
+	_check(panel.find_children("*", "Button", true, false).is_empty(), "no Build button")
+	_check(title.text == "Build a Woodcutter" and count.text == "Step 1 of 12", "step 1 shown (%s, %s)" % [title.text, count.text])
+	_check(where.text == "Press B, Gathering tab, Woodcutter's Lodge.", "says where to find it (%s)" % where.text)
+	_check(built.text == "Built 0/1" and worker.text == "Worker 0/1", "checklist (%s / %s)" % [built.text, worker.text])
 	_check(base.get_used_cells().size() == 9, "the woodcutter's 3x3 stamp is drawn (%d cells)" % base.get_used_cells().size())
 	var history: Array = panel.get_node("%History").get_children().filter(func(l: Label) -> bool: return l.text != "")
 	_check(history.is_empty(), "no finished steps yet")
 
-	# Build: affordable -> starts placing the woodcutter.
-	build.pressed.emit()
-	await _frames(1)
-	_check(tools.mode == ToolController.Mode.PLACE and tools.def_id == &"woodcutter", "Build starts placing the step's building")
-	tools.set_mode(ToolController.Mode.SELECT)
+	# A blueprint: being built.
+	var spot: Variant = DevSpawner.best_spot(w, &"woodcutter", {})
+	var bp := _cmd(host, {type = &"PlaceBuilding", def_id = &"woodcutter", cell = spot})
+	await _frames(2)
+	_check(where.text.begins_with("Villagers are building it"), "blueprint: being built (%s)" % where.text)
+	_cmd(host, {type = &"CancelBuilding", building_id = bp})
 
-	# Finish it: flash, next step, history.
-	_place(host, &"woodcutter", {})
+	# Built, no worker: how to assign one; Built goes green.
+	var wood := _place(host, &"woodcutter", {})
+	host.advance_ticks(1)
+	await _frames(2)
+	_check(where.text.begins_with("Click it, then +"), "built: how to add a worker (%s)" % where.text)
+	_check(built.text == "Built 1/1" and built.theme_type_variation == &"LabelGood" and worker.theme_type_variation == &"Label", "Built ticked, Worker not")
+	_check(town.goal_step == 0, "not done without a worker")
+
+	# Assign: flash, next step, history.
+	_cmd(host, {type = &"AssignWorker", building_id = wood.id})
 	host.advance_ticks(1)
 	await _frames(2)
 	_check(panel.flashing() and title.theme_type_variation == &"LabelGood", "a finished step flashes green")
 	_check(title.text == "Dig a Well" and count.text == "Step 2 of 12", "step 2 slides in (%s)" % title.text)
+	_check(where.text == "Press B, Water tab, Well.", "well: Water tab (%s)" % where.text)
 	history = panel.get_node("%History").get_children().filter(func(l: Label) -> bool: return l.text != "")
 	_check(history.size() == 1 and (history[0] as Label).text == "Build a Woodcutter", "step 1 ticked above")
 	await create_timer(1.2).timeout
 	_check(not panel.flashing() and title.theme_type_variation == &"Label", "the flash ends")
 
-	# Build when it can't be afforded: opens the blueprint menu on the step's tab and building.
-	var camp: Building = w.buildings[town.hub_id]
-	camp.storage[&"wood"] = 0  # fixture
-	town.recompute(w)
-	town.goal_step = 6  # storehouse
+	# Houses: no worker line. Harvest and population: their own lines.
+	town.goal_step = 4
 	host.submit({type = &"DebugGrant", items = {&"berries": 1}})
 	host.advance_ticks(0)
 	await _frames(2)
-	build.pressed.emit()
+	_check(worker.text == "" and where.text == "Press B, Housing tab, House.", "houses: no worker line (%s)" % where.text)
+	town.goal_step = 8
+	host.submit({type = &"DebugGrant", items = {&"berries": 1}})
+	host.advance_ticks(0)
 	await _frames(2)
-	_check(menu.visible and menu.current_tab == &"storage", "unaffordable: the menu opens on the Storage tab (%s)" % menu.current_tab)
-	_check((menu.get_node("%Name") as Label).text == "Storehouse", "and previews the storehouse")
-	menu.close()
+	_check(built.text.begins_with("Harvested") and where.text.begins_with("Press F"), "harvest lines (%s / %s)" % [built.text, where.text])
 
-	# Same size and place for every step; clear of the building panel.
+	# Same size and place for every step; clear of the screen edge.
 	var size0 := panel.size
 	var pos0 := panel.global_position
 	var drift := []
@@ -254,18 +273,17 @@ func _test_panel() -> void:
 		await _frames(2)
 		if panel.size != size0 or panel.global_position != pos0:
 			drift.append("%d %s" % [i, panel.size])
-		var r := panel.get_global_rect()
-		if not Rect2(Vector2.ZERO, Vector2(640, 360)).encloses(r):
+		if not Rect2(Vector2.ZERO, Vector2(640, 360)).encloses(panel.get_global_rect()):
 			drift.append("%d off screen" % i)
 		if base.get_used_cells().is_empty():
 			drift.append("%d no picture" % i)
 	_check(panel.size.y <= 132, "short enough to clear the storage list (%d)" % panel.size.y)
 	_check(drift.is_empty(), "panel keeps its size and place through all steps (%s, %s)" % [size0, drift])
-	_check(title.text == "Hamlet founded" and not build.visible and count.text == "All 12 steps done", "founded state (%s)" % title.text)
-	var bp: Control = ui.get_node("BuildingPanel")
-	tools.select(camp.id)
+	_check(title.text == "Hamlet founded" and count.text == "All 12 steps done", "founded state (%s)" % title.text)
+	var bpanel: Control = ui.get_node("BuildingPanel")
+	tools.select(town.hub_id)
 	await _frames(3)
-	_check(not panel.get_global_rect().intersects(bp.get_global_rect()), "clear of the building panel (%s vs %s)" % [panel.get_global_rect(), bp.get_global_rect()])
+	_check(not panel.get_global_rect().intersects(bpanel.get_global_rect()), "clear of the building panel (%s vs %s)" % [panel.get_global_rect(), bpanel.get_global_rect()])
 	main.queue_free()
 	await _frames(1)
 
@@ -282,7 +300,9 @@ func _test_save() -> void:
 	# A v3 save: old goal set, with a woodcutter, well and 3 houses built -> first unmet step.
 	var reserved := {}
 	for def_id: StringName in [&"woodcutter", &"well", &"house", &"house", &"house"]:
-		_place(host, def_id, reserved)
+		var b := _place(host, def_id, reserved)
+		if def_id != &"house":
+			_cmd(host, {type = &"AssignWorker", building_id = b.id})
 	var old := host.save_state()
 	old.version = 3
 	for t: Dictionary in old.towns:

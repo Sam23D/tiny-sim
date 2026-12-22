@@ -53,25 +53,21 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(86, 26)
 autowrap_mode = 3
 
-[node name="Hint" type="Label" parent="Box/Current/Text"]
+[node name="Where" type="Label" parent="Box/Current/Text"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(86, 39)
 theme_type_variation = &"LabelMuted"
 autowrap_mode = 3
 
-[node name="Bottom" type="HBoxContainer" parent="Box/Current/Text"]
-custom_minimum_size = Vector2(0, 18)
-
-[node name="Progress" type="Label" parent="Box/Current/Text/Bottom"]
+[node name="Built" type="Label" parent="Box/Current/Text"]
 unique_name_in_owner = true
-size_flags_horizontal = 3
-text = "0/1"
+custom_minimum_size = Vector2(86, 0)
+text = "Built 0/1"
 
-[node name="Build" type="Button" parent="Box/Current/Text/Bottom"]
+[node name="Worker" type="Label" parent="Box/Current/Text"]
 unique_name_in_owner = true
-focus_mode = 0
-theme_type_variation = &"SmallButton"
-text = "Build"
+custom_minimum_size = Vector2(86, 0)
+text = "Worker 0/1"
 
 [node name="StepCount" type="Label" parent="Box"]
 unique_name_in_owner = true

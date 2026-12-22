@@ -1,5 +1,6 @@
 class_name GoalSystem
-## Goal steps (M13, spec §11): one ordered step at a time. Only the current step is checked,
+## Goal steps (M13, spec §11): one ordered step at a time. A building step for a workplace
+## (woodcutter, well, ...) also needs a worker assigned to one of them. Only the current step is checked,
 ## every tick; when it's met, GoalCompleted moves the town to the next one. A step already met
 ## when it comes up (a building put up early) completes on the next tick, so every step gets
 ## its own event. Passing the last step (20 villagers) founds the hamlet (TownFounded).
@@ -23,7 +24,7 @@ const STEPS := [
 	{id = &"S_farmhouse", kind = &"building", def = &"farmhouse", target = 1,
 		title = "Build a Farmhouse", hint = "Carrots: steady food."},
 	{id = &"S_harvest", kind = &"harvested", target = 6,
-		title = "Harvest 6 fields", hint = "Paint fields near the Farmhouse with F."},
+		title = "Harvest 6 fields", hint = "Press F, paint fields by the Farmhouse."},
 	{id = &"S_coop", kind = &"building", def = &"chicken_coop", target = 1,
 		title = "Build a Chicken Coop", hint = "Eggs every day. Give it a rancher."},
 	{id = &"S_houses6", kind = &"building", def = &"house", target = 6,
@@ -38,7 +39,7 @@ static func tick(world: WorldState, emit: Callable) -> void:
 		if town.founded or town.lost:
 			continue
 		var step := current(town)
-		if step.is_empty() or progress(world, town, step) < int(step.target):
+		if step.is_empty() or not met(world, town, step):
 			continue
 		emit.call(&"GoalCompleted", {town_id = town.id, step = step.id, index = town.goal_step})
 		if town.goal_step >= STEPS.size():  # apply() already advanced past the last step
@@ -79,9 +80,30 @@ static func progress(world: WorldState, town: Town, step: Dictionary) -> int:
 	return 0
 
 
+## Workplace building steps need a worker too (auto-fill starts off: the player assigns).
+static func needs_worker(step: Dictionary) -> bool:
+	return step.kind == &"building" and Defs.building(step.def).get_component(WorkplaceComponent) != null
+
+
+## Completed buildings of the step's def with at least one worker.
+static func staffed(world: WorldState, town: Town, step: Dictionary) -> int:
+	var n := 0
+	for bid in town.building_ids:
+		var b: Building = world.buildings[bid]
+		if b.def_id == step.def and b.is_complete() and not b.workers.is_empty():
+			n += 1
+	return n
+
+
+static func met(world: WorldState, town: Town, step: Dictionary) -> bool:
+	if progress(world, town, step) < int(step.target):
+		return false
+	return not needs_worker(step) or staffed(world, town, step) >= 1
+
+
 ## For saves from before M13: the first step not met yet by what the town has now.
 static func first_unmet(world: WorldState, town: Town) -> int:
 	for i in STEPS.size():
-		if progress(world, town, STEPS[i]) < int(STEPS[i].target):
+		if not met(world, town, STEPS[i]):
 			return i
 	return STEPS.size()

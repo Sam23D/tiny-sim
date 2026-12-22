@@ -1,9 +1,11 @@
 class_name GoalsPanel
 extends PanelContainer
-## Goal steps (M13): the current step with a picture of what to build, its hint and progress,
-## a Build shortcut, "Step n of 12", and the last finished step above it (green). A
-## finished step flashes the title green for a second. After the last step: "Hamlet founded".
-## G toggles. Reads state; Build only opens the blueprint menu or starts placing.
+## Goal steps (M13): the last finished step (green), then the current step: a picture of what
+## to build, its title, where to find it in the UI ("Press B, Gathering tab, ..."), and a
+## checklist ("Built 0/1", "Worker 0/1" for workplaces). The instruction follows the step:
+## find it -> being built -> click it and press + for a worker. "Step n of 12" below. A
+## finished step flashes the title green for a second. After the last: "Hamlet founded".
+## G toggles. Read-only.
 
 const TILE := 16
 const PREVIEW := 48
@@ -13,27 +15,23 @@ const FLASH_SECONDS := 1.0
 const VILLAGERS: Array[Vector2i] = [Vector2i(0, 9), Vector2i(1, 9)]
 
 @export var host: LocalHost
-@export var tools: ToolController
-@export var menu: BlueprintMenu
 
 var _dirty := true
 var _flash := 0.0
 var _shown_step := -1
 
 @onready var _history: VBoxContainer = %History
-@onready var _preview: Control = %Preview
 @onready var _base: TileMapLayer = %PreviewBase
 @onready var _top: TileMapLayer = %PreviewTop
 @onready var _step_title: Label = %StepTitle
-@onready var _hint: Label = %Hint
-@onready var _progress: Label = %Progress
-@onready var _build: Button = %Build
+@onready var _where: Label = %Where
+@onready var _built: Label = %Built
+@onready var _worker: Label = %Worker
 @onready var _count: Label = %StepCount
 
 
 func _ready() -> void:
 	host.event_emitted.connect(_on_event)
-	_build.pressed.connect(_on_build)
 	for i in HISTORY:
 		var done := Label.new()
 		done.theme_type_variation = &"LabelGood"
@@ -69,6 +67,15 @@ func flashing() -> bool:
 	return _flash > 0.0
 
 
+## Where a building is in the blueprint menu: "Press B, Gathering tab, Woodcutter's Lodge."
+static func where_text(def: BuildingDef) -> String:
+	var tab := "Other"
+	for group: Array in BlueprintMenu.CATEGORIES:
+		if group[0] == def.category:
+			tab = group[1]
+	return "Press B, %s tab, %s." % [tab, def.display_name]
+
+
 func _refresh() -> void:
 	var world := host.world
 	var town := world.first_town()
@@ -81,18 +88,38 @@ func _refresh() -> void:
 	var step := GoalSystem.current(town)
 	if step.is_empty():
 		_step_title.text = "Hamlet founded"
-		_hint.text = "%d villagers. Keep growing!" % town.worker_ids.size()
-		_progress.text = ""
-		_build.visible = false
+		_where.text = "%d villagers. Keep growing!" % town.worker_ids.size()
+		_set_check(_built, "", false)
+		_set_check(_worker, "", false)
 		_count.text = "All %d steps done" % steps.size()
 		_show_villagers()
 		return
 	var target: int = step.target
+	var have := mini(GoalSystem.progress(world, town, step), target)
 	_step_title.text = step.title
-	_hint.text = step.hint
-	_progress.text = "%d/%d" % [mini(GoalSystem.progress(world, town, step), target), target]
+	_step_title.tooltip_text = step.hint
 	_count.text = "Step %d of %d" % [town.goal_step + 1, steps.size()]
-	_build.visible = step.kind == &"building"
+	match step.kind:
+		&"building":
+			var def := Defs.building(step.def)
+			var staff := GoalSystem.needs_worker(step)
+			var staffed := GoalSystem.staffed(world, town, step) >= 1
+			if have >= target and staff and not staffed:
+				_where.text = "Click it, then + to give it a worker (or J for Jobs)."
+			elif have < target and _site_waiting(world, town, def.id):
+				_where.text = "Villagers are building it. Free hands help."
+			else:
+				_where.text = where_text(def)
+			_set_check(_built, "Built %d/%d" % [have, target], have >= target)
+			_set_check(_worker, "Worker %d/1" % (1 if staffed else 0) if staff else "", staffed)
+		&"harvested":
+			_where.text = step.hint
+			_set_check(_built, "Harvested %d/%d" % [have, target], have >= target)
+			_set_check(_worker, "", false)
+		_:
+			_where.text = step.hint
+			_set_check(_built, "Villagers %d/%d" % [have, target], have >= target)
+			_set_check(_worker, "", false)
 	if town.goal_step != _shown_step:
 		_shown_step = town.goal_step
 		if step.kind == &"building":
@@ -101,6 +128,20 @@ func _refresh() -> void:
 			_show_villagers()
 		else:
 			_show_fields()
+
+
+func _set_check(label: Label, text: String, done: bool) -> void:
+	label.text = text
+	label.theme_type_variation = &"LabelGood" if done else &"Label"
+
+
+## A blueprint of this def is waiting to be built.
+static func _site_waiting(world: WorldState, town: Town, def_id: StringName) -> bool:
+	for bid in town.building_ids:
+		var b: Building = world.buildings[bid]
+		if b.def_id == def_id and not b.is_complete():
+			return true
+	return false
 
 
 ## The step's building at 1x, or ½ when it doesn't fit the 48 px box (coop, storehouse).
@@ -140,17 +181,3 @@ func _show_fields() -> void:
 			_base.set_cell(Vector2i(x, y), 1, Vector2i(6, 0))
 	_base.scale = Vector2.ONE
 	_base.position = Vector2(8, 8)
-
-
-func _on_build() -> void:
-	var step := GoalSystem.current(host.world.first_town())
-	if step.is_empty() or step.kind != &"building":
-		return
-	var def := Defs.building(step.def)
-	if host.world.first_town().can_afford(def.cost):
-		tools.set_mode(ToolController.Mode.PLACE, def.id)
-		menu.close()
-	else:
-		menu.open()
-		menu.select_tab(def.category)
-		menu.row_button(def.id).mouse_entered.emit()  # preview it, with what's missing
