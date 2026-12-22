@@ -25,6 +25,7 @@
 [ext_resource type="PackedScene" path="res://ui/settings_panel.tscn" id="23_settings_panel"]
 [ext_resource type="Script" path="res://audio/sfx.gd" id="24_sfx"]
 [ext_resource type="PackedScene" path="res://ui/blueprint_menu.tscn" id="25_blueprints"]
+[ext_resource type="Script" path="res://scripts/dev/speed_overlay.gd" id="26_speed"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -40,6 +41,13 @@ host = NodePath("../LocalHost")
 tile_set = ExtResource("4_tiles")
 
 [node name="Forest" type="TileMapLayer" parent="WorldView"]
+tile_set = ExtResource("4_tiles")
+
+[node name="Walkways" type="TileMapLayer" parent="WorldView"]
+tile_set = ExtResource("4_tiles")
+
+[node name="WalkwayPlans" type="TileMapLayer" parent="WorldView"]
+modulate = Color(1, 1, 1, 0.45)
 tile_set = ExtResource("4_tiles")
 
 [node name="Fields" type="Node2D" parent="WorldView" node_paths=PackedStringArray("host")]
@@ -76,6 +84,10 @@ tile_set = ExtResource("4_tiles")
 
 [node name="Canopy" type="TileMapLayer" parent="WorldView"]
 tile_set = ExtResource("4_tiles")
+
+[node name="SpeedOverlay" type="Node2D" parent="WorldView" node_paths=PackedStringArray("host")]
+script = ExtResource("26_speed")
+host = NodePath("../../LocalHost")
 
 [node name="Tools" type="Node2D" parent="." node_paths=PackedStringArray("host")]
 script = ExtResource("12_tools")

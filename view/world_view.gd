@@ -1,6 +1,6 @@
 class_name WorldView
 extends Node2D
-## Draws terrain, forest border, resource nodes, piles, blueprints and buildings from
+## Draws terrain, forest border, walkways, resource nodes, piles, blueprints and buildings from
 ## WorldState. Read-only: redraws from state on events, never writes to the sim.
 
 const TOWN := 0
@@ -23,6 +23,8 @@ var _building_cells: Dictionary = {}  # building id -> Array[Vector2i]
 
 @onready var _ground: TileMapLayer = $Ground
 @onready var _forest: TileMapLayer = $Forest
+@onready var _walkways: TileMapLayer = $Walkways
+@onready var _walkway_plans: TileMapLayer = $WalkwayPlans
 @onready var _nodes: TileMapLayer = $Nodes
 @onready var _piles: TileMapLayer = $Piles
 @onready var _blueprints: TileMapLayer = $Blueprints
@@ -52,10 +54,16 @@ func _on_event(ev: Dictionary) -> void:
 			_redraw_node_cell(ev.node_id)
 		&"PileDropped", &"ItemsDropped", &"ItemsPickedUp":
 			_redraw_pile(ev.cell)
+		&"WalkwayPlanned", &"WalkwayRemoved":
+			for c: Vector2i in ev.cells:
+				_redraw_walkway(c)
+		&"WalkwayBuilt":
+			_redraw_walkway(ev.cell)
 
 
 func redraw() -> void:
-	for layer: TileMapLayer in [_ground, _forest, _nodes, _piles, _blueprints, _buildings, _buildings_top, _canopy]:
+	for layer: TileMapLayer in [_ground, _forest, _walkways, _walkway_plans, _nodes, _piles, _blueprints, _buildings,
+			_buildings_top, _canopy]:
 		layer.clear()
 	_node_cells.clear()
 	_building_cells.clear()
@@ -70,6 +78,20 @@ func redraw() -> void:
 			_draw_blueprint(b)
 	for cell: Vector2i in world.piles:
 		_redraw_pile(cell)
+	for cell: Vector2i in world.walkways:
+		_redraw_walkway(cell)
+
+
+## Built walkways on their own layer; planned ones as a faded ghost. An upgrade plan (dirt ->
+## stone) replaces the dirt cell, so it shows as a stone ghost until the stone is laid.
+func _redraw_walkway(cell: Vector2i) -> void:
+	_walkways.erase_cell(cell)
+	_walkway_plans.erase_cell(cell)
+	var wk: Walkway = host.world.walkways.get(cell)
+	if wk == null:
+		return
+	var def := wk.def()
+	(_walkways if wk.built else _walkway_plans).set_cell(cell, def.atlas_source, def.atlas)
 
 
 func _draw_terrain(map: MapData) -> void:

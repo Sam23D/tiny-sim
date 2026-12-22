@@ -1,9 +1,10 @@
 class_name ToolController
 extends Node2D
-## Mouse tools over the world: select, place a blueprint, paint/erase fields, demolish.
+## Mouse tools over the world: select, place a blueprint, paint/erase fields, plan walkways,
+## demolish.
 ## Sends commands only; draws its own previews (ghost stamp, validity, radius, drag rect).
 
-enum Mode { SELECT, PLACE, FIELD, DEMOLISH }
+enum Mode { SELECT, PLACE, FIELD, DEMOLISH, PATH }
 
 signal mode_changed(mode: Mode, def_id: StringName)
 signal selection_changed(building_id: int)
@@ -14,6 +15,7 @@ const OK_COLOR := Color(0.4, 1, 0.4, 0.25)
 const BAD_COLOR := Color(1, 0.3, 0.3, 0.35)
 const RING_COLOR := Color(1, 1, 1, 0.55)
 const SELECT_COLOR := Color(1, 0.85, 0.3, 0.9)
+const PLAN_COLOR := Color(1, 1, 1, 0.5)
 
 @export var host: LocalHost
 
@@ -24,7 +26,7 @@ var selected_worker_id: int = -1
 ## Why the current hover is invalid (PLACE/FIELD/DEMOLISH), for the hint line.
 var hint: String = ""
 var _hover := Vector2i.ZERO
-var _drag_start: Variant = null  # Vector2i while painting fields
+var _drag_start: Variant = null  # Vector2i while painting fields or walkways
 var _drag_erase := false
 
 @onready var _ghost: TileMapLayer = $Ghost
@@ -86,6 +88,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_left_press(mb)
 		elif mode == Mode.FIELD and _drag_start != null:
 			_finish_field_drag()
+		elif mode == Mode.PATH and _drag_start != null:
+			_finish_path_drag(mb.shift_pressed)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT \
 			and event.pressed:
@@ -111,13 +115,15 @@ func _on_left_press(mb: InputEventMouseButton) -> void:
 			host.submit({type = &"PlaceBuilding", def_id = def_id, cell = _place_cell()})
 			if not mb.shift_pressed:
 				set_mode(Mode.SELECT)
-		Mode.FIELD:
+		Mode.FIELD, Mode.PATH:
 			_drag_start = _hover
 			_drag_erase = mb.ctrl_pressed
 		Mode.DEMOLISH:
 			var b: Building = host.world.buildings.get(host.world.building_at.get(_hover, -1))
 			if b != null:
 				host.submit({type = &"Demolish" if b.is_complete() else &"CancelBuilding", building_id = b.id})
+			elif host.world.walkways.has(_hover):
+				host.submit({type = &"RemoveWalkway", cells = [_hover]})
 
 
 func _cancel() -> void:
@@ -153,6 +159,35 @@ func _finish_field_drag() -> void:
 	_drag_start = null
 
 
+func _finish_path_drag(vertical_first: bool) -> void:
+	host.submit({type = &"RemoveWalkway" if _drag_erase else &"PlanWalkway", def_id = def_id,
+		cells = path_line(_drag_start, _hover, vertical_first)})
+	_drag_start = null
+	_refresh_ghost()
+
+
+## Cells of an L-shaped line from `a` to `b`: along x first, then y (or y first when
+## `vertical_first`, Shift while dragging). Includes both ends.
+static func path_line(a: Vector2i, b: Vector2i, vertical_first: bool = false) -> Array[Vector2i]:
+	var out: Array[Vector2i] = [a]
+	var c := a
+	var legs := [Vector2i(signi(b.x - a.x), 0), Vector2i(0, signi(b.y - a.y))]
+	if vertical_first:
+		legs.reverse()
+	for step: Vector2i in legs:
+		if step == Vector2i.ZERO:
+			continue
+		while (step.x != 0 and c.x != b.x) or (step.y != 0 and c.y != b.y):
+			c += step
+			out.append(c)
+	return out
+
+
+func _drag_cells() -> Array[Vector2i]:
+	var a: Vector2i = _drag_start if _drag_start != null else _hover
+	return path_line(a, _hover, Input.is_key_pressed(KEY_SHIFT))
+
+
 func _drag_rect() -> Rect2i:
 	var a: Vector2i = _drag_start if _drag_start != null else _hover
 	var lo := Vector2i(mini(a.x, _hover.x), mini(a.y, _hover.y))
@@ -186,7 +221,12 @@ func _refresh_ghost() -> void:
 	elif mode == Mode.FIELD:
 		hint = "Drag to paint fields near a farmhouse (Ctrl+drag erases)"
 	elif mode == Mode.DEMOLISH:
-		hint = "Click a building to demolish (blueprints are cancelled)"
+		hint = "Click a building or walkway to remove it (blueprints are cancelled)"
+	elif mode == Mode.PATH:
+		var cells: Array[Vector2i] = []
+		if _drag_start != null:
+			cells = _drag_cells()
+		hint = path_hint(Defs.walkway(def_id), cells, _drag_erase)
 
 
 func _process(_delta: float) -> void:
@@ -200,6 +240,10 @@ func _draw() -> void:
 	for b: Building in world.buildings.values():
 		if not b.is_complete():
 			_draw_progress(world, b)
+	# Planned walkway tiles get a faint outline: a cobble ghost alone is hard to see.
+	for wk: Walkway in world.walkways.values():
+		if not wk.built:
+			draw_rect(_cells_rect(wk.cell, Vector2i.ONE).grow(-1), PLAN_COLOR, false, 1.0)
 	if selected_id >= 0 and world.buildings.has(selected_id):
 		var b: Building = world.buildings[selected_id]
 		draw_rect(_cells_rect(b.cell, b.def().footprint), SELECT_COLOR, false, 1.0)
@@ -220,6 +264,15 @@ func _draw() -> void:
 			var b: Building = world.buildings.get(world.building_at.get(_hover, -1))
 			if b != null and b.id != world.towns[b.town_id].hub_id:
 				draw_rect(_cells_rect(b.cell, b.def().footprint), BAD_COLOR, true)
+			elif b == null and world.walkways.has(_hover):
+				draw_rect(_cells_rect(_hover, Vector2i.ONE), BAD_COLOR, true)
+		Mode.PATH:
+			var cells: Array[Vector2i] = [_hover]
+			if _drag_start != null:
+				cells = _drag_cells()
+			for c in cells:
+				var ok := _drag_erase or WalkwayCommands.plan_error(world, def_id, c) == &""
+				draw_rect(_cells_rect(c, Vector2i.ONE), BAD_COLOR if _drag_erase or not ok else OK_COLOR, true)
 
 
 ## Thin bar under a blueprint: first half = materials delivered, second half = labour.
@@ -250,6 +303,18 @@ func _draw_radius(def: BuildingDef, center_cell: Vector2) -> void:
 
 func _cells_rect(origin: Vector2i, size: Vector2i) -> Rect2:
 	return Rect2(Vector2(origin * TILE), Vector2(size * TILE))
+
+
+## Bottom-bar hint for PATH mode: "Stone road: 7 tiles, 7 stone" while dragging.
+static func path_hint(def: WalkwayDef, cells: Array[Vector2i], erasing: bool) -> String:
+	if erasing:
+		return "Erase walkways: %d tiles" % cells.size()
+	if cells.is_empty():
+		return "%s: drag to lay a path (Shift bends the other way, Ctrl erases)" % def.display_name
+	var parts := PackedStringArray(["%s: %d tile%s" % [def.display_name, cells.size(), "" if cells.size() == 1 else "s"]])
+	for item: StringName in def.cost:
+		parts.append("%d %s" % [int(def.cost[item]) * cells.size(), Defs.item(item).display_name.to_lower()])
+	return ", ".join(parts)
 
 
 static func _reason_text(reason: StringName) -> String:

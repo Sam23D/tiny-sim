@@ -39,7 +39,7 @@ func build_button() -> Button:
 
 
 func _process(_delta: float) -> void:
-	if tools.mode == ToolController.Mode.PLACE:
+	if tools.mode == ToolController.Mode.PLACE and Defs.buildings.has(tools.def_id):
 		_hint.text = tools.hint if tools.hint != "" else BlueprintMenu.describe_cost(Defs.building(tools.def_id))
 	else:
 		_hint.text = tools.hint

@@ -2,7 +2,8 @@ extends SceneTree
 ## UI snapshots for visual checks (local only: needs a GPU window, not run in CI).
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
-## toasts), worker, well (panel + low-water top bar), blueprints + blueprints_house (stocked town),
+## toasts), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
+## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay),
 ## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
 
@@ -89,7 +90,34 @@ func _run() -> void:
 	blueprints._show(Defs.building(&"house"))
 	await _frames(2)
 	await _shot(out, "blueprints_house")
+	blueprints._show_path(Defs.walkway(&"stone_road"))
+	await _frames(2)
+	await _shot(out, "blueprints_paths")
 	blueprints.close()
+
+	# Walkways (M10): a built stone road from the camp door east, a dirt path planned beside
+	# it (ghost tiles, villagers laying them), and the speed overlay on.
+	var w := host.world
+	var front: Vector2i = (w.buildings[w.first_town().hub_id] as Building).door_front()
+	var road: Array[Vector2i] = ToolController.path_line(front + Vector2i(1, 1), front + Vector2i(9, 3))
+	host.submit({type = &"DebugBuildWalkway", def_id = &"stone_road", cells = road})
+	host.submit({type = &"PlanWalkway", def_id = &"dirt_path",
+		cells = ToolController.path_line(front + Vector2i(-6, 1), front + Vector2i(-1, 4), true)})
+	host.advance_ticks(30)
+	# Planned stone with no stone left: ghost tiles that wait.
+	(w.buildings[w.first_town().hub_id] as Building).storage.erase(&"stone")
+	w.first_town().recompute(w)
+	host.submit({type = &"PlanWalkway", def_id = &"stone_road", cells = ToolController.path_line(front + Vector2i(9, 4), front + Vector2i(9, 7))})
+	host.advance_ticks(0)
+	tools.set_mode(ToolController.Mode.PATH, &"stone_road")
+	await _frames(4)
+	await _shot(out, "walkways")
+	var overlay: SpeedOverlay = main.get_node("WorldView/SpeedOverlay")
+	overlay.visible = true
+	await _frames(3)
+	await _shot(out, "walkways_speed")
+	overlay.visible = false
+	tools.set_mode(ToolController.Mode.SELECT)
 
 	var menu: GameMenu = ui.get_node("GameMenu")
 	menu.open()

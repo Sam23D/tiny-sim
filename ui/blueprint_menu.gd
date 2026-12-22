@@ -3,7 +3,8 @@ extends PanelContainer
 ## Blueprint menu: a scrollable list of every buildable def, grouped by category, with a 1x
 ## preview of the hovered building. Clicking a row starts placing it and closes the menu.
 ## Opened by the Build button on the bottom bar or B; Esc or right-click closes it.
-## Rows come from Defs.buildable_buildings(), so new defs show up without UI changes.
+## Rows come from Defs.buildable_buildings(), so new defs show up without UI changes. A Paths
+## section at the end lists Defs.walkway_list(); picking one starts drawing walkways (M10).
 
 ## [category id, header] in display order. Unknown categories go under "Other" at the end.
 const CATEGORIES := [
@@ -18,7 +19,9 @@ const COST_WIDTH := 72.0
 @export var tools: ToolController
 
 var _rows: Dictionary = {}  # def id -> {button: Button, cost: Label}
+var _path_rows: Dictionary = {}  # walkway def id -> Button
 var _shown: BuildingDef
+var _shown_path: WalkwayDef
 var _group := ButtonGroup.new()
 
 @onready var _list: VBoxContainer = %List
@@ -55,6 +58,14 @@ func _ready() -> void:
 		_list.add_child(header)
 		for d: BuildingDef in in_group:
 			_add_row(d)
+	var paths := Defs.walkway_list()
+	if not paths.is_empty():
+		var header := Label.new()
+		header.text = "Paths"
+		header.theme_type_variation = &"LabelMuted"
+		_list.add_child(header)
+		for d in paths:
+			_add_path_row(d)
 	if not defs.is_empty():
 		_show(defs[0])
 	tools.mode_changed.connect(_on_mode_changed)
@@ -76,9 +87,11 @@ func close() -> void:
 	visible = false
 
 
-## Row buttons for tests and tools: def id -> Button.
+## Row buttons for tests and tools: building or walkway def id -> Button.
 func row_button(def_id: StringName) -> Button:
-	return _rows[def_id].button if _rows.has(def_id) else null
+	if _rows.has(def_id):
+		return _rows[def_id].button
+	return _path_rows.get(def_id)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -116,6 +129,65 @@ func _add_row(def: BuildingDef) -> void:
 	_rows[def.id] = {button = b, cost = cost}
 
 
+func _add_path_row(def: WalkwayDef) -> void:
+	var row := HBoxContainer.new()
+	var b := Button.new()
+	b.text = def.display_name
+	b.toggle_mode = true
+	b.button_group = _group
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.pressed.connect(func() -> void: _pick_path(def.id))
+	b.mouse_entered.connect(func() -> void: _show_path(def))
+	row.add_child(b)
+	var cost := Label.new()
+	cost.text = path_cost(def)
+	cost.custom_minimum_size.x = COST_WIDTH
+	row.add_child(cost)
+	_list.add_child(row)
+	_path_rows[def.id] = b
+
+
+func _pick_path(def_id: StringName) -> void:
+	if tools.mode != ToolController.Mode.PATH or tools.def_id != def_id:
+		tools.set_mode(ToolController.Mode.PATH, def_id)
+	close()
+
+
+func _show_path(def: WalkwayDef) -> void:
+	_shown = null
+	_shown_path = def
+	_base.clear()
+	_top.clear()
+	# A 3-tile strip of the walkway, centred in the preview box.
+	for x in 3:
+		_base.set_cell(Vector2i(x, 0), def.atlas_source, def.atlas)
+	var offset := ((_stamp.custom_minimum_size - Vector2(3 * TILE, TILE)) / 2.0).floor()
+	_base.position = offset
+	_top.position = offset
+	_name.text = def.display_name
+	_desc.text = def.description
+	_facts.text = path_facts(def)
+	_cost.text = "Cost: " + path_cost(def)
+	_refresh_rows()
+
+
+## "1.3x walking speed, 6 ticks to lay".
+static func path_facts(def: WalkwayDef) -> String:
+	return "%s walking speed, %d ticks a tile" % [MoveCosts.speed_label(def.move_cost), def.labour_ticks]
+
+
+## "free" / "1 stone a tile".
+static func path_cost(def: WalkwayDef) -> String:
+	if def.cost.is_empty():
+		return "free"
+	var parts := PackedStringArray()
+	for item: StringName in def.cost:
+		parts.append("%d %s" % [def.cost[item], Defs.item(item).display_name.to_lower()])
+	return " ".join(parts) + " a tile"
+
+
 func _pick(def_id: StringName) -> void:
 	if tools.mode != ToolController.Mode.PLACE or tools.def_id != def_id:
 		tools.set_mode(ToolController.Mode.PLACE, def_id)
@@ -125,6 +197,8 @@ func _pick(def_id: StringName) -> void:
 func _on_mode_changed(mode: ToolController.Mode, def_id: StringName) -> void:
 	for id: StringName in _rows:
 		(_rows[id].button as Button).set_pressed_no_signal(mode == ToolController.Mode.PLACE and id == def_id)
+	for id: StringName in _path_rows:
+		(_path_rows[id] as Button).set_pressed_no_signal(mode == ToolController.Mode.PATH and id == def_id)
 
 
 func _refresh_rows() -> void:
@@ -137,10 +211,18 @@ func _refresh_rows() -> void:
 		(_rows[id].cost as Label).theme_type_variation = &"" if ok else &"LabelWarn"
 	if _shown != null:
 		_missing.text = _missing_text(_shown, town)  # empty keeps its line: no height jump
+	elif _shown_path != null:
+		# Path rows stay enabled: planned tiles just wait for materials.
+		var short := PackedStringArray()
+		for item: StringName in _shown_path.cost:
+			if town.amount(item) < int(_shown_path.cost[item]):
+				short.append(Defs.item(item).display_name.to_lower())
+		_missing.text = "No %s yet: tiles wait for it" % " or ".join(short) if not short.is_empty() else ""
 
 
 func _show(def: BuildingDef) -> void:
 	_shown = def
+	_shown_path = null
 	_base.clear()
 	_top.clear()
 	StampPainter.paint(_base, def, Vector2i.ZERO, _top)

@@ -25,6 +25,7 @@ func _run() -> void:
 	_test_paving()
 	_test_build_over_walkway()
 	_test_walkway_save()
+	await _test_ui()
 	for f in _failures:
 		printerr("FAIL: " + f)
 	print("M10 tests: %s" % ("PASS" if _failures.is_empty() else "%d failed" % _failures.size()))
@@ -416,6 +417,100 @@ func _test_walkway_save() -> void:
 	host.free()
 	back.free()
 	old.free()
+
+
+# --- UI ---
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _mouse(tools: ToolController, cell: Vector2i, button: bool, pressed: bool, ctrl: bool = false) -> void:
+	var pos := tools.get_canvas_transform() * (Vector2(cell * 16) + Vector2(8, 8))
+	var ev: InputEventMouse
+	if button:
+		var mb := InputEventMouseButton.new()
+		mb.button_index = MOUSE_BUTTON_LEFT
+		mb.pressed = pressed
+		mb.ctrl_pressed = ctrl
+		ev = mb
+	else:
+		ev = InputEventMouseMotion.new()
+	ev.position = pos
+	tools._unhandled_input(ev)
+
+
+func _test_ui() -> void:
+	_check(ToolController.path_line(Vector2i(0, 0), Vector2i(3, 2)) == [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0),
+		Vector2i(3, 0), Vector2i(3, 1), Vector2i(3, 2)], "L-line goes along x first")
+	_check(ToolController.path_line(Vector2i(0, 0), Vector2i(3, 2), true)[1] == Vector2i(0, 1), "Shift: y first")
+	_check(ToolController.path_line(Vector2i(2, 2), Vector2i(2, 2)) == [Vector2i(2, 2)], "a click is one tile")
+
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await _frames(3)
+	var host: LocalHost = main.get_node("LocalHost")
+	var w := host.world
+	w.speed = 0
+	var tools: ToolController = main.get_node("Tools")
+	var ui := main.get_node("UI")
+	var menu: BlueprintMenu = ui.get_node("BlueprintMenu")
+	var bar: BuildMenu = ui.get_node("BuildMenu")
+	menu.open()
+	await _frames(2)
+	var row := menu.row_button(&"stone_road")
+	_check(row != null and menu.row_button(&"dirt_path") != null, "menu has dirt path and stone road rows")
+	row.mouse_entered.emit()
+	_check((menu.get_node("%Facts") as Label).text == "1.7x walking speed, 10 ticks a tile", "stone road facts (%s)" % (menu.get_node("%Facts") as Label).text)
+	row.pressed.emit()
+	await _frames(2)
+	_check(tools.mode == ToolController.Mode.PATH and tools.def_id == &"stone_road" and not menu.visible, "picking Stone road starts PATH mode and closes the menu")
+	_check(row.button_pressed, "the row stays pressed while drawing")
+
+	var lane := _lane(host, 7)
+	_mouse(tools, lane[0], true, true)
+	_mouse(tools, lane[6], false, false)
+	await _frames(1)
+	_check(tools.hint == "Stone road: 7 tiles, 7 stone", "drag hint (%s)" % tools.hint)
+	_check((bar.get_node("%Hint") as Label).text == tools.hint, "bottom bar shows the PATH hint")
+	_mouse(tools, lane[6], true, false)
+	host.advance_ticks(0)
+	await _frames(2)
+	var planned := lane.filter(func(c: Vector2i) -> bool: return w.walkways.has(c))
+	_check(planned.size() == 7, "drag planned 7 stone tiles (%d)" % planned.size())
+	var plans: TileMapLayer = main.get_node("WorldView/WalkwayPlans")
+	_check(plans.get_cell_source_id(lane[3]) >= 0, "planned tiles drawn as ghosts")
+	_check(tools.mode == ToolController.Mode.PATH, "PATH mode stays on after a drag")
+
+	# Ctrl+drag erases.
+	_mouse(tools, lane[5], true, true, true)
+	_mouse(tools, lane[6], false, false)
+	_mouse(tools, lane[6], true, false)
+	host.advance_ticks(0)
+	await _frames(1)
+	_check(not w.walkways.has(lane[5]) and not w.walkways.has(lane[6]) and w.walkways.has(lane[4]), "Ctrl+drag erases 2 tiles")
+
+	# Built tiles draw on the walkway layer; Demolish removes one.
+	_cmd(host, {type = &"RemoveWalkway", cells = lane.slice(0, 5)})
+	_cmd(host, {type = &"DebugBuildWalkway", def_id = &"dirt_path", cells = lane.slice(0, 3)})
+	await _frames(1)
+	var built: TileMapLayer = main.get_node("WorldView/Walkways")
+	_check(built.get_cell_atlas_coords(lane[1]) == Defs.walkway(&"dirt_path").atlas, "built dirt drawn")
+	tools.set_mode(ToolController.Mode.DEMOLISH)
+	_mouse(tools, lane[1], false, false)
+	_mouse(tools, lane[1], true, true)
+	host.advance_ticks(0)
+	await _frames(1)
+	_check(not w.walkways.has(lane[1]) and built.get_cell_source_id(lane[1]) < 0, "Demolish removes a walkway tile")
+	tools.set_mode(ToolController.Mode.SELECT)
+
+	var overlay: SpeedOverlay = main.get_node("WorldView/SpeedOverlay")
+	_check(not overlay.visible, "speed overlay starts hidden")
+	_check(SpeedOverlay.color_for(60).g > 0.9 and SpeedOverlay.color_for(100).a == 0.0 and SpeedOverlay.color_for(333).g < 0.3,
+		"overlay: green for roads, clear for grass, red for rocks")
+	main.queue_free()
+	await _frames(1)
 
 
 ## After a few busy days, every cell's nav weight/solidity matches move_cost().
