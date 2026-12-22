@@ -1,8 +1,8 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://view/worker_view.gd" id="1_view"]
-[ext_resource type="Texture2D" path="res://assets/kenney/tiny_town/tilemap_packed.png" id="2_town"]
-[ext_resource type="Texture2D" path="res://assets/kenney/tiny_farm/tilemap_packed.png" id="3_farm"]
+[ext_resource type="Texture2D" path="res://assets/kenney/tiny_town/tiny_town_sheet.png" id="2_town"]
+[ext_resource type="Texture2D" path="res://assets/kenney/tiny_farm/tiny_farm_sheet.png" id="3_farm"]
 
 [node name="WorkerView" type="Node2D"]
 script = ExtResource("1_view")

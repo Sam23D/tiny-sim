@@ -1,17 +1,17 @@
 # UI Pack – Pixel Adventure: cell catalog
 
-Kenney UI Pack – Pixel Adventure 2.0 (CC0). Coordinates are `(col,row)` on `tilemap_packed.png`; region = `Rect2(col*ts, row*ts, w*ts, h*ts)`.
+Kenney UI Pack – Pixel Adventure 2.0 (CC0). Coordinates are `(col,row)` on the packed sheet (`ui_adventure_{small,large}_thick_sheet.png`); region = `Rect2(col*ts, row*ts, w*ts, h*ts)`.
 Checked against the labelled grids `grid_small_thick.png` / `grid_large_thick.png` (4x/3x upscale, red cell lines).
 
 Two sizes, same art drawn twice, two outline weights each:
 
 | Sheet | Cell | Grid | Packed size |
 |---|---|---|---|
-| `small/{thick,thin}/tilemap_packed.png` | 16 px | 23x7 (161) | 368x112 |
-| `large/{thick,thin}/tilemap_packed.png` | 32 px | 13x7 (91) | 416x224 |
+| `small/thick/ui_adventure_small_thick_sheet.png` | 16 px | 23x7 (161) | 368x112 |
+| `large/thick/ui_adventure_large_thick_sheet.png` | 32 px | 13x7 (91) | 416x224 |
 
 Thick = 2 px dark outer outline, thin = 1 px. The cell layout is identical between thick and thin. One difference: small (10..11,5..6) are ovals in thick and hexagons in thin.
-`tilemap_spaced.png` = original sheet with 1 px gaps. `tiles/tile_NNNN.png`, index = `row*cols + col`.
+Only the thick packed sheets are in this project (renamed from Kenney's `tilemap_packed.png`); the thin variant, spaced sheets and loose tiles stay in the source pack.
 
 ## Palette
 

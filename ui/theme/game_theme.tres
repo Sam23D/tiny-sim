@@ -7,8 +7,8 @@
 ; Semantic colours are type variations (LabelWarn/Good/Muted, ToastWarn/Good), never modulate.
 
 [ext_resource type="FontFile" path="res://assets/kenney/fonts/kenney_mini.ttf" id="1_font"]
-[ext_resource type="Texture2D" path="res://assets/kenney/ui_pixel_adventure/small/thick/tilemap_packed.png" id="2_sheet"]
-[ext_resource type="Texture2D" path="res://assets/kenney/ui_pixel_adventure/large/thick/tilemap_packed.png" id="3_large"]
+[ext_resource type="Texture2D" path="res://assets/kenney/ui_pixel_adventure/small/thick/ui_adventure_small_thick_sheet.png" id="2_sheet"]
+[ext_resource type="Texture2D" path="res://assets/kenney/ui_pixel_adventure/large/thick/ui_adventure_large_thick_sheet.png" id="3_large"]
 
 ; Panel: wood frame + cream inset (10,0)
 [sub_resource type="StyleBoxTexture" id="panel"]

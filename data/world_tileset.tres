@@ -1,7 +1,7 @@
 [gd_resource type="TileSet" load_steps=5 format=3]
 
-[ext_resource type="Texture2D" path="res://assets/kenney/tiny_town/tilemap_packed.png" id="1_town"]
-[ext_resource type="Texture2D" path="res://assets/kenney/tiny_farm/tilemap_packed.png" id="2_farm"]
+[ext_resource type="Texture2D" path="res://assets/kenney/tiny_town/tiny_town_sheet.png" id="1_town"]
+[ext_resource type="Texture2D" path="res://assets/kenney/tiny_farm/tiny_farm_sheet.png" id="2_farm"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_town"]
 resource_name = "tiny_town"
