@@ -25,6 +25,7 @@ func _run() -> void:
 	_test_paving()
 	_test_build_over_walkway()
 	_test_walkway_save()
+	_test_router()
 	await _test_ui()
 	for f in _failures:
 		printerr("FAIL: " + f)
@@ -419,6 +420,95 @@ func _test_walkway_save() -> void:
 	old.free()
 
 
+# --- drag routing ---
+
+## Fixture: open grass in `rect` (no nodes, fields, walkways or forest).
+func _clear_area(host: LocalHost, rect: Rect2i) -> void:
+	var w := host.world
+	for y in range(rect.position.y, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			var c := Vector2i(x, y)
+			if w.node_at.has(c):
+				w._set_node_stage(w.nodes[w.node_at[c]], -1)
+			w.fields.erase(c)
+			w.walkways.erase(c)
+			w.map.set_terrain(c, MapData.Terrain.GRASS)
+			w._refresh_cost(c)
+
+
+func _contiguous(cells: Array[Vector2i]) -> bool:
+	for i in range(1, cells.size()):
+		if absi(cells[i].x - cells[i - 1].x) + absi(cells[i].y - cells[i - 1].y) != 1:
+			return false
+	return true
+
+
+func _turns(cells: Array[Vector2i]) -> int:
+	var n := 0
+	for i in range(2, cells.size()):
+		if cells[i] - cells[i - 1] != cells[i - 1] - cells[i - 2]:
+			n += 1
+	return n
+
+
+func _test_router() -> void:
+	var host := _host(12)
+	var w := host.world
+	var area := Rect2i(4, 4, 20, 12)
+	_clear_area(host, area)
+	var a := Vector2i(6, 8)
+	var b := Vector2i(18, 8)
+	var straight := WalkwayRouter.route(w, &"dirt_path", a, b)
+	_check(straight == ToolController.path_line(a, b), "open ground: a straight drag stays straight (%s)" % [straight])
+
+	var corner := WalkwayRouter.route(w, &"dirt_path", a, Vector2i(14, 13))
+	_check(corner.size() == 8 + 5 + 1 and _turns(corner) == 1 and corner[1] == a + Vector2i.RIGHT,
+		"open L: shortest with one bend, horizontal first (%d cells, %d turns)" % [corner.size(), _turns(corner)])
+	var shifted := WalkwayRouter.route(w, &"dirt_path", a, Vector2i(14, 13), true)
+	_check(shifted[1] == a + Vector2i.DOWN and _turns(shifted) == 1, "Shift: vertical first")
+
+	# A tree and a rock in the way: the route steps around them, no gaps.
+	_fixture_node(w, &"tree", 2, Vector2i(10, 8))
+	_fixture_node(w, &"rock", 0, Vector2i(14, 8))
+	var around := WalkwayRouter.route(w, &"dirt_path", a, b)
+	_check(not around.has(Vector2i(10, 8)) and not around.has(Vector2i(14, 8)), "route avoids the tree and the rock")
+	_check(_contiguous(around) and around[0] == a and around.back() == b, "route is unbroken end to end")
+	_check(around.all(func(c: Vector2i) -> bool: return WalkwayRouter.passable(w, &"dirt_path", c)), "every routed cell can take a path")
+	_check(around.size() == straight.size() + 2, "the detour is the shortest one (%d vs %d)" % [around.size(), straight.size()])
+	_check(_turns(around) <= 4, "and stays tidy: one side-step past both obstacles (%d turns)" % _turns(around))
+
+	# A building in the way.
+	_cmd(host, {type = &"DebugPlaceBuilding", def_id = &"house", cell = Vector2i(8, 11)})
+	var past := WalkwayRouter.route(w, &"dirt_path", Vector2i(6, 12), Vector2i(14, 12))
+	_check(past.size() > 0 and _contiguous(past) and past.all(func(c: Vector2i) -> bool: return not w.building_at.has(c)),
+		"route goes around a house (%s)" % [past])
+
+	# An end on an obstacle snaps to the nearest open cell next to it.
+	var to_tree := WalkwayRouter.route(w, &"dirt_path", a, Vector2i(10, 8))
+	_check(to_tree.size() > 0 and to_tree.back() != Vector2i(10, 8) and
+		absi(to_tree.back().x - 10) + absi(to_tree.back().y - 8) == 1, "dragging onto a tree stops next to it (%s)" % [to_tree.back() if to_tree.size() > 0 else null])
+
+	# Existing walkways are reused (passable, not charged).
+	_cmd(host, {type = &"DebugBuildWalkway", def_id = &"stone_road", cells = ToolController.path_line(Vector2i(6, 5), Vector2i(18, 5))})
+	var reuse := WalkwayRouter.route(w, &"dirt_path", Vector2i(6, 5), Vector2i(18, 5))
+	_check(reuse == ToolController.path_line(Vector2i(6, 5), Vector2i(18, 5)), "routes along an existing road")
+
+	# Walled in: no route (the tool then falls back to the L-line).
+	var pocket := Vector2i(21, 13)
+	for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+		w.map.set_terrain(pocket + d, MapData.Terrain.FOREST)
+		w._refresh_cost(pocket + d)
+	_check(WalkwayRouter.route(w, &"dirt_path", a, pocket).is_empty(), "no route into a walled-in cell")
+
+	# Fast enough to run on every mouse move: corner to corner of the whole map.
+	var t0 := Time.get_ticks_usec()
+	var far := WalkwayRouter.route(w, &"dirt_path", Vector2i(3, 3), Vector2i(w.map.width - 4, w.map.height - 4))
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	_check(ms < 150.0, "a map-wide route takes %.1f ms (< 150)" % ms)
+	_check(far.is_empty() or _contiguous(far), "map-wide route is unbroken")
+	host.free()
+
+
 # --- UI ---
 
 func _frames(n: int) -> void:
@@ -483,6 +573,22 @@ func _test_ui() -> void:
 	var plans: TileMapLayer = main.get_node("WorldView/WalkwayPlans")
 	_check(plans.get_cell_source_id(lane[3]) >= 0, "planned tiles drawn as ghosts")
 	_check(tools.mode == ToolController.Mode.PATH, "PATH mode stays on after a drag")
+
+	# Dragging across a tree routes around it: no gap, the tree cell untouched.
+	var trow := _lane(host, 9, 4)
+	_fixture_node(w, &"tree", 2, trow[4])
+	tools.set_mode(ToolController.Mode.PATH, &"dirt_path")
+	_mouse(tools, trow[0], true, true)
+	_mouse(tools, trow[8], false, false)
+	await _frames(1)
+	_check(tools.hint == "Dirt path: 11 tiles", "hint counts the routed tiles (%s)" % tools.hint)
+	_mouse(tools, trow[8], true, false)
+	host.advance_ticks(0)
+	await _frames(1)
+	_check(not w.walkways.has(trow[4]) and w.walkways.has(trow[0]) and w.walkways.has(trow[8]), "drag across a tree plans both ends, not the tree")
+	_check(w.walkways.size() >= 7 + 11, "the detour got planned too (%d walkways)" % w.walkways.size())
+	_cmd(host, {type = &"RemoveWalkway", cells = w.walkways.keys().filter(func(c: Vector2i) -> bool: return c.y != lane[0].y)})
+	tools.set_mode(ToolController.Mode.PATH, &"stone_road")
 
 	# Ctrl+drag erases.
 	_mouse(tools, lane[5], true, true, true)

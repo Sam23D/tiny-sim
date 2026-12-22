@@ -28,6 +28,8 @@ var hint: String = ""
 var _hover := Vector2i.ZERO
 var _drag_start: Variant = null  # Vector2i while painting fields or walkways
 var _drag_erase := false
+var _route_key := []  # cache for path_cells(): the routed drag doesn't re-run A* every frame
+var _route: Array[Vector2i] = []
 
 @onready var _ghost: TileMapLayer = $Ghost
 
@@ -161,9 +163,25 @@ func _finish_field_drag() -> void:
 
 func _finish_path_drag(vertical_first: bool) -> void:
 	host.submit({type = &"RemoveWalkway" if _drag_erase else &"PlanWalkway", def_id = def_id,
-		cells = path_line(_drag_start, _hover, vertical_first)})
+		cells = path_cells(_drag_start, _hover, vertical_first)})
 	_drag_start = null
 	_refresh_ghost()
+
+
+## Cells a PATH drag from `a` to `b` covers. Painting routes around trees, rocks, buildings,
+## fields and forest (WalkwayRouter: shortest, then straightest; Shift bends vertical-first)
+## and falls back to the plain L-line when there's no way through. Erasing (Ctrl) always uses
+## the L-line, so it removes exactly what was dragged over.
+func path_cells(a: Vector2i, b: Vector2i, vertical_first: bool) -> Array[Vector2i]:
+	if _drag_erase:
+		return path_line(a, b, vertical_first)
+	var key := [a, b, vertical_first, def_id, host.world.tick, host.world.walkways.size()]
+	if key != _route_key:
+		_route_key = key
+		_route = WalkwayRouter.route(host.world, def_id, a, b, vertical_first)
+		if _route.is_empty():
+			_route = path_line(a, b, vertical_first)
+	return _route
 
 
 ## Cells of an L-shaped line from `a` to `b`: along x first, then y (or y first when
@@ -185,7 +203,7 @@ static func path_line(a: Vector2i, b: Vector2i, vertical_first: bool = false) ->
 
 func _drag_cells() -> Array[Vector2i]:
 	var a: Vector2i = _drag_start if _drag_start != null else _hover
-	return path_line(a, _hover, Input.is_key_pressed(KEY_SHIFT))
+	return path_cells(a, _hover, Input.is_key_pressed(KEY_SHIFT))
 
 
 func _drag_rect() -> Rect2i:
@@ -226,6 +244,8 @@ func _refresh_ghost() -> void:
 		var cells: Array[Vector2i] = []
 		if _drag_start != null:
 			cells = _drag_cells()
+		if not _drag_erase:  # only new tiles cost labour and stone; reused walkways are free
+			cells = cells.filter(func(c: Vector2i) -> bool: return WalkwayCommands.plan_error(host.world, def_id, c) == &"")
 		hint = path_hint(Defs.walkway(def_id), cells, _drag_erase)
 
 
@@ -271,7 +291,7 @@ func _draw() -> void:
 			if _drag_start != null:
 				cells = _drag_cells()
 			for c in cells:
-				var ok := _drag_erase or WalkwayCommands.plan_error(world, def_id, c) == &""
+				var ok := _drag_erase or WalkwayRouter.passable(world, def_id, c)
 				draw_rect(_cells_rect(c, Vector2i.ONE), BAD_COLOR if _drag_erase or not ok else OK_COLOR, true)
 
 
