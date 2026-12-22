@@ -1,53 +1,311 @@
-[gd_resource type="Theme" load_steps=2 format=3]
+[gd_resource type="Theme" load_steps=26 format=3]
+
+; tiny-sim UI theme: Kenney UI Pack - Pixel Adventure 2.0 (small/thick 16 px cells, large/thick
+; ribbon) + Kenney Mini 8 px. Regions are Rect2(col*16, row*16, w, h); see
+; res://assets/kenney/ui_pixel_adventure/CATALOG.md. Colour roles (plan D1): HUD bars are wood
+; with cream text (HudLabel/HudWarn); panels, windows and tooltips are cream with brown text.
+; Semantic colours are type variations (LabelWarn/Good/Muted, ToastWarn/Good), never modulate.
 
 [ext_resource type="FontFile" path="res://assets/kenney/fonts/kenney_mini.ttf" id="1_font"]
+[ext_resource type="Texture2D" path="res://assets/kenney/ui_pixel_adventure/small/thick/tilemap_packed.png" id="2_sheet"]
+[ext_resource type="Texture2D" path="res://assets/kenney/ui_pixel_adventure/large/thick/tilemap_packed.png" id="3_large"]
 
-[sub_resource type="StyleBoxFlat" id="panel"]
-content_margin_left = 3.0
-content_margin_top = 1.0
-content_margin_right = 3.0
-content_margin_bottom = 1.0
-bg_color = Color(0.11, 0.09, 0.13, 0.88)
+; Panel: wood frame + cream inset (10,0)
+[sub_resource type="StyleBoxTexture" id="panel"]
+content_margin_left = 7.0
+content_margin_top = 6.0
+content_margin_right = 7.0
+content_margin_bottom = 6.0
+texture = ExtResource("2_sheet")
+texture_margin_left = 5.0
+texture_margin_top = 5.0
+texture_margin_right = 5.0
+texture_margin_bottom = 5.0
+region_rect = Rect2(160, 0, 16, 16)
 
-[sub_resource type="StyleBoxFlat" id="button"]
-content_margin_left = 2.0
-content_margin_right = 2.0
-bg_color = Color(0.27, 0.23, 0.3, 1)
+; HudBar: all-wood panel (11,0); thin content margins keep the bars at 22 px
+[sub_resource type="StyleBoxTexture" id="hud_bar"]
+content_margin_left = 4.0
+content_margin_top = 2.0
+content_margin_right = 4.0
+content_margin_bottom = 2.0
+texture = ExtResource("2_sheet")
+texture_margin_left = 4.0
+texture_margin_top = 4.0
+texture_margin_right = 4.0
+texture_margin_bottom = 4.0
+region_rect = Rect2(176, 0, 16, 16)
 
-[sub_resource type="StyleBoxFlat" id="button_hover"]
-content_margin_left = 2.0
-content_margin_right = 2.0
-bg_color = Color(0.38, 0.33, 0.42, 1)
+; Buttons: pills (3,y), 2 transparent rows top and bottom. Cream normal, cream x1.12 hover,
+; red pressed/toggled (text 1 px lower), slate disabled (plan D2).
+[sub_resource type="StyleBoxTexture" id="btn_normal"]
+content_margin_left = 5.0
+content_margin_top = 4.0
+content_margin_right = 5.0
+content_margin_bottom = 4.0
+texture = ExtResource("2_sheet")
+texture_margin_left = 3.0
+texture_margin_top = 5.0
+texture_margin_right = 3.0
+texture_margin_bottom = 5.0
+region_rect = Rect2(48, 32, 16, 16)
 
-[sub_resource type="StyleBoxFlat" id="button_pressed"]
-content_margin_left = 2.0
-content_margin_right = 2.0
-bg_color = Color(0.89, 0.53, 0.16, 1)
+[sub_resource type="StyleBoxTexture" id="btn_hover"]
+content_margin_left = 5.0
+content_margin_top = 4.0
+content_margin_right = 5.0
+content_margin_bottom = 4.0
+texture = ExtResource("2_sheet")
+texture_margin_left = 3.0
+texture_margin_top = 5.0
+texture_margin_right = 3.0
+texture_margin_bottom = 5.0
+region_rect = Rect2(48, 32, 16, 16)
+modulate_color = Color(1.12, 1.12, 1.12, 1)
 
-[sub_resource type="StyleBoxFlat" id="button_disabled"]
-content_margin_left = 2.0
-content_margin_right = 2.0
-bg_color = Color(0.18, 0.16, 0.2, 1)
+[sub_resource type="StyleBoxTexture" id="btn_pressed"]
+content_margin_left = 5.0
+content_margin_top = 5.0
+content_margin_right = 5.0
+content_margin_bottom = 3.0
+texture = ExtResource("2_sheet")
+texture_margin_left = 3.0
+texture_margin_top = 5.0
+texture_margin_right = 3.0
+texture_margin_bottom = 5.0
+region_rect = Rect2(48, 0, 16, 16)
 
-[sub_resource type="StyleBoxFlat" id="bar_bg"]
-bg_color = Color(0.27, 0.23, 0.3, 1)
+[sub_resource type="StyleBoxTexture" id="btn_disabled"]
+content_margin_left = 5.0
+content_margin_top = 4.0
+content_margin_right = 5.0
+content_margin_bottom = 4.0
+texture = ExtResource("2_sheet")
+texture_margin_left = 3.0
+texture_margin_top = 5.0
+texture_margin_right = 3.0
+texture_margin_bottom = 5.0
+region_rect = Rect2(48, 16, 16, 16)
 
-[sub_resource type="StyleBoxFlat" id="bar_fill"]
-bg_color = Color(0.99, 0.75, 0.33, 1)
+; SmallButton ([-] [+] [^] in list rows): the same full pills, content 4 on every side (D3)
+[sub_resource type="StyleBoxTexture" id="small_normal"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+texture = ExtResource("2_sheet")
+texture_margin_left = 3.0
+texture_margin_top = 5.0
+texture_margin_right = 3.0
+texture_margin_bottom = 5.0
+region_rect = Rect2(48, 32, 16, 16)
+
+[sub_resource type="StyleBoxTexture" id="small_hover"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+texture = ExtResource("2_sheet")
+texture_margin_left = 3.0
+texture_margin_top = 5.0
+texture_margin_right = 3.0
+texture_margin_bottom = 5.0
+region_rect = Rect2(48, 32, 16, 16)
+modulate_color = Color(1.12, 1.12, 1.12, 1)
+
+[sub_resource type="StyleBoxTexture" id="small_pressed"]
+content_margin_left = 4.0
+content_margin_top = 5.0
+content_margin_right = 4.0
+content_margin_bottom = 3.0
+texture = ExtResource("2_sheet")
+texture_margin_left = 3.0
+texture_margin_top = 5.0
+texture_margin_right = 3.0
+texture_margin_bottom = 5.0
+region_rect = Rect2(48, 0, 16, 16)
+
+[sub_resource type="StyleBoxTexture" id="small_disabled"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+texture = ExtResource("2_sheet")
+texture_margin_left = 3.0
+texture_margin_top = 5.0
+texture_margin_right = 3.0
+texture_margin_bottom = 5.0
+region_rect = Rect2(48, 16, 16, 16)
 
 [sub_resource type="StyleBoxEmpty" id="empty"]
+
+; ButtonClose: red pill with a baked X (4,0), fixed 16x16 (from the starter theme; ceiling use)
+[sub_resource type="StyleBoxTexture" id="close_normal"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+texture = ExtResource("2_sheet")
+region_rect = Rect2(64, 0, 16, 16)
+
+[sub_resource type="StyleBoxTexture" id="close_pressed"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+texture = ExtResource("2_sheet")
+region_rect = Rect2(64, 0, 16, 16)
+modulate_color = Color(0.8, 0.8, 0.8, 1)
+
+; ProgressBar: slate pill track (3,1); flat red fill inset to the track's inner band, because a
+; 9-sliced pill fill distorts while the fill is narrower than its side margins (the clock at dawn)
+[sub_resource type="StyleBoxTexture" id="bar_bg"]
+texture = ExtResource("2_sheet")
+texture_margin_left = 3.0
+texture_margin_top = 5.0
+texture_margin_right = 3.0
+texture_margin_bottom = 5.0
+region_rect = Rect2(48, 16, 16, 16)
+
+[sub_resource type="StyleBoxFlat" id="bar_fill"]
+bg_color = Color(0.812, 0.369, 0.325, 1)
+border_width_left = 2
+border_width_top = 4
+border_width_right = 2
+border_width_bottom = 4
+border_color = Color(0, 0, 0, 0)
+
+; Scrollbar: slate track (2,5..6) + red-rimmed track (6,5..6) as the grabber. The art is 10 px
+; wide (x 3..12 of the cell); side content margins give the bar its width (texture margins are 0)
+[sub_resource type="StyleBoxTexture" id="scroll_track"]
+content_margin_left = 5.0
+content_margin_right = 5.0
+texture = ExtResource("2_sheet")
+texture_margin_top = 6.0
+texture_margin_bottom = 6.0
+region_rect = Rect2(35, 80, 10, 32)
+
+[sub_resource type="StyleBoxTexture" id="scroll_grabber"]
+content_margin_left = 5.0
+content_margin_right = 5.0
+texture = ExtResource("2_sheet")
+texture_margin_top = 6.0
+texture_margin_bottom = 6.0
+region_rect = Rect2(99, 80, 10, 32)
+
+; Toasts: pills, slate (info) / red (warning) / cream (good)
+[sub_resource type="StyleBoxTexture" id="toast_info"]
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+texture = ExtResource("2_sheet")
+texture_margin_left = 3.0
+texture_margin_top = 5.0
+texture_margin_right = 3.0
+texture_margin_bottom = 5.0
+region_rect = Rect2(48, 16, 16, 16)
+
+[sub_resource type="StyleBoxTexture" id="toast_warn"]
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+texture = ExtResource("2_sheet")
+texture_margin_left = 3.0
+texture_margin_top = 5.0
+texture_margin_right = 3.0
+texture_margin_bottom = 5.0
+region_rect = Rect2(48, 0, 16, 16)
+
+[sub_resource type="StyleBoxTexture" id="toast_good"]
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+texture = ExtResource("2_sheet")
+texture_margin_left = 3.0
+texture_margin_top = 5.0
+texture_margin_right = 3.0
+texture_margin_bottom = 5.0
+region_rect = Rect2(48, 32, 16, 16)
+
+; TitleBanner: large red ribbon with tails (large 4..6,4); the 32 px caps hold the folds,
+; the middle and rows 8..19 stretch cleanly (from the starter theme)
+[sub_resource type="StyleBoxTexture" id="banner"]
+content_margin_left = 32.0
+content_margin_top = 9.0
+content_margin_right = 32.0
+content_margin_bottom = 12.0
+texture = ExtResource("3_large")
+texture_margin_left = 32.0
+texture_margin_top = 8.0
+texture_margin_right = 32.0
+texture_margin_bottom = 12.0
+region_rect = Rect2(128, 128, 96, 32)
 
 [resource]
 default_font = ExtResource("1_font")
 default_font_size = 8
-Button/colors/font_disabled_color = Color(0.5, 0.47, 0.52, 1)
-Button/styles/disabled = SubResource("button_disabled")
+Button/colors/font_color = Color(0.427, 0.294, 0.153, 1)
+Button/colors/font_hover_color = Color(0.427, 0.294, 0.153, 1)
+Button/colors/font_pressed_color = Color(1, 0.945, 0.824, 1)
+Button/colors/font_hover_pressed_color = Color(1, 0.945, 0.824, 1)
+Button/colors/font_focus_color = Color(0.427, 0.294, 0.153, 1)
+Button/colors/font_disabled_color = Color(0.318, 0.373, 0.42, 1)
+Button/styles/disabled = SubResource("btn_disabled")
 Button/styles/focus = SubResource("empty")
-Button/styles/hover = SubResource("button_hover")
-Button/styles/hover_pressed = SubResource("button_pressed")
-Button/styles/normal = SubResource("button")
-Button/styles/pressed = SubResource("button_pressed")
-HBoxContainer/constants/separation = 3
+Button/styles/hover = SubResource("btn_hover")
+Button/styles/hover_pressed = SubResource("btn_pressed")
+Button/styles/normal = SubResource("btn_normal")
+Button/styles/pressed = SubResource("btn_pressed")
+ButtonClose/base_type = &"Button"
+ButtonClose/styles/disabled = SubResource("close_pressed")
+ButtonClose/styles/focus = SubResource("empty")
+ButtonClose/styles/hover = SubResource("close_normal")
+ButtonClose/styles/hover_pressed = SubResource("close_pressed")
+ButtonClose/styles/normal = SubResource("close_normal")
+ButtonClose/styles/pressed = SubResource("close_pressed")
+HBoxContainer/constants/separation = 2
+HudBar/base_type = &"PanelContainer"
+HudBar/styles/panel = SubResource("hud_bar")
+HudLabel/base_type = &"Label"
+HudLabel/colors/font_color = Color(1, 0.945, 0.824, 1)
+HudWarn/base_type = &"Label"
+HudWarn/colors/font_color = Color(1, 0.714, 0, 1)
+Label/colors/font_color = Color(0.427, 0.294, 0.153, 1)
+LabelGood/base_type = &"Label"
+LabelGood/colors/font_color = Color(0.322, 0.529, 0.22, 1)
+LabelMuted/base_type = &"Label"
+LabelMuted/colors/font_color = Color(0.639, 0.439, 0.227, 1)
+LabelWarn/base_type = &"Label"
+LabelWarn/colors/font_color = Color(0.557, 0.247, 0.22, 1)
+Panel/styles/panel = SubResource("panel")
 PanelContainer/styles/panel = SubResource("panel")
+ProgressBar/colors/font_color = Color(1, 0.945, 0.824, 1)
 ProgressBar/styles/background = SubResource("bar_bg")
 ProgressBar/styles/fill = SubResource("bar_fill")
+SmallButton/base_type = &"Button"
+SmallButton/styles/disabled = SubResource("small_disabled")
+SmallButton/styles/focus = SubResource("empty")
+SmallButton/styles/hover = SubResource("small_hover")
+SmallButton/styles/hover_pressed = SubResource("small_pressed")
+SmallButton/styles/normal = SubResource("small_normal")
+SmallButton/styles/pressed = SubResource("small_pressed")
+TitleBanner/base_type = &"Label"
+TitleBanner/colors/font_color = Color(1, 0.945, 0.824, 1)
+TitleBanner/styles/normal = SubResource("banner")
+ToastGood/base_type = &"PanelContainer"
+ToastGood/styles/panel = SubResource("toast_good")
+ToastPanel/base_type = &"PanelContainer"
+ToastPanel/styles/panel = SubResource("toast_info")
+ToastWarn/base_type = &"PanelContainer"
+ToastWarn/styles/panel = SubResource("toast_warn")
+TooltipLabel/colors/font_color = Color(0.427, 0.294, 0.153, 1)
+TooltipPanel/styles/panel = SubResource("panel")
+VBoxContainer/constants/separation = 2
+VScrollBar/styles/grabber = SubResource("scroll_grabber")
+VScrollBar/styles/grabber_highlight = SubResource("scroll_grabber")
+VScrollBar/styles/grabber_pressed = SubResource("scroll_grabber")
+VScrollBar/styles/scroll = SubResource("scroll_track")
+VScrollBar/styles/scroll_focus = SubResource("scroll_track")

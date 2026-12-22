@@ -7,9 +7,9 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 2.0
-offset_top = -15.0
-offset_right = 132.0
-offset_bottom = -15.0
+offset_top = -24.0
+offset_right = 164.0
+offset_bottom = -24.0
 grow_vertical = 0
 script = ExtResource("1_panel")
 
@@ -36,7 +36,7 @@ text = "Idle 0"
 [node name="Warning" type="Label" parent="Box"]
 unique_name_in_owner = true
 visible = false
-modulate = Color(1, 0.55, 0.4, 1)
+theme_type_variation = &"LabelWarn"
 text = "No builders free!"
 
 [node name="Rows" type="VBoxContainer" parent="Box"]

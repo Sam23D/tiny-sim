@@ -110,5 +110,5 @@ func _button(text: String, disabled: bool) -> Button:
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
 	button.disabled = disabled
-	button.custom_minimum_size = Vector2(9, 0)
+	button.theme_type_variation = &"SmallButton"
 	return button

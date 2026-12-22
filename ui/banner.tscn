@@ -8,10 +8,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -70.0
-offset_top = -24.0
-offset_right = 70.0
-offset_bottom = 24.0
+offset_left = -107.0
+offset_top = -40.0
+offset_right = 107.0
+offset_bottom = 40.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_banner")
@@ -21,12 +21,13 @@ theme_override_constants/separation = 3
 
 [node name="Title" type="Label" parent="Box"]
 unique_name_in_owner = true
+theme_type_variation = &"TitleBanner"
 text = "Hamlet founded!"
 horizontal_alignment = 1
 
 [node name="Body" type="Label" parent="Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(136, 0)
+custom_minimum_size = Vector2(200, 0)
 text = "Body"
 horizontal_alignment = 1
 autowrap_mode = 3

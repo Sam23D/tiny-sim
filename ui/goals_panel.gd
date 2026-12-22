@@ -4,7 +4,6 @@ extends PanelContainer
 
 ## Short row labels, same order as GoalSystem.GOALS.
 const LABELS := ["Houses", "Fields harvested", "Villagers", "Food at dawn"]
-const DONE := Color(0.55, 0.95, 0.5)
 
 @export var host: LocalHost
 
@@ -42,4 +41,4 @@ func _process(_delta: float) -> void:
 		var target: int = goal.target
 		var value: int = target if done else mini(GoalSystem.progress(world, town, goal), target)
 		_rows[i].text = "%s %d/%d" % [LABELS[i], value, target]
-		_rows[i].modulate = DONE if done else Color.WHITE
+		_rows[i].theme_type_variation = &"LabelGood" if done else &"Label"

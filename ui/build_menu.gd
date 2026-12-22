@@ -3,10 +3,10 @@ extends PanelContainer
 ## Bottom bar: one button per buildable def plus Field and Demolish tools. B toggles it.
 ## Shows cost on hover and the active tool's hint. Talks to ToolController only.
 
-## [def id, short label] in menu order.
+## [def id, label] in menu order. Full names fit at 640x360.
 const ENTRIES := [
-	[&"house", "House"], [&"woodcutter", "Wood"], [&"forager", "Forage"], [&"quarry", "Quarry"],
-	[&"farmhouse", "Farm"], [&"storehouse", "Store"],
+	[&"house", "House"], [&"woodcutter", "Woodcutter"], [&"forager", "Forager"], [&"quarry", "Quarry"],
+	[&"farmhouse", "Farmhouse"], [&"storehouse", "Storehouse"],
 ]
 
 @export var host: LocalHost
@@ -32,8 +32,7 @@ func _ready() -> void:
 	var field := _make_button("Field")
 	field.pressed.connect(func() -> void: tools.set_mode(ToolController.Mode.FIELD))
 	_buttons[&"_field"] = field
-	var demolish := _make_button("X")
-	demolish.tooltip_text = "Demolish"
+	var demolish := _make_button("Demolish")
 	demolish.pressed.connect(func() -> void: tools.set_mode(ToolController.Mode.DEMOLISH))
 	_buttons[&"_demolish"] = demolish
 	tools.mode_changed.connect(_on_mode_changed)

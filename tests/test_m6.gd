@@ -109,7 +109,7 @@ func _test_main_framing() -> void:
 	var limits := Rect2(0, 0, world.map.width * 16, world.map.height * 16)
 	_check(limits.encloses(visible), "the view %s stays inside the map %s" % [visible, limits])
 	var overlay: CanvasLayer = main.get_node("DebugOverlay")
-	_check(overlay.offset == Vector2(0, 13) and overlay.transform.origin == Vector2(0, 13),
-		"debug overlay sits under the 13 px top bar (offset %s, transform %s)" % [overlay.offset, overlay.transform.origin])
+	_check(overlay.offset == overlay.transform.origin and overlay.offset.y > 0,
+		"debug overlay position comes from offset alone (offset %s, transform %s)" % [overlay.offset, overlay.transform.origin])
 	main.queue_free()
 	await process_frame

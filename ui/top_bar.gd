@@ -4,8 +4,6 @@ extends PanelContainer
 
 signal menu_pressed
 
-const WARN := Color(1, 0.7, 0.45)
-
 @export var host: LocalHost
 
 var _dirty := true
@@ -53,4 +51,4 @@ func _refresh() -> void:
 	_stock.tooltip_text = "Villagers: %d assigned, %d idle, %d homeless, %d hungry\nFood: berries %d, carrots %d\nFree beds: %d%s" % [
 		pop - idle, idle, homeless, hungry, town.amount(&"berries"), town.amount(&"carrot"), town.free_beds(world),
 		"\nNight: workers sleep" if world.is_night() else ""]
-	_stock.modulate = WARN if homeless > 0 or hungry > 0 else Color.WHITE
+	_stock.theme_type_variation = &"HudWarn" if homeless > 0 or hungry > 0 else &"HudLabel"

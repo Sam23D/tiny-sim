@@ -2,8 +2,6 @@ class_name WorkerPanel
 extends PanelContainer
 ## Details for the selected worker: job, workplace, carrying, home and needs. Read-only.
 
-const WARN := Color(1, 0.7, 0.45)
-
 @export var host: LocalHost
 @export var tools: ToolController
 
@@ -43,12 +41,12 @@ func _refresh() -> void:
 	_carry.visible = _carry.text != ""
 	if w.home >= 0:
 		_home.text = "Home: %s" % (world.buildings[w.home] as Building).def().display_name
-		_home.modulate = Color.WHITE
+		_home.theme_type_variation = &"Label"
 	else:
 		_home.text = "Homeless (%d/%d nights)" % [w.homeless_days, DaySystem.HOMELESS_LIMIT]
-		_home.modulate = WARN
+		_home.theme_type_variation = &"LabelWarn"
 	_needs.text = "Hungry (%d/%d days)" % [w.hunger_days, DaySystem.HUNGER_LIMIT] if w.hunger_days > 0 else "Fed"
-	_needs.modulate = WARN if w.hunger_days > 0 else Color.WHITE
+	_needs.theme_type_variation = &"LabelWarn" if w.hunger_days > 0 else &"Label"
 
 
 static func job_text(world: WorldState, w: Worker) -> String:

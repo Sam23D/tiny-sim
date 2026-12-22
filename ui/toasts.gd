@@ -2,10 +2,14 @@ class_name Toasts
 extends VBoxContainer
 ## Short notices from events (arrivals, departures, completions, goals, warnings).
 ## The same notice repeated while visible becomes "(x2)". Read-only.
+## Kind picks the pill: INFO slate, WARN red (both with light text), GOOD cream (dark text).
+
+enum Kind { INFO, WARN, GOOD }
 
 const LIFETIME := 4.0
 const MAX_TOASTS := 4
-const WARN := Color(1, 0.7, 0.45)
+const PANEL_STYLE := {Kind.INFO: &"ToastPanel", Kind.WARN: &"ToastWarn", Kind.GOOD: &"ToastGood"}
+const LABEL_STYLE := {Kind.INFO: &"HudLabel", Kind.WARN: &"HudLabel", Kind.GOOD: &"Label"}
 const LEAVE_REASON := {&"hungry": "hungry", &"homeless": "no home"}
 
 @export var host: LocalHost
@@ -30,9 +34,9 @@ func _on_event(ev: Dictionary) -> void:
 			if ev.tick > 0:
 				show_toast("%s arrived" % ev.name)
 		&"WorkerLeaving":
-			show_toast("%s left (%s)" % [ev.name, LEAVE_REASON.get(ev.reason, String(ev.reason))], WARN)
+			show_toast("%s left (%s)" % [ev.name, LEAVE_REASON.get(ev.reason, String(ev.reason))], Kind.WARN)
 		&"WorkerHungry":
-			show_toast("Villagers went hungry", WARN)
+			show_toast("Villagers went hungry", Kind.WARN)
 		&"BuildingCompleted":
 			var b: Building = world.buildings.get(ev.building_id)
 			if b != null:
@@ -40,18 +44,18 @@ func _on_event(ev: Dictionary) -> void:
 		&"GoalCompleted":
 			for goal: Dictionary in GoalSystem.GOALS:
 				if goal.id == ev.goal:
-					show_toast("Goal: %s" % goal.title, Color(0.55, 0.95, 0.5))
+					show_toast("Goal: %s" % goal.title, Kind.GOOD)
 		&"ItemsDropped":
 			if world.day != _storage_full_day:
 				_storage_full_day = world.day
-				show_toast("Storage full", WARN)
+				show_toast("Storage full", Kind.WARN)
 		&"BlueprintPlaced", &"DayStarted":
 			var town := world.first_town()
 			if town.blueprint_count(world) > 0 and town.idle_count(world) == 0:
-				show_toast("No builders free", WARN)
+				show_toast("No builders free", Kind.WARN)
 
 
-func show_toast(text: String, color: Color = Color.WHITE) -> void:
+func show_toast(text: String, kind: Kind = Kind.INFO) -> void:
 	for t in _toasts:
 		if t.text == text:
 			t.count += 1
@@ -61,9 +65,11 @@ func show_toast(text: String, color: Color = Color.WHITE) -> void:
 	if _toasts.size() >= MAX_TOASTS:
 		(_toasts.pop_front().panel as Node).queue_free()
 	var panel := PanelContainer.new()
+	panel.theme_type_variation = PANEL_STYLE[kind]
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var label := Label.new()
 	label.text = text
-	label.modulate = color
+	label.theme_type_variation = LABEL_STYLE[kind]
 	panel.add_child(label)
 	add_child(panel)
 	_toasts.append({text = text, count = 1, ttl = LIFETIME, panel = panel, label = label})

@@ -149,7 +149,7 @@ settings_panel = NodePath("../SettingsPanel")
 
 [node name="DebugOverlay" parent="." node_paths=PackedStringArray("ground", "host") instance=ExtResource("8_debug")]
 visible = false
-offset = Vector2(0, 13)
+offset = Vector2(0, 24)
 ground = NodePath("../WorldView/Ground")
 host = NodePath("../LocalHost")
 

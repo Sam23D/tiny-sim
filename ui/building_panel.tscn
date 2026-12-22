@@ -8,10 +8,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -112.0
-offset_top = -15.0
+offset_left = -142.0
+offset_top = -24.0
 offset_right = -2.0
-offset_bottom = -15.0
+offset_bottom = -24.0
 grow_horizontal = 0
 grow_vertical = 0
 script = ExtResource("1_panel")
@@ -25,7 +25,7 @@ text = "Building"
 
 [node name="Status" type="Label" parent="Box"]
 unique_name_in_owner = true
-modulate = Color(0.85, 0.85, 0.85, 1)
+theme_type_variation = &"LabelMuted"
 autowrap_mode = 3
 
 [node name="Slots" type="HBoxContainer" parent="Box"]
@@ -37,8 +37,8 @@ text = "Workers"
 
 [node name="Minus" type="Button" parent="Box/Slots"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(9, 0)
 focus_mode = 0
+theme_type_variation = &"SmallButton"
 text = "-"
 
 [node name="Count" type="Label" parent="Box/Slots"]
@@ -47,8 +47,8 @@ text = "0/2"
 
 [node name="Plus" type="Button" parent="Box/Slots"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(9, 0)
 focus_mode = 0
+theme_type_variation = &"SmallButton"
 text = "+"
 
 [node name="People" type="Label" parent="Box"]
