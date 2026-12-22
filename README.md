@@ -45,7 +45,7 @@ Found the hamlet by finishing four goals (G panel): 3 houses, 6 field tiles harv
 | What | How |
 |---|---|
 | Game | F5, or `cli.js scene play --mode main` |
-| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m4.gd`, `test_m6.gd`, `test_m7.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log in test_m3 |
+| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m4.gd`, `test_m6.gd`, `test_m7.gd`, `test_m8.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log in test_m3 |
 | Perf bench | `godot --headless --path . -s tests/bench_m4.gd` → tick avg/p95/max with 60 workers (fails above 8 ms) |
 | Saves / settings | `user://saves/{quick,autosave}.json`, `user://settings.cfg` (Linux: `~/.local/share/godot/app_userdata/tiny-sim/`) |
 | MCP smoke playtest | open the editor, then `tests/mcp_playtest.sh` (set `MCP_CLI` if cli.js lives elsewhere) |
@@ -56,7 +56,7 @@ Found the hamlet by finishing four goals (G panel): 3 houses, 6 field tiles harv
 | Perf dev | `scenes/dev/perf_dev.tscn`: 60 workers, every workplace, fields, auto-fill, 4×, F3 overlay on (FPS + sim ms/tick) |
 | Defs gallery | `scenes/dev/defs_gallery_dev.tscn`: every building stamp (red outline = door), node stage, item icon |
 | UI gallery | `scenes/dev/ui_gallery_dev.tscn`: every theme type and button state (hover/pressed as swatches), clock bar fills, scroll list, toasts, title ribbon |
-| UI snapshots | `OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd` (needs a window, not CI): main, panels, worker, menu, settings, banner and the UI gallery at 1× and 2× |
+| UI snapshots | `OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd` (needs a window, not CI): main, blueprint menu (fresh town and stocked), panels, worker, menu, settings, banner and the UI gallery at 1× and 2× |
 
 Game controls:
 
@@ -64,8 +64,8 @@ Game controls:
 |---|---|
 | LMB | select a building / place / paint fields (drag) / demolish, depending on the tool |
 | RMB, Esc | cancel the tool, then deselect |
-| Build bar buttons | place House, Woodcutter, Forager, Quarry, Farmhouse, Storehouse (Shift+click keeps placing) |
-| F / X / B | field tool (Ctrl+drag erases) / demolish tool / hide the build bar |
+| Build (bottom bar) or B | open the blueprint menu: scroll the list, hover a building to preview it, click to place it (Shift+click on the map keeps placing). Esc or right-click closes it |
+| F / X | field tool (Ctrl+drag erases) / demolish tool |
 | J | jobs panel: [^] priority, [-] n/slots [+], Auto fill |
 | G | goals panel |
 | LMB on a worker | worker panel (job, carrying, home, hunger) |
