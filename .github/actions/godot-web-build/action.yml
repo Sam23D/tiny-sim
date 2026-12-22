@@ -1,0 +1,59 @@
+name: Godot web build
+description: Install Godot and its web templates (cached), run the headless tests, and export the Web preset to build/web.
+inputs:
+  version:
+    description: Game version stamped into project.godot (a leading "v" is dropped)
+    required: true
+  godot-version:
+    description: Godot release to build with
+    default: "4.5.1"
+runs:
+  using: composite
+  steps:
+    - name: Cache Godot and web templates
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.godot-ci
+          ~/.local/share/godot/export_templates/${{ inputs.godot-version }}.stable
+        key: godot-${{ inputs.godot-version }}-web-${{ runner.os }}-v1
+
+    - name: Install Godot
+      shell: bash
+      env:
+        GODOT_VERSION: ${{ inputs.godot-version }}
+      run: |
+        tools/ci/install_godot.sh "$GODOT_VERSION"
+        echo "$HOME/.godot-ci" >> "$GITHUB_PATH"
+
+    - name: Prepare build (strip MCP, stamp version, import)
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: tools/ci/prepare_build.sh "$VERSION"
+
+    - name: Headless tests
+      shell: bash
+      run: |
+        for t in tests/test_m*.gd; do
+          out=$(godot --headless --path . -s "$t" 2>&1)
+          echo "$out" | grep -E "tests:|FAIL|SCRIPT ERROR" || true
+          grep -q "tests: PASS" <<< "$out"
+        done
+
+    - name: Perf bench (informational, shared runners are noisy)
+      shell: bash
+      run: godot --headless --path . -s tests/bench_m4.gd || echo "::warning::bench_m4 went over its 8 ms budget on this runner"
+
+    - name: Export Web
+      shell: bash
+      run: |
+        mkdir -p build/web
+        godot --headless --path . --export-release "Web" build/web/index.html
+        test -f build/web/index.pck
+        test "$(stat -c %s build/web/index.wasm)" -gt 1000000
+        if strings build/web/index.pck | grep -q godot_mcp; then
+          echo "::error::the web package references the local-only MCP addon"
+          exit 1
+        fi
+        ls -la build/web

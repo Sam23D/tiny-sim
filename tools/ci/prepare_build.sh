@@ -9,6 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 GODOT="${GODOT:-godot}"
 VERSION="${1:-}"
+VERSION="${VERSION#v}"  # tag v0.6.0 -> 0.6.0
 
 sed -i '/^MCP[A-Za-z]*="\*res:\/\/addons\/godot_mcp\//d' project.godot
 sed -i 's|^enabled=PackedStringArray(.*godot_mcp.*)$|enabled=PackedStringArray()|' project.godot

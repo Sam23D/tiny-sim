@@ -1,0 +1,32 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: ver
+        run: echo "version=dev-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/godot-web-build
+        with:
+          version: ${{ steps.ver.outputs.version }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tiny-sim-web-${{ steps.ver.outputs.version }}
+          path: build/web
+          retention-days: 14
