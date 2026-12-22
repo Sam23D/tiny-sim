@@ -38,7 +38,7 @@ Rule: only `WorldState.apply()` mutates the sim. UI/input call `LocalHost.submit
 
 ## Goal of the game
 
-Found the hamlet by finishing four goals (G panel): 3 houses, 6 field tiles harvested, 10 villagers, 60 food at dawn. Villagers drink 1 water and eat 1 food at every dawn, leave after 2 hungry or 2 thirsty days or 3 nights without a bed, and one newcomer arrives per day while there is a free bed and 2 food and 2 water per head. Build a Well early and staff it: the camp starts with 20 water (about 4 days), and water takes storage room, so add a Storehouse once stone flows.
+Found the hamlet by following the goal steps (G panel), one at a time: Woodcutter, Well, House, Forager, 3 Houses, Quarry, Storehouse, Farmhouse, harvest 6 fields, Chicken Coop, 6 Houses, then **reach 20 villagers**. Each step shows a picture of what to build and a Build button; a building put up early counts when its step comes up. Villagers drink 1 water and eat 1 food at every dawn, leave after 2 hungry or 2 thirsty days or 3 nights without a bed, and one newcomer arrives per day while there is a free bed and 2 food and 2 water per head. Build a Well early and staff it: the camp starts with 20 water (about 4 days), and water takes storage room, so add a Storehouse once stone flows.
 
 Villagers walk at the speed of the ground (grass 1×, fields 0.7–0.9×, saplings and young trees 0.5–0.67×, mature trees 0.4×, bushes 0.5×, rocks 0.3×; forest and buildings block) and always take the fastest route. Draw **walkways** from the Paths tab of the blueprint menu (drag between two points and the path routes around trees, rocks and buildings, reusing roads already there; Shift bends the other way, Ctrl erases): a **Dirt path** is free and 1.3× faster, a **Stone road** costs 1 stone a tile and is 1.7× faster. Idle villagers without a job lay them. A road from the camp to busy workplaces cuts each delivery trip by about a quarter.
 
@@ -76,7 +76,7 @@ Game controls:
 | Build (bottom bar) or B | open the blueprint menu: pick a category tab (Tab / Shift+Tab cycle), hover a building to preview it, click to place it (Shift+click on the map keeps placing). Esc, right-click, its × or a click outside closes it |
 | F / X | field tool (Ctrl+drag erases) / demolish tool |
 | J | jobs panel: [^] priority, [-] n/slots [+], Auto fill |
-| G | goals panel |
+| G | goals panel (Build places the current step's building) |
 | LMB on a worker | worker panel (job, carrying, home, hunger) |
 | F5 / F9 | quick save / quick load (autosave every dawn) |
 | F10, `=` button | pause menu: save, load, settings (window scale 1×–4×, default 2× = 1280×720; fullscreen, volume, key remap), restart, quit |
