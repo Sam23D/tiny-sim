@@ -2,6 +2,8 @@ class_name TopBar
 extends PanelContainer
 ## Day, day-progress bar, speed buttons and town stock. Reads events; sends SetSpeed commands.
 
+signal menu_pressed
+
 const WARN := Color(1, 0.7, 0.45)
 
 @export var host: LocalHost
@@ -19,6 +21,7 @@ func _ready() -> void:
 	for multiplier: int in _speed_buttons:
 		var button: Button = _speed_buttons[multiplier]
 		button.pressed.connect(host.submit.bind({type = &"SetSpeed", multiplier = multiplier}))
+	%Menu.pressed.connect(menu_pressed.emit)
 
 
 func _on_event(_ev: Dictionary) -> void:

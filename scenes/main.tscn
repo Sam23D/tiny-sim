@@ -18,6 +18,12 @@
 [ext_resource type="PackedScene" path="res://ui/goals_panel.tscn" id="16_goals"]
 [ext_resource type="PackedScene" path="res://ui/toasts.tscn" id="17_toasts"]
 [ext_resource type="PackedScene" path="res://ui/banner.tscn" id="18_banner"]
+[ext_resource type="PackedScene" path="res://ui/worker_panel.tscn" id="19_worker"]
+[ext_resource type="Script" path="res://scripts/save_service.gd" id="20_saves"]
+[ext_resource type="Script" path="res://scripts/game_settings.gd" id="21_settings"]
+[ext_resource type="PackedScene" path="res://ui/game_menu.tscn" id="22_menu"]
+[ext_resource type="PackedScene" path="res://ui/settings_panel.tscn" id="23_settings_panel"]
+[ext_resource type="Script" path="res://audio/sfx.gd" id="24_sfx"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -58,10 +64,11 @@ tile_set = ExtResource("4_tiles")
 [node name="Buildings" type="TileMapLayer" parent="WorldView"]
 tile_set = ExtResource("4_tiles")
 
-[node name="Workers" type="Node2D" parent="WorldView" node_paths=PackedStringArray("host")]
+[node name="Workers" type="Node2D" parent="WorldView" node_paths=PackedStringArray("host", "tools")]
 y_sort_enabled = true
 script = ExtResource("9_workers")
 host = NodePath("../../LocalHost")
+tools = NodePath("../../Tools")
 
 [node name="BuildingsTop" type="TileMapLayer" parent="WorldView"]
 tile_set = ExtResource("4_tiles")
@@ -91,6 +98,18 @@ max_zoom = 4.0
 script = ExtResource("7_keys")
 host = NodePath("../LocalHost")
 
+[node name="Settings" type="Node" parent="."]
+script = ExtResource("21_settings")
+
+[node name="Saves" type="Node" parent="." node_paths=PackedStringArray("host", "toasts")]
+script = ExtResource("20_saves")
+host = NodePath("../LocalHost")
+toasts = NodePath("../UI/Toasts")
+
+[node name="Sfx" type="Node" parent="." node_paths=PackedStringArray("host")]
+script = ExtResource("24_sfx")
+host = NodePath("../LocalHost")
+
 [node name="UI" type="CanvasLayer" parent="."]
 
 [node name="TopBar" parent="UI" node_paths=PackedStringArray("host") instance=ExtResource("6_bar")]
@@ -116,8 +135,23 @@ host = NodePath("../../LocalHost")
 [node name="Banner" parent="UI" node_paths=PackedStringArray("host") instance=ExtResource("18_banner")]
 host = NodePath("../../LocalHost")
 
-[node name="DebugOverlay" parent="." node_paths=PackedStringArray("ground") instance=ExtResource("8_debug")]
+[node name="WorkerPanel" parent="UI" node_paths=PackedStringArray("host", "tools") instance=ExtResource("19_worker")]
+host = NodePath("../../LocalHost")
+tools = NodePath("../../Tools")
+
+[node name="SettingsPanel" parent="UI" node_paths=PackedStringArray("settings") instance=ExtResource("23_settings_panel")]
+settings = NodePath("../../Settings")
+
+[node name="GameMenu" parent="UI" node_paths=PackedStringArray("host", "saves", "settings_panel") instance=ExtResource("22_menu")]
+host = NodePath("../../LocalHost")
+saves = NodePath("../../Saves")
+settings_panel = NodePath("../SettingsPanel")
+
+[node name="DebugOverlay" parent="." node_paths=PackedStringArray("ground", "host") instance=ExtResource("8_debug")]
 visible = false
 offset = Vector2(0, 13)
 transform = Transform2D(1, 0, 0, 1, 0, 13)
 ground = NodePath("../WorldView/Ground")
+host = NodePath("../LocalHost")
+
+[connection signal="menu_pressed" from="UI/TopBar" to="UI/GameMenu" method="toggle"]

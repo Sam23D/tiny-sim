@@ -1,0 +1,138 @@
+class_name GameSettings
+extends Node
+## Player settings in user://settings.cfg: window scale, fullscreen, volume and key bindings.
+## Rebinding replaces an action's first key and keeps any others (e.g. arrows next to WASD).
+
+signal changed
+
+## [action, label] pairs the settings panel lists.
+const REMAPPABLE := [
+	[&"speed_toggle_pause", "Pause"], [&"speed_1", "Speed 1x"], [&"speed_2", "Speed 2x"], [&"speed_3", "Speed 4x"],
+	[&"tool_build", "Build bar"], [&"tool_field", "Field tool"], [&"tool_demolish", "Demolish"],
+	[&"toggle_jobs", "Jobs panel"], [&"toggle_goals", "Goals panel"], [&"toggle_menu", "Menu"],
+	[&"quick_save", "Quick save"], [&"quick_load", "Quick load"],
+	[&"cam_up", "Pan up"], [&"cam_down", "Pan down"], [&"cam_left", "Pan left"], [&"cam_right", "Pan right"],
+]
+const SCALES := [2, 3, 4, 5, 6]
+const BASE_SIZE := Vector2i(320, 180)
+
+@export var path := "user://settings.cfg"
+
+var window_scale := 4
+var fullscreen := false
+var volume := 0.8
+var keys: Dictionary = {}  # action -> physical keycode overriding the project default
+var _defaults: Dictionary = {}  # action -> project default physical keycode
+
+
+func _ready() -> void:
+	for pair in REMAPPABLE:
+		_defaults[pair[0]] = _first_key(pair[0])
+	load_file()
+	apply()
+
+
+func set_window_scale(value: int) -> void:
+	window_scale = clampi(value, SCALES[0], SCALES.back())
+	_commit()
+
+
+func set_fullscreen(on: bool) -> void:
+	fullscreen = on
+	_commit()
+
+
+func set_volume(value: float) -> void:
+	volume = clampf(value, 0.0, 1.0)
+	_commit()
+
+
+func rebind(action: StringName, physical_keycode: Key) -> void:
+	keys[action] = physical_keycode
+	_commit()
+
+
+func reset_keys() -> void:
+	keys.clear()
+	for action: StringName in _defaults:
+		_set_first_key(action, _defaults[action])
+	_commit()
+
+
+func key_label(action: StringName) -> String:
+	var key: int = _first_key(action)
+	return OS.get_keycode_string(key) if key != KEY_NONE else "-"
+
+
+func apply() -> void:
+	for action: StringName in keys:
+		_set_first_key(action, keys[action])
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
+	# Headless runs and the editor's embedded game view keep their own window.
+	if DisplayServer.get_name() == "headless" or Engine.is_embedded_in_editor():
+		return
+	var window := get_window()
+	if window == null:
+		return
+	if fullscreen:
+		window.mode = Window.MODE_FULLSCREEN
+	else:
+		window.mode = Window.MODE_WINDOWED
+		window.size = BASE_SIZE * window_scale
+		window.move_to_center()
+
+
+func load_file() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		return
+	window_scale = cfg.get_value("display", "window_scale", window_scale)
+	fullscreen = cfg.get_value("display", "fullscreen", fullscreen)
+	volume = cfg.get_value("audio", "volume", volume)
+	keys.clear()
+	if cfg.has_section("keys"):
+		for action in cfg.get_section_keys("keys"):
+			keys[StringName(action)] = int(cfg.get_value("keys", action))
+
+
+func save_file() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("display", "window_scale", window_scale)
+	cfg.set_value("display", "fullscreen", fullscreen)
+	cfg.set_value("audio", "volume", volume)
+	for action: StringName in keys:
+		cfg.set_value("keys", String(action), keys[action])
+	cfg.save(path)
+
+
+func _commit() -> void:
+	apply()
+	save_file()
+	changed.emit()
+
+
+func _first_key(action: StringName) -> int:
+	if not InputMap.has_action(action):
+		return KEY_NONE
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventKey:
+			var key := ev as InputEventKey
+			return key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+	return KEY_NONE
+
+
+## Replaces the first key event in place, so the action's other events keep their order.
+func _set_first_key(action: StringName, physical_keycode: int) -> void:
+	if not InputMap.has_action(action):
+		return
+	var events := InputMap.action_get_events(action)
+	var replacement := InputEventKey.new()
+	replacement.physical_keycode = physical_keycode as Key
+	var index := events.find_custom(func(ev: InputEvent) -> bool: return ev is InputEventKey)
+	if index < 0:
+		events.append(replacement)
+	else:
+		events[index] = replacement
+	InputMap.action_erase_events(action)
+	for ev in events:
+		InputMap.action_add_event(action, ev)

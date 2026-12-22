@@ -1,0 +1,81 @@
+class_name WorkerPanel
+extends PanelContainer
+## Details for the selected worker: job, workplace, carrying, home and needs. Read-only.
+
+const WARN := Color(1, 0.7, 0.45)
+
+@export var host: LocalHost
+@export var tools: ToolController
+
+var _dirty := false
+
+@onready var _title: Label = %Title
+@onready var _job: Label = %Job
+@onready var _work: Label = %Work
+@onready var _carry: Label = %Carry
+@onready var _home: Label = %Home
+@onready var _needs: Label = %Needs
+
+
+func _ready() -> void:
+	visible = false
+	tools.worker_selected.connect(func(_id: int) -> void: _dirty = true)
+	host.event_emitted.connect(func(_ev: Dictionary) -> void: _dirty = true)
+
+
+func _process(_delta: float) -> void:
+	if _dirty:
+		_dirty = false
+		_refresh()
+
+
+func _refresh() -> void:
+	var world := host.world
+	var w: Worker = world.workers.get(tools.selected_worker_id) if world != null else null
+	visible = w != null
+	if w == null:
+		return
+	_title.text = w.name
+	_job.text = job_text(world, w)
+	var workplace: Building = world.buildings.get(w.assignment)
+	_work.text = "Works at %s" % workplace.def().display_name if workplace != null else "Unassigned"
+	_carry.text = "Carrying %s %d" % [Defs.item(w.carry_item).display_name, w.carry_qty] if w.carry_qty > 0 else ""
+	_carry.visible = _carry.text != ""
+	if w.home >= 0:
+		_home.text = "Home: %s" % (world.buildings[w.home] as Building).def().display_name
+		_home.modulate = Color.WHITE
+	else:
+		_home.text = "Homeless (%d/%d nights)" % [w.homeless_days, DaySystem.HOMELESS_LIMIT]
+		_home.modulate = WARN
+	_needs.text = "Hungry (%d/%d days)" % [w.hunger_days, DaySystem.HUNGER_LIMIT] if w.hunger_days > 0 else "Fed"
+	_needs.modulate = WARN if w.hunger_days > 0 else Color.WHITE
+
+
+static func job_text(world: WorldState, w: Worker) -> String:
+	if w.leaving:
+		return "Leaving the hamlet"
+	var job := w.job
+	if job == null:
+		return "Idle"
+	var site: Building = world.buildings.get(job.site_id)
+	var place: Building = world.buildings.get(job.building_id)
+	match job.kind:
+		Job.Kind.GATHER:
+			return "Gathering" if place == null else "Gathering for the %s" % place.def().display_name
+		Job.Kind.FARM:
+			return "Tending fields"
+		Job.Kind.CLEAR:
+			return "Clearing a building site"
+		Job.Kind.SUPPLY:
+			return "Bringing %s to a site" % Defs.item(job.item).display_name.to_lower()
+		Job.Kind.BUILD:
+			return "Building" if site == null else "Building a %s" % site.def().display_name
+		Job.Kind.HAUL:
+			return "Hauling a pile"
+		Job.Kind.DELIVER:
+			return "Storing goods"
+		Job.Kind.SLEEP:
+			return "Sleeping" if job.phase == Job.Phase.WORKING else "Going to bed"
+		Job.Kind.LEAVE:
+			return "Leaving the hamlet"
+	return "Idle"

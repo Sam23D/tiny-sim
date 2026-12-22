@@ -1,0 +1,40 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/worker_panel.gd" id="1_panel"]
+
+[node name="WorkerPanel" type="PanelContainer"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -112.0
+offset_top = -15.0
+offset_right = -2.0
+offset_bottom = -15.0
+grow_horizontal = 0
+grow_vertical = 0
+script = ExtResource("1_panel")
+
+[node name="Box" type="VBoxContainer" parent="."]
+theme_override_constants/separation = 1
+
+[node name="Title" type="Label" parent="Box"]
+unique_name_in_owner = true
+text = "Worker"
+
+[node name="Job" type="Label" parent="Box"]
+unique_name_in_owner = true
+autowrap_mode = 3
+
+[node name="Work" type="Label" parent="Box"]
+unique_name_in_owner = true
+
+[node name="Carry" type="Label" parent="Box"]
+unique_name_in_owner = true
+
+[node name="Home" type="Label" parent="Box"]
+unique_name_in_owner = true
+
+[node name="Needs" type="Label" parent="Box"]
+unique_name_in_owner = true

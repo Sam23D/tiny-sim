@@ -21,7 +21,7 @@ func _ready() -> void:
 func _on_event(ev: Dictionary) -> void:
 	var world := host.world
 	match ev.type:
-		&"WorldCreated":
+		&"WorldCreated", &"WorldLoaded":
 			for t in _toasts:
 				(t.panel as Node).queue_free()
 			_toasts.clear()

@@ -1,4 +1,6 @@
-[gd_resource type="Theme" format=3]
+[gd_resource type="Theme" load_steps=2 format=3]
+
+[ext_resource type="FontFile" path="res://assets/kenney/fonts/kenney_mini.ttf" id="1_font"]
 
 [sub_resource type="StyleBoxFlat" id="panel"]
 content_margin_left = 3.0
@@ -36,6 +38,7 @@ bg_color = Color(0.99, 0.75, 0.33, 1)
 [sub_resource type="StyleBoxEmpty" id="empty"]
 
 [resource]
+default_font = ExtResource("1_font")
 default_font_size = 8
 Button/colors/font_disabled_color = Color(0.5, 0.47, 0.52, 1)
 Button/styles/disabled = SubResource("button_disabled")

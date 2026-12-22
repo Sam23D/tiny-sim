@@ -59,3 +59,9 @@ size_flags_horizontal = 3
 unique_name_in_owner = true
 mouse_filter = 1
 text = "Wood 0"
+
+[node name="Menu" type="Button" parent="Row"]
+unique_name_in_owner = true
+focus_mode = 0
+tooltip_text = "Menu (F10)"
+text = "="

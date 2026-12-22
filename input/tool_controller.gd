@@ -7,6 +7,7 @@ enum Mode { SELECT, PLACE, FIELD, DEMOLISH }
 
 signal mode_changed(mode: Mode, def_id: StringName)
 signal selection_changed(building_id: int)
+signal worker_selected(worker_id: int)
 
 const TILE := 16
 const OK_COLOR := Color(0.4, 1, 0.4, 0.25)
@@ -19,6 +20,7 @@ const SELECT_COLOR := Color(1, 0.85, 0.3, 0.9)
 var mode: Mode = Mode.SELECT
 var def_id: StringName = &""
 var selected_id: int = -1
+var selected_worker_id: int = -1
 ## Why the current hover is invalid (PLACE/FIELD/DEMOLISH), for the hint line.
 var hint: String = ""
 var _hover := Vector2i.ZERO
@@ -44,8 +46,17 @@ func set_mode(new_mode: Mode, new_def: StringName = &"") -> void:
 
 
 func select(building_id: int) -> void:
+	if building_id >= 0 and selected_worker_id >= 0:
+		select_worker(-1)
 	selected_id = building_id
 	selection_changed.emit(selected_id)
+
+
+func select_worker(worker_id: int) -> void:
+	if worker_id >= 0 and selected_id >= 0:
+		select(-1)
+	selected_worker_id = worker_id
+	worker_selected.emit(worker_id)
 
 
 func _on_event(ev: Dictionary) -> void:
@@ -53,8 +64,12 @@ func _on_event(ev: Dictionary) -> void:
 		&"BlueprintCancelled", &"BuildingDemolished":
 			if ev.building_id == selected_id:
 				select(-1)
-		&"WorldCreated":
+		&"WorldCreated", &"WorldLoaded":
 			select(-1)
+			select_worker(-1)
+		&"WorkerLeft":
+			if ev.worker_id == selected_worker_id:
+				select_worker(-1)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -87,7 +102,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_left_press(mb: InputEventMouseButton) -> void:
 	match mode:
 		Mode.SELECT:
-			select(host.world.building_at.get(_hover, -1))
+			var wid := _worker_near(_event_world_pos(mb))
+			if wid >= 0:
+				select_worker(wid)
+			else:
+				select(host.world.building_at.get(_hover, -1))
 		Mode.PLACE:
 			host.submit({type = &"PlaceBuilding", def_id = def_id, cell = _place_cell()})
 			if not mb.shift_pressed:
@@ -104,8 +123,24 @@ func _on_left_press(mb: InputEventMouseButton) -> void:
 func _cancel() -> void:
 	if mode != Mode.SELECT:
 		set_mode(Mode.SELECT)
+	elif selected_worker_id >= 0:
+		select_worker(-1)
 	else:
 		select(-1)
+
+
+## Nearest visible worker within half a tile of `pos` (world pixels), or -1.
+func _worker_near(pos: Vector2) -> int:
+	var best := -1
+	var best_d := TILE * 0.75
+	for w: Worker in host.world.workers.values():
+		if SleepSystem.is_indoors(w):
+			continue
+		var d := pos.distance_to(Vector2(w.cell * TILE) + Vector2(TILE, TILE) / 2.0)
+		if d < best_d:
+			best = w.id
+			best_d = d
+	return best
 
 
 func _finish_field_drag() -> void:
@@ -127,8 +162,11 @@ func _drag_rect() -> Rect2i:
 
 ## World cell under a mouse event (event positions are in viewport coordinates).
 func _event_cell(event: InputEventMouse) -> Vector2i:
-	var world_pos := get_canvas_transform().affine_inverse() * event.position
-	return Vector2i((world_pos / TILE).floor())
+	return Vector2i((_event_world_pos(event) / TILE).floor())
+
+
+func _event_world_pos(event: InputEventMouse) -> Vector2:
+	return get_canvas_transform().affine_inverse() * event.position
 
 
 ## Footprint top-left so the mouse sits on the footprint's middle.

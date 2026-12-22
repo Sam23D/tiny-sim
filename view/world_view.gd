@@ -37,7 +37,7 @@ func _ready() -> void:
 
 func _on_event(ev: Dictionary) -> void:
 	match ev.type:
-		&"WorldCreated":
+		&"WorldCreated", &"WorldLoaded":
 			redraw()
 		&"BuildingPlaced":
 			_draw_building(host.world.buildings[ev.building_id])

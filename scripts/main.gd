@@ -11,7 +11,7 @@ const TILE := 16
 
 func _ready() -> void:
 	_host.event_emitted.connect(func(ev: Dictionary) -> void:
-		if ev.type == &"WorldCreated":
+		if ev.type == &"WorldCreated" or ev.type == &"WorldLoaded":
 			_frame_camera.call_deferred())
 	_host.new_game(map_seed)
 

@@ -16,6 +16,7 @@ var _tween: Tween
 var _target := Vector2.ZERO
 var _working := false
 var _t := 0.0
+var _selected := false
 
 @onready var _body: Sprite2D = $Body
 @onready var _badge: Sprite2D = $Badge
@@ -39,6 +40,22 @@ func move_to(cell: Vector2i, seconds: float) -> void:
 	position = from
 	_tween = create_tween()
 	_tween.tween_property(self, "position", _target, seconds)
+
+
+func set_selected(on: bool) -> void:
+	_selected = on
+	queue_redraw()
+
+
+## Corner brackets around the selected worker (drawn under the sprite).
+func _draw() -> void:
+	if not _selected:
+		return
+	var c := Color(1, 0.85, 0.3)
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var p := corner * 8.0
+		draw_line(p, p - Vector2(corner.x * 3, 0), c)
+		draw_line(p, p - Vector2(0, corner.y * 3), c)
 
 
 func refresh(w: Worker, world: WorldState) -> void:

@@ -21,7 +21,7 @@ func _ready() -> void:
 func _on_event(ev: Dictionary) -> void:
 	var world := host.world
 	match ev.type:
-		&"WorldCreated":
+		&"WorldCreated", &"WorldLoaded":
 			visible = false
 		&"TownFounded":
 			_show("Hamlet founded!", "All four goals done on day %d with %d villagers." % [world.day, world.first_town().worker_ids.size()], true)

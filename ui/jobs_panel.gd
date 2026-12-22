@@ -29,7 +29,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_event(ev: Dictionary) -> void:
 	match ev.type:
-		&"WorldCreated", &"BuildingPlaced", &"BuildingCompleted", &"BuildingDemolished", &"JobsReordered":
+		&"WorldCreated", &"WorldLoaded", &"BuildingPlaced", &"BuildingCompleted", &"BuildingDemolished", &"JobsReordered":
 			_structure_dirty = true
 		&"ClockTicked":
 			pass
