@@ -1,0 +1,34 @@
+class_name TopBar
+extends PanelContainer
+## Day, day-progress bar, speed buttons and town stock. Reads events; sends SetSpeed commands.
+
+@export var host: LocalHost
+
+@onready var _day: Label = %Day
+@onready var _clock: ProgressBar = %Clock
+@onready var _stock: Label = %Stock
+@onready var _speed_buttons: Dictionary = {0: %Pause, 1: %Speed1, 2: %Speed2, 4: %Speed4}
+
+
+func _ready() -> void:
+	host.event_emitted.connect(_on_event)
+	for multiplier: int in _speed_buttons:
+		var button: Button = _speed_buttons[multiplier]
+		button.pressed.connect(host.submit.bind({type = &"SetSpeed", multiplier = multiplier}))
+
+
+func _on_event(ev: Dictionary) -> void:
+	match ev.type:
+		&"WorldCreated", &"ClockTicked", &"DayStarted", &"SpeedChanged":
+			_refresh()
+
+
+func _refresh() -> void:
+	var world := host.world
+	_day.text = "Day %d" % world.day
+	_clock.value = float(world.time_of_day()) / world.ticks_per_day
+	for multiplier: int in _speed_buttons:
+		(_speed_buttons[multiplier] as Button).set_pressed_no_signal(multiplier == world.speed)
+	var town := world.first_town()
+	_stock.text = "Wood %d  Stone %d  Food %d  [%d/%d]" % [
+		town.amount(&"wood"), town.amount(&"stone"), town.amount_tagged(&"food"), town.used(), town.capacity]

@@ -1,21 +1,58 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
-[ext_resource type="TileSet" path="res://assets/kenney/tiny_town/tiny_town_tileset.tres" id="1_town"]
-[ext_resource type="TileSet" path="res://assets/kenney/tiny_farm/tiny_farm_tileset.tres" id="2_farm"]
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://sim/core/local_host.gd" id="2_host"]
+[ext_resource type="Script" path="res://view/world_view.gd" id="3_view"]
+[ext_resource type="TileSet" path="res://data/world_tileset.tres" id="4_tiles"]
+[ext_resource type="Script" path="res://scripts/dev/dev_camera.gd" id="5_cam"]
+[ext_resource type="PackedScene" path="res://ui/top_bar.tscn" id="6_bar"]
+[ext_resource type="Script" path="res://input/game_hotkeys.gd" id="7_keys"]
+[ext_resource type="PackedScene" path="res://scenes/dev/debug_overlay.tscn" id="8_debug"]
 
 [node name="Main" type="Node2D"]
+script = ExtResource("1_main")
 
-[node name="World" type="Node2D" parent="."]
+[node name="LocalHost" type="Node" parent="."]
+script = ExtResource("2_host")
 
-[node name="Ground" type="TileMapLayer" parent="World"]
-tile_set = ExtResource("1_town")
+[node name="WorldView" type="Node2D" parent="." node_paths=PackedStringArray("host")]
+script = ExtResource("3_view")
+host = NodePath("../LocalHost")
 
-[node name="Farm" type="TileMapLayer" parent="World"]
-tile_set = ExtResource("2_farm")
+[node name="Ground" type="TileMapLayer" parent="WorldView"]
+tile_set = ExtResource("4_tiles")
 
-[node name="Props" type="TileMapLayer" parent="World"]
-y_sort_enabled = true
-tile_set = ExtResource("1_town")
+[node name="Forest" type="TileMapLayer" parent="WorldView"]
+tile_set = ExtResource("4_tiles")
 
-[node name="Camera2D" type="Camera2D" parent="."]
-position = Vector2(160, 90)
+[node name="Nodes" type="TileMapLayer" parent="WorldView"]
+tile_set = ExtResource("4_tiles")
+
+[node name="Buildings" type="TileMapLayer" parent="WorldView"]
+tile_set = ExtResource("4_tiles")
+
+[node name="BuildingsTop" type="TileMapLayer" parent="WorldView"]
+tile_set = ExtResource("4_tiles")
+
+[node name="Canopy" type="TileMapLayer" parent="WorldView"]
+tile_set = ExtResource("4_tiles")
+
+[node name="Camera" type="Camera2D" parent="."]
+script = ExtResource("5_cam")
+zoom_step = 1.0
+min_zoom = 1.0
+max_zoom = 4.0
+
+[node name="Hotkeys" type="Node" parent="." node_paths=PackedStringArray("host")]
+script = ExtResource("7_keys")
+host = NodePath("../LocalHost")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="TopBar" parent="UI" node_paths=PackedStringArray("host") instance=ExtResource("6_bar")]
+host = NodePath("../../LocalHost")
+
+[node name="DebugOverlay" parent="." node_paths=PackedStringArray("ground") instance=ExtResource("8_debug")]
+offset = Vector2(0, 13)
+transform = Transform2D(1, 0, 0, 1, 0, 13)
+ground = NodePath("../WorldView/Ground")

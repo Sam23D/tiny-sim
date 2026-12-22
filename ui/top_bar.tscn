@@ -1,0 +1,60 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/top_bar.gd" id="1_bar"]
+
+[sub_resource type="ButtonGroup" id="speed_group"]
+
+[node name="TopBar" type="PanelContainer"]
+anchors_preset = 10
+anchor_right = 1.0
+grow_horizontal = 2
+script = ExtResource("1_bar")
+
+[node name="Row" type="HBoxContainer" parent="."]
+
+[node name="Day" type="Label" parent="Row"]
+unique_name_in_owner = true
+text = "Day 1"
+
+[node name="Clock" type="ProgressBar" parent="Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 4)
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.0
+show_percentage = false
+
+[node name="Pause" type="Button" parent="Row"]
+unique_name_in_owner = true
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("speed_group")
+text = "||"
+
+[node name="Speed1" type="Button" parent="Row"]
+unique_name_in_owner = true
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("speed_group")
+text = "1x"
+
+[node name="Speed2" type="Button" parent="Row"]
+unique_name_in_owner = true
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("speed_group")
+text = "2x"
+
+[node name="Speed4" type="Button" parent="Row"]
+unique_name_in_owner = true
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("speed_group")
+text = "4x"
+
+[node name="Spacer" type="Control" parent="Row"]
+size_flags_horizontal = 3
+
+[node name="Stock" type="Label" parent="Row"]
+unique_name_in_owner = true
+text = "Wood 0"
