@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/main.tscn" id="1_main"]
+[ext_resource type="Script" path="res://scripts/dev/dev_spawner.gd" id="2_spawner"]
+
+[node name="Main" instance=ExtResource("1_main")]
+
+[node name="LocalHost" parent="." index="0"]
+ticks_per_day = 120
+
+[node name="DevSpawner" type="Node" parent="." node_paths=PackedStringArray("host")]
+script = ExtResource("2_spawner")
+buildings = {
+&"farmhouse": 2,
+&"house": 0
+}
+fields = 12
+host = NodePath("../LocalHost")
