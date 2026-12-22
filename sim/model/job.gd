@@ -13,8 +13,9 @@ extends RefCounted
 ## SLEEP:   TO_TARGET (home door or camp) -> WORKING until dawn
 ## LEAVE:   TO_TARGET (map edge) -> (worker removed)
 ## CRAFT:   TO_TARGET (workplace door front) -> WORKING -> (output made) -> TO_STORAGE -> (store)
+## PAVE:    [TO_PICKUP (storage, stone roads)] -> TO_TARGET (the walkway cell) -> WORKING -> (laid)
 
-enum Kind { GATHER, DELIVER, WANDER, CLEAR, SUPPLY, BUILD, FARM, HAUL, SLEEP, LEAVE, CRAFT }
+enum Kind { GATHER, DELIVER, WANDER, CLEAR, SUPPLY, BUILD, FARM, HAUL, SLEEP, LEAVE, CRAFT, PAVE }
 enum Phase { TO_TARGET, WORKING, TO_STORAGE, TO_PICKUP }
 
 var kind: Kind

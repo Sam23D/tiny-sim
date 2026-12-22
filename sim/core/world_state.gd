@@ -22,6 +22,7 @@ var node_at: Dictionary = {}      # Vector2i -> node id
 var building_at: Dictionary = {}  # Vector2i -> building id (blueprints included)
 var fields: Dictionary = {}       # Vector2i -> FieldTile
 var piles: Dictionary = {}        # Vector2i -> Pile
+var walkways: Dictionary = {}     # Vector2i -> Walkway (planned or built)
 var _next_id: int = 1
 
 
@@ -215,6 +216,25 @@ func apply(ev: Dictionary) -> void:
 			f.stage_day = day
 			_refresh_cost(f.cell)
 
+		# Walkways
+		&"WalkwayPlanned":
+			for c: Vector2i in ev.cells:
+				walkways[c] = Walkway.new(c, ev.def_id, ev.town_id)
+				_refresh_cost(c)  # an upgrade plan replaces a built dirt path
+		&"WalkwayBuilt":
+			var wk: Walkway = walkways[ev.cell]
+			wk.built = true
+			wk.reserved_by = -1
+			var w: Worker = workers.get(ev.get("worker_id", -1))
+			for item: StringName in wk.def().cost:
+				if w != null and w.carry_item == item:
+					_take_carry(w, mini(w.carry_qty, int(wk.def().cost[item])))
+			_refresh_cost(wk.cell)
+		&"WalkwayRemoved":
+			for c: Vector2i in ev.cells:
+				walkways.erase(c)
+				_refresh_cost(c)
+
 		# Day loop. WorkerAte/WorkerHungry are the daily tally: they also count homeless days.
 		&"WorkerAte":
 			var w: Worker = workers[ev.worker_id]
@@ -297,6 +317,9 @@ func move_cost(cell: Vector2i) -> int:
 	var n: ResourceNode = nodes.get(node_at.get(cell, -1))
 	if n != null:
 		return n.stage_def().move_cost
+	var wk: Walkway = walkways.get(cell)
+	if wk != null and wk.built:
+		return wk.def().move_cost
 	var f: FieldTile = fields.get(cell)
 	if f != null and f.has_soil():
 		return MoveCosts.FIELD_CROP if f.has_crop() else MoveCosts.FIELD_TILLED
@@ -404,6 +427,8 @@ func _reserve(w: Worker) -> void:
 			fields[job.cell].reserved_by = w.id
 		Job.Kind.HAUL:
 			piles[job.cell].reserved_by = w.id
+		Job.Kind.PAVE:
+			walkways[job.cell].reserved_by = w.id
 
 
 func _release(w: Worker) -> void:
@@ -427,7 +452,10 @@ func _release(w: Worker) -> void:
 			var pile: Pile = piles.get(job.cell)
 			if pile != null and pile.reserved_by == w.id:
 				pile.reserved_by = -1
-
+		Job.Kind.PAVE:
+			var wk: Walkway = walkways.get(job.cell)
+			if wk != null and wk.reserved_by == w.id:
+				wk.reserved_by = -1
 
 
 func _release_node(w: Worker) -> void:

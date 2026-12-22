@@ -16,7 +16,7 @@ const MENU := {
 }
 
 func _initialize() -> void:
-	for d in ["items", "buildings", "nodes", "crops"]:
+	for d in ["items", "buildings", "nodes", "crops", "walkways"]:
 		DirAccess.make_dir_recursive_absolute("res://data/" + d)
 	_item(&"wood", "Wood", [&"material"], T, Vector2i(10, 8))
 	_item(&"stone", "Stone", [&"material"], F, Vector2i(5, 7))
@@ -72,6 +72,12 @@ func _initialize() -> void:
 		_s(&"pile", F, Vector2i(5, 7), N, -1, 1, 333),
 		_s(&"stones", F, Vector2i(5, 6), N, -1, -1, 333)])
 
+	# Walkways (M10): painted cell by cell, laid by idle villagers. Move cost: grass is 100.
+	_walkway(&"dirt_path", "Dirt path", 75, {}, 6, T, Vector2i(1, 2), 10,
+		"Trodden dirt. Villagers walk 1.3x faster on it. Free, just labour.")
+	_walkway(&"stone_road", "Stone road", MoveCosts.FASTEST, {&"stone": 1}, 10, T, Vector2i(7, 3), 20,
+		"Cobbles set in the grass. Villagers walk 1.7x faster. 1 stone a tile.")
+
 	var carrot := CropDef.new()
 	carrot.id = &"carrot"
 	carrot.stage_atlas = [Vector2i(4, 0), Vector2i(5, 0), Vector2i(6, 0), Vector2i(7, 0)]
@@ -123,6 +129,13 @@ func _node(id: StringName, tag: StringName, grow_days: int, work: int, item: Str
 	for s in stages: typed.append(s)
 	d.stages = typed
 	_save(d, "nodes/" + id)
+
+func _walkway(id: StringName, label: String, move_cost: int, cost: Dictionary, labour: int, src: int,
+		atlas: Vector2i, order: int, desc: String) -> void:
+	var d := WalkwayDef.new()
+	d.id = id; d.display_name = label; d.move_cost = move_cost; d.cost = cost; d.labour_ticks = labour
+	d.atlas_source = src; d.atlas = atlas; d.menu_order = order; d.description = desc
+	_save(d, "walkways/" + id)
 
 func _save(r: Resource, path: String) -> void:
 	var err := ResourceSaver.save(r, "res://data/%s.tres" % path)

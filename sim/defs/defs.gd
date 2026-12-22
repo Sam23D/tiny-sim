@@ -5,6 +5,7 @@ static var items: Dictionary = {}      # StringName -> ItemDef
 static var buildings: Dictionary = {}  # StringName -> BuildingDef
 static var nodes: Dictionary = {}      # StringName -> NodeDef
 static var crops: Dictionary = {}      # StringName -> CropDef
+static var walkways: Dictionary = {}   # StringName -> WalkwayDef
 static var _loaded := false
 
 
@@ -16,6 +17,7 @@ static func ensure_loaded() -> void:
 	buildings = _load_dir("res://data/buildings")
 	nodes = _load_dir("res://data/nodes")
 	crops = _load_dir("res://data/crops")
+	walkways = _load_dir("res://data/walkways")
 
 
 static func item(id: StringName) -> ItemDef:
@@ -47,6 +49,21 @@ static func node(id: StringName) -> NodeDef:
 static func crop(id: StringName) -> CropDef:
 	ensure_loaded()
 	return crops[id]
+
+
+static func walkway(id: StringName) -> WalkwayDef:
+	ensure_loaded()
+	return walkways[id]
+
+
+## Walkway defs sorted by menu_order: the blueprint menu's Paths rows.
+static func walkway_list() -> Array[WalkwayDef]:
+	ensure_loaded()
+	var out: Array[WalkwayDef] = []
+	for d: WalkwayDef in walkways.values():
+		out.append(d)
+	out.sort_custom(func(a: WalkwayDef, b: WalkwayDef) -> bool: return a.menu_order < b.menu_order)
+	return out
 
 
 static func _load_dir(path: String) -> Dictionary:

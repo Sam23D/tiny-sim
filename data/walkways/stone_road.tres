@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="WalkwayDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/walkway_def.gd" id="1_t4q1c"]
+
+[resource]
+script = ExtResource("1_t4q1c")
+id = &"stone_road"
+display_name = "Stone road"
+move_cost = 60
+cost = {
+&"stone": 1
+}
+labour_ticks = 10
+atlas = Vector2i(7, 3)
+menu_order = 20
+description = "Cobbles set in the grass. Villagers walk 1.7x faster. 1 stone a tile."

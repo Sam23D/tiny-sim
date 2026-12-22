@@ -24,8 +24,9 @@ static func place(world: WorldState, _actor_id: int, cmd: Dictionary) -> Diction
 	var err := blueprint_error(world, Defs.building(def_id), cell, town)
 	if err != &"":
 		return {ok = false, reason = err}
-	return {ok = true, events = [[&"BlueprintPlaced", {building_id = world.peek_id(), def_id = def_id,
-		town_id = town.id, cell = cell}]]}
+	var events := WalkwayCommands.removed_under(world, _footprint(Defs.building(def_id), cell))
+	events.append([&"BlueprintPlaced", {building_id = world.peek_id(), def_id = def_id, town_id = town.id, cell = cell}])
+	return {ok = true, events = events}
 
 
 static func cancel(world: WorldState, _actor_id: int, cmd: Dictionary) -> Dictionary:
@@ -71,8 +72,17 @@ static func debug_place(world: WorldState, _actor_id: int, cmd: Dictionary) -> D
 	if err != &"":
 		return {ok = false, reason = err}
 	var town_id: int = cmd.get("town_id", world.first_town().id)
-	return {ok = true, events = [[&"BuildingPlaced", {building_id = world.peek_id(), def_id = def_id,
-		town_id = town_id, cell = cell}]]}
+	var events := WalkwayCommands.removed_under(world, _footprint(Defs.building(def_id), cell))
+	events.append([&"BuildingPlaced", {building_id = world.peek_id(), def_id = def_id, town_id = town_id, cell = cell}])
+	return {ok = true, events = events}
+
+
+static func _footprint(def: BuildingDef, cell: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for y in def.footprint.y:
+		for x in def.footprint.x:
+			out.append(cell + Vector2i(x, y))
+	return out
 
 
 ## Rejection reason for a blueprint at `cell` (top-left), &"" when it can go there.

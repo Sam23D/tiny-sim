@@ -1,6 +1,6 @@
 class_name JobSystem
 ## Idle workers pick their next job: deliver (or drop) what they carry -> sleep at night ->
-## work their slot (gather / farm / craft) -> if unassigned: build, haul piles -> wander.
+## work their slot (gather / farm / craft) -> if unassigned: build, lay walkways, haul piles -> wander.
 ## Also runs the wander job. Leavers are DaySystem's.
 
 const WANDER_RADIUS := 4
@@ -27,7 +27,8 @@ static func tick(world: WorldState, emit: Callable) -> void:
 		if w.assignment >= 0:
 			if _take_workplace_job(world, w, emit):
 				continue
-		elif ConstructionSystem.try_take(world, w, emit) or HaulSystem.try_haul(world, w, emit):
+		elif ConstructionSystem.try_take(world, w, emit) or WalkwaySystem.try_take(world, w, emit) \
+				or HaulSystem.try_haul(world, w, emit):
 			continue
 		_start_wander(world, w, emit)
 

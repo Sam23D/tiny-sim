@@ -19,6 +19,12 @@ func _run() -> void:
 	_test_nav_fastest_path()
 	_test_nav_in_sync()
 	_test_walk_timing()
+	_test_walkway_defs()
+	_test_road_speed_and_route()
+	_test_plan_rules()
+	_test_paving()
+	_test_build_over_walkway()
+	_test_walkway_save()
 	for f in _failures:
 		printerr("FAIL: " + f)
 	print("M10 tests: %s" % ("PASS" if _failures.is_empty() else "%d failed" % _failures.size()))
@@ -228,6 +234,188 @@ func _test_walk_timing() -> void:
 			break
 	_check(ended.size() == 1 and at == cells[1], "stops before a cell that turned solid (ended %d at %s, want %s)" % [ended.size(), at, cells[1]])
 	host.free()
+
+
+# --- walkways ---
+
+func _set_stock(host: LocalHost, item: StringName, qty: int) -> void:
+	var w := host.world
+	var camp: Building = w.buildings[w.first_town().hub_id]
+	camp.storage[item] = qty  # fixture
+	if qty == 0:
+		camp.storage.erase(item)
+	w.first_town().recompute(w)
+
+
+## Grass cells in a row east of the camp door front, clear of nodes/fields (fixture clears them).
+func _lane(host: LocalHost, length: int, dy: int = 2) -> Array[Vector2i]:
+	var w := host.world
+	var camp: Building = w.buildings[w.first_town().hub_id]
+	var start := camp.door_front() + Vector2i(1, dy)
+	var out: Array[Vector2i] = []
+	for i in length:
+		var c := start + Vector2i(i, 0)
+		if w.node_at.has(c):
+			w._set_node_stage(w.nodes[w.node_at[c]], -1)  # fixture
+		out.append(c)
+	return out
+
+
+func _test_walkway_defs() -> void:
+	var ids := Defs.walkway_list().map(func(d: WalkwayDef) -> StringName: return d.id)
+	_check(ids == [&"dirt_path", &"stone_road"], "walkways in menu order (%s)" % [ids])
+	var dirt := Defs.walkway(&"dirt_path")
+	var stone := Defs.walkway(&"stone_road")
+	_check(dirt.move_cost == 75 and dirt.cost.is_empty() and dirt.labour_ticks == 6, "dirt path: 75, free, 6 ticks")
+	_check(stone.move_cost == 60 and stone.cost == {&"stone": 1} and stone.labour_ticks == 10, "stone road: 60, 1 stone, 10 ticks")
+	var min_cost := 1000
+	for d: WalkwayDef in Defs.walkway_list():
+		min_cost = mini(min_cost, d.move_cost)
+	_check(MoveCosts.FASTEST == min_cost, "MoveCosts.FASTEST is the cheapest walkway (%d vs %d)" % [MoveCosts.FASTEST, min_cost])
+
+
+func _test_road_speed_and_route() -> void:
+	var host := _host(4)
+	var w := host.world
+	var strip := _walk_strip(host, 10, func(_c: Vector2i) -> void: pass)
+	_cmd(host, {type = &"DebugBuildWalkway", def_id = &"stone_road", cells = strip[2]})
+	_check(w.move_cost(strip[2][0]) == 60, "a built stone road costs 60")
+	var t := _ticks_to_walk(host, strip[0], strip[2])
+	_check(t == 6, "10 stone-road cells take 6 ticks (%d)" % t)
+	host.free()
+
+	host = _host(4)
+	strip = _walk_strip(host, 10, func(_c: Vector2i) -> void: pass)
+	_cmd(host, {type = &"DebugBuildWalkway", def_id = &"dirt_path", cells = strip[2]})
+	t = _ticks_to_walk(host, strip[0], strip[2])
+	_check(t == 8, "10 dirt-path cells take 8 ticks (75 each) (%d)" % t)
+	host.free()
+
+	# In a real world: a road loop beats the straight grass line, and workers route along it.
+	host = _host(5)
+	w = host.world
+	var a := Vector2i(10, 10)
+	var b := Vector2i(22, 10)
+	for y in range(7, 12):
+		for x in range(9, 24):
+			var c := Vector2i(x, y)
+			if w.node_at.has(c):
+				w._set_node_stage(w.nodes[w.node_at[c]], -1)  # fixture: open ground
+			w.map.set_terrain(c, MapData.Terrain.GRASS)
+			w._refresh_cost(c)
+	var loop: Array[Vector2i] = [Vector2i(10, 9), Vector2i(10, 8)]
+	for x in range(10, 23):
+		loop.append(Vector2i(x, 7))
+	loop.append_array([Vector2i(22, 8), Vector2i(22, 9)])
+	_cmd(host, {type = &"DebugBuildWalkway", def_id = &"stone_road", cells = loop})
+	var path: Array = w.nav.steps(a, b)
+	_check(path.any(func(c: Vector2i) -> bool: return c.y == 7), "routes over the road loop: 17 road + 1 grass beats 12 grass (%s)" % [path])
+	host.free()
+
+
+func _test_plan_rules() -> void:
+	var host := _host(6)
+	var w := host.world
+	var camp: Building = w.buildings[w.first_town().hub_id]
+	var lane := _lane(host, 3)
+	_check(_cmd(host, {type = &"PlanWalkway", def_id = &"dirt_path", cells = lane}) >= 0, "plan accepted")
+	_check(lane.all(func(c: Vector2i) -> bool: return w.walkways.has(c) and not w.walkways[c].built), "3 dirt cells planned")
+	_check(w.move_cost(lane[0]) == MoveCosts.GRASS, "a planned cell still walks like grass")
+	var rejected := []
+	host.command_rejected.connect(func(_a: int, _c: Dictionary, reason: StringName) -> void: rejected.append(reason))
+	host.submit({type = &"PlanWalkway", def_id = &"dirt_path", cells = [camp.cell]})
+	host.submit({type = &"PlanWalkway", def_id = &"dirt_path", cells = [Vector2i(0, 0)]})
+	host.submit({type = &"PlanWalkway", def_id = &"dirt_path", cells = [lane[0]]})  # same type again
+	var tree: ResourceNode = w.nodes.values()[0]
+	host.submit({type = &"PlanWalkway", def_id = &"stone_road", cells = [tree.cell]})
+	host.advance_ticks(0)
+	_check(rejected.size() == 4, "building, forest, same type and node cells rejected (%s)" % [rejected])
+	_cmd(host, {type = &"PlanWalkway", def_id = &"stone_road", cells = [lane[0]]})
+	_check(w.walkways[lane[0]].def_id == &"stone_road", "dirt can be upgraded to stone")
+	host.submit({type = &"PlanWalkway", def_id = &"dirt_path", cells = [lane[0]]})
+	host.advance_ticks(0)
+	_check(w.walkways[lane[0]].def_id == &"stone_road", "stone isn't downgraded to dirt")
+	_cmd(host, {type = &"RemoveWalkway", cells = [lane[1]]})
+	_check(not w.walkways.has(lane[1]), "RemoveWalkway erases a cell")
+	_check(not FieldCommands.can_paint(w, lane[2]), "fields can't be painted over walkways")
+	host.free()
+
+
+func _test_paving() -> void:
+	# Dirt: free, laid by idle villagers within a day.
+	var host := _host(7)
+	var w := host.world
+	var lane := _lane(host, 6)
+	_cmd(host, {type = &"PlanWalkway", def_id = &"dirt_path", cells = lane})
+	var built := []
+	host.event_emitted.connect(func(ev: Dictionary) -> void:
+		if ev.type == &"WalkwayBuilt": built.append(ev))
+	host.advance_ticks(200)
+	_check(lane.all(func(c: Vector2i) -> bool: return w.walkways[c].built), "6 dirt cells laid within 200 ticks (%d)" % built.size())
+	_check(w.move_cost(lane[0]) == 75, "laid dirt costs 75")
+	_check(w.walkways.values().all(func(k: Walkway) -> bool: return k.reserved_by < 0), "no reservation left")
+	host.free()
+
+	# Stone: each cell takes 1 stone from storage; none in stock -> waits, then resumes.
+	host = _host(8)
+	w = host.world
+	var town := w.first_town()
+	lane = _lane(host, 4)
+	_set_stock(host, &"stone", 0)
+	_cmd(host, {type = &"PlanWalkway", def_id = &"stone_road", cells = lane})
+	host.advance_ticks(100)
+	_check(lane.all(func(c: Vector2i) -> bool: return not w.walkways[c].built), "no stone -> nothing laid")
+	_check(WalkwaySystem.pending(w, town) == {planned = 4, waiting_for_materials = 4}, "pending: %s" % [WalkwaySystem.pending(w, town)])
+	_set_stock(host, &"stone", 3)
+	host.advance_ticks(250)
+	var done := lane.filter(func(c: Vector2i) -> bool: return w.walkways[c].built).size()
+	_check(done == 3, "3 stone -> 3 cells laid (%d)" % done)
+	var carried := 0
+	for x: Worker in w.workers.values():
+		if x.carry_item == &"stone":
+			carried += x.carry_qty
+	_check(town.amount(&"stone") + carried == 0, "stone spent, none lost or duplicated (stock %d, carried %d)" % [town.amount(&"stone"), carried])
+	host.free()
+
+
+func _test_build_over_walkway() -> void:
+	var host := _host(9)
+	var w := host.world
+	var reserved := {}
+	var spot: Vector2i = DevSpawner.best_spot(w, &"house", reserved)
+	var cells: Array[Vector2i] = []
+	for x in range(-1, 4):
+		cells.append(spot + Vector2i(x, 1))
+	_cmd(host, {type = &"DebugBuildWalkway", def_id = &"dirt_path", cells = cells})
+	var before := w.walkways.size()
+	_check(before > 0, "fixture: walkway under the house spot (%d)" % before)
+	_cmd(host, {type = &"PlaceBuilding", def_id = &"house", cell = spot})
+	var house: Building = w.buildings.values().filter(func(b: Building) -> bool: return b.def_id == &"house")[0]
+	_check(house != null, "house blueprint placed over a walkway")
+	_check(house.cells().all(func(c: Vector2i) -> bool: return not w.walkways.has(c)), "walkways under the footprint removed")
+	_check(w.walkways.size() > 0 and w.walkways.size() < before, "walkways outside the footprint stay (%d -> %d)" % [before, w.walkways.size()])
+	host.free()
+
+
+func _test_walkway_save() -> void:
+	var host := _host(10)
+	var lane := _lane(host, 4)
+	_cmd(host, {type = &"DebugBuildWalkway", def_id = &"stone_road", cells = lane.slice(0, 2)})
+	_cmd(host, {type = &"PlanWalkway", def_id = &"dirt_path", cells = lane.slice(2, 4)})
+	var data := host.save_state()
+	_check(int(data.version) == 2, "saves are version 2")
+	var back := LocalHost.new()
+	_check(back.load_state(JSON.parse_string(JSON.stringify(data))), "v2 save loads through JSON")
+	var bw := back.world
+	_check(bw.walkways.size() == 4 and bw.walkways[lane[0]].built and not bw.walkways[lane[2]].built, "walkways restored")
+	_check(bw.move_cost(lane[0]) == 60 and bw.nav.cost(lane[0]) == 60, "restored road is fast in nav too")
+	data.version = 1
+	data.erase("walkways")
+	var old := LocalHost.new()
+	_check(old.load_state(data) and old.world.walkways.is_empty(), "a version 1 save loads without walkways")
+	host.free()
+	back.free()
+	old.free()
 
 
 ## After a few busy days, every cell's nav weight/solidity matches move_cost().

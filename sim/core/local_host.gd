@@ -87,6 +87,7 @@ func _run_systems() -> void:
 	GatherSystem.tick(world, _emit)
 	FarmSystem.tick(world, _emit)
 	ProductionSystem.tick(world, _emit)
+	WalkwaySystem.tick(world, _emit)
 	HaulSystem.tick(world, _emit)
 	HousingSystem.tick(world, _emit)
 	AutoFillSystem.tick(world, _emit)
@@ -116,5 +117,6 @@ func _setup() -> void:
 	WorkerCommands.register(gateway)
 	BuildingCommands.register(gateway)
 	FieldCommands.register(gateway)
+	WalkwayCommands.register(gateway)
 	if OS.is_debug_build():  # release exports (the web build) don't accept debug commands
 		DebugCommands.register(gateway)

@@ -6,6 +6,7 @@ class_name DebugCommands
 static func register(gateway: CommandGateway) -> void:
 	gateway.register(&"DebugGrant", DebugCommands.grant)
 	gateway.register(&"DebugSpawnWorkers", DebugCommands.spawn_workers)
+	gateway.register(&"DebugBuildWalkway", DebugCommands.build_walkway)
 
 
 static func grant(world: WorldState, _actor_id: int, cmd: Dictionary) -> Dictionary:
@@ -25,6 +26,24 @@ static func grant(world: WorldState, _actor_id: int, cmd: Dictionary) -> Diction
 	if items.is_empty():
 		return {ok = false, reason = &"no_room"}
 	return {ok = true, events = [[&"DebugItemsGranted", {building_id = hub.id, items = items}]]}
+
+
+## DebugBuildWalkway{def_id, cells}: finished walkways at once (no labour, no materials).
+static func build_walkway(world: WorldState, _actor_id: int, cmd: Dictionary) -> Dictionary:
+	var def_id := StringName(cmd.get("def_id", ""))
+	Defs.ensure_loaded()
+	if not Defs.walkways.has(def_id):
+		return {ok = false, reason = &"unknown_walkway"}
+	var cells: Array[Vector2i] = []
+	for c: Variant in cmd.get("cells", []):
+		if c is Vector2i and WalkwayCommands.plan_error(world, def_id, c) == &"":
+			cells.append(c)
+	if cells.is_empty():
+		return {ok = false, reason = &"no_valid_cells"}
+	var events: Array = [[&"WalkwayPlanned", {cells = cells, def_id = def_id, town_id = world.first_town().id}]]
+	for c in cells:
+		events.append([&"WalkwayBuilt", {cell = c, def_id = def_id, worker_id = -1}])
+	return {ok = true, events = events}
 
 
 static func spawn_workers(world: WorldState, _actor_id: int, cmd: Dictionary) -> Dictionary:

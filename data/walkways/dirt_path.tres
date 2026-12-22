@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="WalkwayDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/walkway_def.gd" id="1_kov57"]
+
+[resource]
+script = ExtResource("1_kov57")
+id = &"dirt_path"
+display_name = "Dirt path"
+move_cost = 75
+atlas = Vector2i(1, 2)
+menu_order = 10
+description = "Trodden dirt. Villagers walk 1.3x faster on it. Free, just labour."

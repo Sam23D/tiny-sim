@@ -3,7 +3,9 @@ class_name SaveGame
 ## restart idle and rebuild their work from state, so a loaded game is consistent but its
 ## future differs from the uninterrupted run. Map terrain is regenerated from the seed.
 
-const VERSION := 1
+## 2 (M10) adds walkways; version 1 saves still load (no walkways).
+const VERSION := 2
+const OLDEST := 1
 
 
 static func capture(world: WorldState, last_event_id: int) -> Dictionary:
@@ -31,15 +33,20 @@ static func capture(world: WorldState, last_event_id: int) -> Dictionary:
 	var piles := []
 	for p: Pile in world.piles.values():
 		piles.append({cell = _v(p.cell), items = _bag(p.items)})
+	var walkways := []
+	for wk: Walkway in world.walkways.values():
+		walkways.append({cell = _v(wk.cell), def = wk.def_id, town_id = wk.town_id, built = wk.built})
 	return {version = VERSION, map_seed = world.map_seed, width = world.map.width, height = world.map.height,
 		tick = world.tick, day = world.day, speed = world.speed, ticks_per_day = world.ticks_per_day,
 		rng_state = str(world.rng.get_state()), next_id = world.peek_id(), last_event_id = last_event_id,
-		towns = towns, buildings = buildings, workers = workers, nodes = nodes, fields = fields, piles = piles}
+		towns = towns, buildings = buildings, workers = workers, nodes = nodes, fields = fields, piles = piles,
+		walkways = walkways}
 
 
 ## A fresh WorldState from a snapshot (also accepts one parsed back from JSON), or null.
 static func restore(data: Dictionary) -> WorldState:
-	if int(data.get("version", -1)) != VERSION:
+	var version := int(data.get("version", -1))
+	if version < OLDEST or version > VERSION:
 		return null
 	var world := WorldState.new()
 	world.map_seed = int(data.map_seed)
@@ -96,6 +103,9 @@ static func restore(data: Dictionary) -> WorldState:
 		var p := Pile.new(_cell(d.cell))
 		p.items = _unbag(d.items)
 		world.piles[p.cell] = p
+	for d: Dictionary in data.get("walkways", []):
+		var wk := Walkway.new(_cell(d.cell), StringName(d.def), int(d.town_id), bool(d.built))
+		world.walkways[wk.cell] = wk
 	world.restore_indexes(int(data.next_id))
 	return world
 
