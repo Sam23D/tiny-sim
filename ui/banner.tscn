@@ -1,0 +1,45 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/banner.gd" id="1_banner"]
+
+[node name="Banner" type="PanelContainer"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -70.0
+offset_top = -24.0
+offset_right = 70.0
+offset_bottom = 24.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_banner")
+
+[node name="Box" type="VBoxContainer" parent="."]
+theme_override_constants/separation = 3
+
+[node name="Title" type="Label" parent="Box"]
+unique_name_in_owner = true
+text = "Hamlet founded!"
+horizontal_alignment = 1
+
+[node name="Body" type="Label" parent="Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(136, 0)
+text = "Body"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="Box"]
+alignment = 1
+
+[node name="Keep" type="Button" parent="Box/Buttons"]
+unique_name_in_owner = true
+focus_mode = 0
+text = "Keep playing"
+
+[node name="Restart" type="Button" parent="Box/Buttons"]
+unique_name_in_owner = true
+focus_mode = 0
+text = "Restart"

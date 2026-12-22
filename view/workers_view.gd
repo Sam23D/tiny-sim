@@ -26,6 +26,10 @@ func _on_event(ev: Dictionary) -> void:
 			_views[ev.worker_id] = view
 		&"WorkerMoved":
 			_views[ev.worker_id].move_to(ev.to, _step_seconds())
+		&"WorkerLeft":
+			if _views.has(ev.worker_id):
+				_views[ev.worker_id].queue_free()
+				_views.erase(ev.worker_id)
 		_:
 			if ev.has("worker_id") and _views.has(ev.worker_id):
 				_views[ev.worker_id].refresh(host.world.workers[ev.worker_id], host.world)

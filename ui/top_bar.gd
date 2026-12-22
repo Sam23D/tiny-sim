@@ -2,6 +2,8 @@ class_name TopBar
 extends PanelContainer
 ## Day, day-progress bar, speed buttons and town stock. Reads events; sends SetSpeed commands.
 
+const WARN := Color(1, 0.7, 0.45)
+
 @export var host: LocalHost
 
 var _dirty := true
@@ -19,10 +21,8 @@ func _ready() -> void:
 		button.pressed.connect(host.submit.bind({type = &"SetSpeed", multiplier = multiplier}))
 
 
-func _on_event(ev: Dictionary) -> void:
-	match ev.type:
-		&"WorldCreated", &"ClockTicked", &"DayStarted", &"SpeedChanged", &"ItemsStored", &"WorkerArrived":
-			_dirty = true
+func _on_event(_ev: Dictionary) -> void:
+	_dirty = true
 
 
 func _process(_delta: float) -> void:
@@ -39,4 +39,15 @@ func _refresh() -> void:
 		(_speed_buttons[multiplier] as Button).set_pressed_no_signal(multiplier == world.speed)
 	var town := world.first_town()
 	_stock.text = "Pop %d  Wood %d  Stone %d  Food %d  %d/%d" % [town.worker_ids.size(),
-		town.amount(&"wood"), town.amount(&"stone"), town.amount_tagged(&"food"), town.used(), town.capacity]
+		town.amount(&"wood"), town.amount(&"stone"), town.food(), town.used(), town.capacity]
+	var homeless := town.homeless_count(world)
+	var hungry := 0
+	for wid in town.worker_ids:
+		if (world.workers[wid] as Worker).hunger_days > 0:
+			hungry += 1
+	var pop := town.worker_ids.size()
+	var idle := town.idle_count(world)
+	_stock.tooltip_text = "Villagers: %d assigned, %d idle, %d homeless, %d hungry\nFood: berries %d, carrots %d\nFree beds: %d%s" % [
+		pop - idle, idle, homeless, hungry, town.amount(&"berries"), town.amount(&"carrot"), town.free_beds(world),
+		"\nNight: workers sleep" if world.is_night() else ""]
+	_stock.modulate = WARN if homeless > 0 or hungry > 0 else Color.WHITE

@@ -42,7 +42,11 @@ func move_to(cell: Vector2i, seconds: float) -> void:
 
 
 func refresh(w: Worker, world: WorldState) -> void:
-	_working = w.is_working()
+	visible = not SleepSystem.is_indoors(w)
+	var asleep := w.job != null and w.job.kind == Job.Kind.SLEEP and w.job.phase == Job.Phase.WORKING
+	_body.modulate = w.tint.darkened(0.35) if asleep else w.tint
+	modulate.a = 0.6 if w.leaving else 1.0
+	_working = w.is_working() and not asleep
 	_badge.rotation = 0.0
 	var job := w.job
 	if w.carry_qty > 0:

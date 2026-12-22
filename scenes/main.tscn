@@ -14,6 +14,10 @@
 [ext_resource type="Script" path="res://input/tool_controller.gd" id="12_tools"]
 [ext_resource type="PackedScene" path="res://ui/build_menu.tscn" id="13_menu"]
 [ext_resource type="PackedScene" path="res://ui/building_panel.tscn" id="14_panel"]
+[ext_resource type="Script" path="res://view/day_night.gd" id="15_daynight"]
+[ext_resource type="PackedScene" path="res://ui/goals_panel.tscn" id="16_goals"]
+[ext_resource type="PackedScene" path="res://ui/toasts.tscn" id="17_toasts"]
+[ext_resource type="PackedScene" path="res://ui/banner.tscn" id="18_banner"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -73,6 +77,10 @@ host = NodePath("../LocalHost")
 modulate = Color(1, 1, 1, 0.6)
 tile_set = ExtResource("4_tiles")
 
+[node name="DayNight" type="CanvasModulate" parent="." node_paths=PackedStringArray("host")]
+script = ExtResource("15_daynight")
+host = NodePath("../LocalHost")
+
 [node name="Camera" type="Camera2D" parent="."]
 script = ExtResource("5_cam")
 zoom_step = 1.0
@@ -98,6 +106,15 @@ tools = NodePath("../../Tools")
 [node name="BuildMenu" parent="UI" node_paths=PackedStringArray("host", "tools") instance=ExtResource("13_menu")]
 host = NodePath("../../LocalHost")
 tools = NodePath("../../Tools")
+
+[node name="GoalsPanel" parent="UI" node_paths=PackedStringArray("host") instance=ExtResource("16_goals")]
+host = NodePath("../../LocalHost")
+
+[node name="Toasts" parent="UI" node_paths=PackedStringArray("host") instance=ExtResource("17_toasts")]
+host = NodePath("../../LocalHost")
+
+[node name="Banner" parent="UI" node_paths=PackedStringArray("host") instance=ExtResource("18_banner")]
+host = NodePath("../../LocalHost")
 
 [node name="DebugOverlay" parent="." node_paths=PackedStringArray("ground") instance=ExtResource("8_debug")]
 visible = false

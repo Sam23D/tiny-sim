@@ -57,4 +57,5 @@ size_flags_horizontal = 3
 
 [node name="Stock" type="Label" parent="Row"]
 unique_name_in_owner = true
+mouse_filter = 1
 text = "Wood 0"
