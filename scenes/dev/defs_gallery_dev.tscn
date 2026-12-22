@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/dev/defs_gallery.gd" id="1_gallery"]
+[ext_resource type="TileSet" path="res://data/world_tileset.tres" id="2_tiles"]
+[ext_resource type="Script" path="res://scripts/dev/dev_camera.gd" id="3_cam"]
+
+[node name="DefsGalleryDev" type="Node2D"]
+script = ExtResource("1_gallery")
+
+[node name="Tiles" type="TileMapLayer" parent="."]
+show_behind_parent = true
+tile_set = ExtResource("2_tiles")
+
+[node name="Top" type="TileMapLayer" parent="."]
+show_behind_parent = true
+tile_set = ExtResource("2_tiles")
+
+[node name="DevCamera" type="Camera2D" parent="."]
+position = Vector2(216, 110)
+zoom = Vector2(0.75, 0.75)
+script = ExtResource("3_cam")
