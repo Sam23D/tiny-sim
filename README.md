@@ -38,15 +38,18 @@ Rule: only `WorldState.apply()` mutates the sim. UI/input call `LocalHost.submit
 
 ## Goal of the game
 
-Found the hamlet by finishing four goals (G panel): 3 houses, 6 field tiles harvested, 10 villagers, 60 food at dawn. Villagers drink 1 water and eat 1 food at every dawn, leave after 2 hungry or 2 thirsty days or 3 nights without a bed, and one newcomer arrives per day while there is a free bed and 2 food and 2 water per head. Build a Well early and staff it: the camp starts with 20 water (about 4 days), and water takes storage room, so add a Storehouse once stone flows. If everyone leaves, the hamlet is lost (Restart).
+Found the hamlet by finishing four goals (G panel): 3 houses, 6 field tiles harvested, 10 villagers, 60 food at dawn. Villagers drink 1 water and eat 1 food at every dawn, leave after 2 hungry or 2 thirsty days or 3 nights without a bed, and one newcomer arrives per day while there is a free bed and 2 food and 2 water per head. Build a Well early and staff it: the camp starts with 20 water (about 4 days), and water takes storage room, so add a Storehouse once stone flows.
+
+Villagers walk at the speed of the ground (grass 1×, fields 0.7–0.9×, saplings and young trees 0.5–0.67×, mature trees 0.4×, bushes 0.5×, rocks 0.3×; forest and buildings block) and always take the fastest route. Draw **walkways** from the Paths section of the blueprint menu (drag an L-line; Shift bends the other way, Ctrl erases): a **Dirt path** is free and 1.3× faster, a **Stone road** costs 1 stone a tile and is 1.7× faster. Idle villagers without a job lay them. A road from the camp to busy workplaces cuts each delivery trip by about a quarter. If everyone leaves, the hamlet is lost (Restart).
 
 ## Run
 
 | What | How |
 |---|---|
 | Game | F5, or `cli.js scene play --mode main` |
-| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m4.gd`, `test_m6.gd`, `test_m7.gd`, `test_m8.gd`, `test_m9.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log (with water and who left why) in test_m3 |
+| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m4.gd`, `test_m6.gd`, `test_m7.gd`, `test_m8.gd`, `test_m9.gd`, `test_m10.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log (with water and who left why) in test_m3 |
 | Water probe | `godot --headless --path . -s tools/probe_water.gd` (`SEEDS=1,2 DAYS=12`): per-day water drawn/drunk, thirst, storage use and how busy the well's carrier is |
+| Walkway probe | `godot --headless --path . -s tools/probe_walkways.gd` (`SEEDS=1,2 DAYS=2`): delivery-leg ticks and goods stored with no road, a dirt path or a stone road from each workplace to the camp |
 | Perf bench | `godot --headless --path . -s tests/bench_m4.gd` → tick avg/p95/max with 60 workers (fails above 8 ms) |
 | Saves / settings | `user://saves/{quick,autosave}.json`, `user://settings.cfg` (Linux: `~/.local/share/godot/app_userdata/tiny-sim/`) |
 | MCP smoke playtest | open the editor, then `tests/mcp_playtest.sh` (set `MCP_CLI` if cli.js lives elsewhere) |
@@ -75,6 +78,7 @@ Game controls:
 | WASD/arrows, wheel, MMB drag | pan, zoom 1×–4×, pan |
 | Space, 1/2/3 | pause, speed 1×/2×/4× |
 | F3 | debug overlay |
+| F4 | speed overlay: walkways green, slow ground orange to red |
 
 ## Web build and releases
 
