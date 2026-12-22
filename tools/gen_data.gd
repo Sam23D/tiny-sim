@@ -4,6 +4,15 @@ extends SceneTree
 const T := 0
 const F := 1
 const N := Vector2i(-1, -1)
+## Blueprint menu data per buildable building: [category, menu_order, description].
+const MENU := {
+	&"house": [&"housing", 10, "Two beds. Villagers sleep here instead of at the camp."],
+	&"woodcutter": [&"gathering", 20, "Workers chop mature trees nearby and haul the wood."],
+	&"forager": [&"gathering", 30, "Workers pick ripe berry bushes nearby for food."],
+	&"quarry": [&"gathering", 40, "Workers break rocks nearby into stone. Rocks run out."],
+	&"farmhouse": [&"farming", 50, "Workers sow and harvest carrot fields you paint nearby."],
+	&"storehouse": [&"storage", 60, "Holds 300 goods, so haulers walk less."],
+}
 
 func _initialize() -> void:
 	for d in ["items", "buildings", "nodes", "crops"]:
@@ -84,6 +93,8 @@ func _building(id: StringName, label: String, fp: Vector2i, door: Vector2i, cost
 	var d := BuildingDef.new()
 	d.id = id; d.display_name = label; d.footprint = fp; d.door = door; d.cost = cost
 	d.build_work = work; d.buildable = buildable; d.stamp_source = src
+	if MENU.has(id):
+		d.category = MENU[id][0]; d.menu_order = MENU[id][1]; d.description = MENU[id][2]
 	var typed: Array[Vector2i] = []
 	for v in stamp: typed.append(v)
 	d.stamp = typed

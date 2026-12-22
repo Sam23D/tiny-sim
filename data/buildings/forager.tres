@@ -21,5 +21,8 @@ cost = {
 &"wood": 6
 }
 build_work = 25
+category = &"gathering"
+menu_order = 30
+description = "Workers pick ripe berry bushes nearby for food."
 stamp = Array[Vector2i]([Vector2i(0, 4), Vector2i(2, 4), Vector2i(0, 5), Vector2i(3, 5), Vector2i(0, 6), Vector2i(3, 7)])
 components = Array[Resource]([SubResource("Resource_qknpv"), SubResource("Resource_lqd66")])

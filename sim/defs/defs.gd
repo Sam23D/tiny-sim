@@ -28,6 +28,17 @@ static func building(id: StringName) -> BuildingDef:
 	return buildings[id]
 
 
+## Buildable defs sorted by menu_order: the blueprint menu's rows.
+static func buildable_buildings() -> Array[BuildingDef]:
+	ensure_loaded()
+	var out: Array[BuildingDef] = []
+	for d: BuildingDef in buildings.values():
+		if d.buildable:
+			out.append(d)
+	out.sort_custom(func(a: BuildingDef, b: BuildingDef) -> bool: return a.menu_order < b.menu_order)
+	return out
+
+
 static func node(id: StringName) -> NodeDef:
 	ensure_loaded()
 	return nodes[id]

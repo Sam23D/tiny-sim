@@ -13,5 +13,8 @@ display_name = "House"
 cost = {
 &"wood": 10
 }
+category = &"housing"
+menu_order = 10
+description = "Two beds. Villagers sleep here instead of at the camp."
 stamp = Array[Vector2i]([Vector2i(0, 4), Vector2i(1, 4), Vector2i(2, 4), Vector2i(0, 5), Vector2i(3, 5), Vector2i(2, 5), Vector2i(0, 7), Vector2i(2, 7), Vector2i(3, 6)])
 components = Array[Resource]([SubResource("Resource_j1ids")])

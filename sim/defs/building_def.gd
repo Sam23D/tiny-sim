@@ -11,6 +11,10 @@ extends Resource
 @export var build_work: int = 40
 ## False for buildings that only exist from the start (the camp).
 @export var buildable: bool = true
+## Blueprint menu: section id, position (ascending, unique) and a one-line description.
+@export var category: StringName = &""
+@export var menu_order: int = 0
+@export var description: String = ""
 @export var stamp_source: int = 0
 ## Row-major atlas coords, footprint.x * footprint.y entries. (-1, -1) leaves the cell empty.
 @export var stamp: Array[Vector2i] = []

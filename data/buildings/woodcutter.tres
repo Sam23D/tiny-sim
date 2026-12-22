@@ -20,5 +20,8 @@ cost = {
 &"wood": 8
 }
 build_work = 30
+category = &"gathering"
+menu_order = 20
+description = "Workers chop mature trees nearby and haul the wood."
 stamp = Array[Vector2i]([Vector2i(4, 4), Vector2i(5, 4), Vector2i(6, 4), Vector2i(4, 5), Vector2i(7, 5), Vector2i(6, 5), Vector2i(0, 7), Vector2i(2, 7), Vector2i(3, 6)])
 components = Array[Resource]([SubResource("Resource_jits7"), SubResource("Resource_kp0b5")])

@@ -21,5 +21,8 @@ cost = {
 &"wood": 12
 }
 build_work = 50
+category = &"farming"
+menu_order = 50
+description = "Workers sow and harvest carrot fields you paint nearby."
 stamp = Array[Vector2i]([Vector2i(4, 4), Vector2i(7, 4), Vector2i(6, 4), Vector2i(4, 5), Vector2i(7, 5), Vector2i(6, 5), Vector2i(4, 7), Vector2i(6, 7), Vector2i(7, 6)])
 components = Array[Resource]([SubResource("Resource_aagdt"), SubResource("Resource_0th35")])
