@@ -61,7 +61,28 @@ size_flags_horizontal = 3
 unique_name_in_owner = true
 mouse_filter = 1
 theme_type_variation = &"HudLabel"
-text = "Wood 0"
+text = "Pop 0"
+
+[node name="Chips" type="HBoxContainer" parent="Row"]
+unique_name_in_owner = true
+theme_override_constants/separation = 5
+
+[node name="CapGap" type="Control" parent="Row"]
+custom_minimum_size = Vector2(2, 0)
+mouse_filter = 2
+
+[node name="CapIcon" type="TextureRect" parent="Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(16, 16)
+size_flags_vertical = 4
+mouse_filter = 2
+stretch_mode = 3
+
+[node name="Cap" type="Label" parent="Row"]
+unique_name_in_owner = true
+mouse_filter = 1
+theme_type_variation = &"HudLabel"
+text = "0/0"
 
 [node name="Menu" type="Button" parent="Row"]
 unique_name_in_owner = true

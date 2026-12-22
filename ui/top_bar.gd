@@ -1,6 +1,7 @@
 class_name TopBar
 extends PanelContainer
-## Day, day-progress bar, speed buttons and town stock. Reads events; sends SetSpeed commands.
+## Day, day-progress bar, speed buttons and town stock (Pop, then icon chips for wood, stone,
+## food and water, then storage used/capacity). Reads events; sends SetSpeed commands.
 
 signal menu_pressed
 
@@ -11,6 +12,10 @@ var _dirty := true
 @onready var _day: Label = %Day
 @onready var _clock: ProgressBar = %Clock
 @onready var _stock: Label = %Stock
+@onready var _chips_box: HBoxContainer = %Chips
+@onready var _cap: Label = %Cap
+## Chip per shown good; food uses the berries icon and shows every food tagged good.
+var _chips: Dictionary = {}  # &"wood", &"stone", &"food", &"water" -> HBoxContainer
 @onready var _speed_buttons: Dictionary = {0: %Pause, 1: %Speed1, 2: %Speed2, 4: %Speed4}
 
 
@@ -21,6 +26,12 @@ func _ready() -> void:
 		button.pressed.connect(host.submit.bind({type = &"SetSpeed", multiplier = multiplier}))
 	%Menu.pressed.connect(menu_pressed.emit)
 	%Menu.add_to_group(&"opens_game_menu")  # clicking it toggles, not click-outside
+	for key: StringName in [&"wood", &"stone", &"food", &"water"]:
+		var chip := ItemIcons.chip(&"berries" if key == &"food" else key, 0, &"HudLabel")
+		chip.name = "Chip_%s" % key
+		_chips_box.add_child(chip)
+		_chips[key] = chip
+	(%CapIcon as TextureRect).texture = ItemIcons.crate()
 
 
 func _on_event(_ev: Dictionary) -> void:
@@ -42,8 +53,12 @@ func _refresh() -> void:
 	var town := world.first_town()
 	var pop := town.worker_ids.size()
 	var water := town.amount(&"water")
-	_stock.text = "Pop %d  Wood %d  Stone %d  Food %d  Water %d  %d/%d" % [pop,
-		town.amount(&"wood"), town.amount(&"stone"), town.food(), water, town.used(), town.capacity]
+	_stock.text = "Pop %d" % pop
+	var values := {&"wood": town.amount(&"wood"), &"stone": town.amount(&"stone"), &"food": town.food(), &"water": water}
+	for key: StringName in _chips:
+		(_chips[key].get_node("Amount") as Label).text = str(values[key])
+	_cap.text = "%d/%d" % [town.used(), town.capacity]
+	_cap.theme_type_variation = &"HudWarn" if town.used() >= town.capacity * StorageList.WARN_AT else &"HudLabel"
 	var homeless := town.homeless_count(world)
 	var hungry := 0
 	var thirsty := 0
@@ -66,3 +81,12 @@ func _refresh() -> void:
 	# (villagers from storage; animals from troughs, refilled from storage).
 	var warn := homeless > 0 or hungry > 0 or thirsty > 0 or water < pop or water + troughs < pop + animals_drink
 	_stock.theme_type_variation = &"HudWarn" if warn else &"HudLabel"
+	var water_short := water < pop or water + troughs < pop + animals_drink
+	(_chips[&"water"].get_node("Amount") as Label).theme_type_variation = &"HudWarn" if water_short else &"HudLabel"
+	(_chips[&"food"].get_node("Amount") as Label).theme_type_variation = &"HudWarn" if hungry > 0 or town.food() < pop else &"HudLabel"
+	_chips[&"wood"].tooltip_text = "Wood %d" % values[&"wood"]
+	_chips[&"stone"].tooltip_text = "Stone %d" % values[&"stone"]
+	_chips[&"food"].tooltip_text = "Food %d: berries %d, carrots %d, eggs %d, milk %d (%d eaten at dawn)" % [town.food(),
+		town.amount(&"berries"), town.amount(&"carrot"), town.amount(&"egg"), town.amount(&"milk"), pop]
+	_chips[&"water"].tooltip_text = "Water %d (%d drink at dawn)%s" % [water, pop, animals_line]
+	_cap.tooltip_text = "Storage %d/%d" % [town.used(), town.capacity]

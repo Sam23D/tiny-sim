@@ -253,7 +253,8 @@ func _test_ui() -> void:
 	var bar: Control = ui.get_node("TopBar")
 	var stock: Label = bar.get_node("%Stock")
 	w.speed = 0
-	_check(stock.text.contains("Water 20"), "top bar shows water (%s)" % stock.text)
+	var water_amount: Label = bar.get_node("%Chips/Chip_water/Amount")
+	_check(water_amount.text == "20", "top bar shows water (%s)" % water_amount.text)
 	var reserved := {}
 	for i in 3:
 		_debug_place(host, &"house", reserved)  # beds for all, so only water can warn

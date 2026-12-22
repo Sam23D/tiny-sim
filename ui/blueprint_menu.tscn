@@ -69,9 +69,9 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 26)
 autowrap_mode = 3
 
-[node name="Cost" type="Label" parent="Box/Columns/Preview"]
+[node name="Cost" type="HBoxContainer" parent="Box/Columns/Preview"]
 unique_name_in_owner = true
-autowrap_mode = 3
+custom_minimum_size = Vector2(0, 16)
 
 [node name="Missing" type="Label" parent="Box/Columns/Preview"]
 unique_name_in_owner = true

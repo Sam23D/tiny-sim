@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://ui/building_panel.gd" id="1_panel"]
+[ext_resource type="PackedScene" path="res://ui/storage_list.tscn" id="2_list"]
 
 [node name="BuildingPanel" type="PanelContainer"]
 anchors_preset = 3
@@ -58,6 +59,10 @@ autowrap_mode = 3
 [node name="Goods" type="Label" parent="Box"]
 unique_name_in_owner = true
 autowrap_mode = 3
+
+[node name="StorageList" parent="Box" instance=ExtResource("2_list")]
+unique_name_in_owner = true
+visible = false
 
 [node name="Remove" type="Button" parent="Box"]
 unique_name_in_owner = true

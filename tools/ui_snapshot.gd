@@ -3,7 +3,7 @@ extends SceneTree
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
 ## toasts), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
-## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens),
+## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage (camp panel),
 ## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
 
@@ -149,6 +149,17 @@ func _run() -> void:
 		await _shot(out, "ranch")
 		cam.position = keep_pos
 		tools.select(-1)
+
+	# Storage panel (M12): the camp with every good, hovering the berries row.
+	var hub: Building = w.buildings[w.first_town().hub_id]
+	var stock := {&"wood": 42, &"stone": 12, &"berries": 30, &"carrot": 18, &"egg": 9, &"milk": 6, &"water": 25}
+	for item: StringName in stock:
+		hub.storage[item] = stock[item]  # fixture
+	w.first_town().recompute(w)
+	tools.select(hub.id)
+	await _frames(4)
+	await _shot(out, "storage")
+	tools.select(-1)
 
 	var menu: GameMenu = ui.get_node("GameMenu")
 	menu.open()

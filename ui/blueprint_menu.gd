@@ -15,13 +15,13 @@ const CATEGORIES := [
 	[&"storage", "Storage"], [&"ranching", "Ranching"],
 ]
 const TILE := 16
-## Fixed cost column so every row button has the same width ("10 stone 20 wood" fits).
+## Fixed cost column so every row button has the same width (two icon chips fit).
 const COST_WIDTH := 72.0
 
 @export var host: LocalHost
 @export var tools: ToolController
 
-var _rows: Dictionary = {}  # def id -> {button: Button, cost: Label}
+var _rows: Dictionary = {}  # def id -> {button: Button, cost: HBoxContainer of item chips}
 var _path_rows: Dictionary = {}  # walkway def id -> Button
 var _shown: BuildingDef
 var _shown_path: WalkwayDef
@@ -43,7 +43,7 @@ var current_tab: StringName = &""
 @onready var _name: Label = %Name
 @onready var _desc: Label = %Desc
 @onready var _facts: Label = %Facts
-@onready var _cost: Label = %Cost
+@onready var _cost: HBoxContainer = %Cost
 @onready var _missing: Label = %Missing
 
 
@@ -200,9 +200,11 @@ func _add_row(def: BuildingDef, parent: Container) -> void:
 	b.pressed.connect(func() -> void: _pick(def.id))
 	b.mouse_entered.connect(func() -> void: _show(def))
 	row.add_child(b)
-	var cost := Label.new()
-	cost.text = short_cost(def)
+	var cost := HBoxContainer.new()
+	cost.name = "Cost"
 	cost.custom_minimum_size.x = COST_WIDTH
+	cost.tooltip_text = short_cost(def)
+	ItemIcons.fill_cost(cost, def.cost)
 	row.add_child(cost)
 	parent.add_child(row)
 	_rows[def.id] = {button = b, cost = cost}
@@ -220,9 +222,11 @@ func _add_path_row(def: WalkwayDef, parent: Container) -> void:
 	b.pressed.connect(func() -> void: _pick_path(def.id))
 	b.mouse_entered.connect(func() -> void: _show_path(def))
 	row.add_child(b)
-	var cost := Label.new()
-	cost.text = path_cost(def)
+	var cost := HBoxContainer.new()
+	cost.name = "Cost"
 	cost.custom_minimum_size.x = COST_WIDTH
+	cost.tooltip_text = path_cost(def)
+	ItemIcons.fill_cost(cost, def.cost, "a tile")
 	row.add_child(cost)
 	parent.add_child(row)
 	_path_rows[def.id] = b
@@ -248,7 +252,7 @@ func _show_path(def: WalkwayDef) -> void:
 	_name.text = def.display_name
 	_desc.text = def.description
 	_facts.text = path_facts(def)
-	_cost.text = "Cost: " + path_cost(def)
+	_show_cost(def.cost, "a tile")
 	_refresh_rows()
 
 
@@ -287,7 +291,8 @@ func _refresh_rows() -> void:
 	for id: StringName in _rows:
 		var ok := town.can_afford(Defs.building(id).cost)
 		(_rows[id].button as Button).disabled = not ok
-		(_rows[id].cost as Label).theme_type_variation = &"" if ok else &"LabelWarn"
+		ItemIcons.mark_short(_rows[id].cost, town)  # only the missing goods turn gold
+	ItemIcons.mark_short(_cost, town)
 	if _shown != null:
 		_missing.text = _missing_text(_shown, town)  # empty keeps its line: no height jump
 	elif _shown_path != null:
@@ -311,8 +316,17 @@ func _show(def: BuildingDef) -> void:
 	_name.text = def.display_name
 	_desc.text = def.description
 	_facts.text = facts(def)
-	_cost.text = "Cost: " + short_cost(def)
+	_show_cost(def.cost)
 	_refresh_rows()
+
+
+## Preview cost line: "Cost [wood]12 [stone]4" with icon chips.
+func _show_cost(cost: Dictionary, suffix: String = "") -> void:
+	ItemIcons.fill_cost(_cost, cost, suffix)
+	var head := Label.new()
+	head.text = "Cost"
+	_cost.add_child(head)
+	_cost.move_child(head, 0)
 
 
 ## "3x3, 2 workers" / "3x3, 2 beds" / "3x6, holds 300".

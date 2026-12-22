@@ -1,7 +1,7 @@
 class_name BuildingPanel
 extends PanelContainer
 ## Details for the selected building: status, slots [-] n/m [+], workers or residents,
-## storage or fields, and Demolish/Cancel. Reads state; sends commands.
+## storage (StorageList: icon rows + capacity) or fields, and Demolish/Cancel. Reads state; sends commands.
 
 @export var host: LocalHost
 @export var tools: ToolController
@@ -16,6 +16,7 @@ var _dirty := false
 @onready var _plus: Button = %Plus
 @onready var _people: Label = %People
 @onready var _goods: Label = %Goods
+@onready var _storage_list: StorageList = %StorageList
 @onready var _remove: Button = %Remove
 
 
@@ -52,6 +53,8 @@ func _refresh() -> void:
 		_status.text = RanchSystem.status(world, b)
 	elif workplace != null:
 		_status.text = "Working" if JobSystem.has_work(world, b) else "Nothing to do"
+	elif b.id == (world.towns[b.town_id] as Town).hub_id:
+		_status.text = "Night shelter for the homeless (%d tonight)" % (world.towns[b.town_id] as Town).homeless_count(world)
 	else:
 		_status.text = ""
 	_status.visible = _status.text != ""
@@ -72,11 +75,9 @@ func _refresh() -> void:
 	_people.visible = _people.text != ""
 
 	var goods := ""
-	if def.get_component(StorageComponent) != null and b.is_complete():
-		var parts := PackedStringArray()
-		for item: StringName in b.storage:
-			parts.append("%s %d" % [Defs.item(item).display_name, b.storage[item]])
-		goods = "%s (%d/%d)" % [", ".join(parts), b.stored_total(), b.stored_total() + b.free_capacity()]
+	_storage_list.visible = def.get_component(StorageComponent) != null and b.is_complete()
+	if _storage_list.visible:
+		_storage_list.show_building(world, b)  # icon rows replace the goods line (M12)
 	elif def.get_component(FarmComponent) != null and b.is_complete():
 		goods = "Fields %d (F to paint)" % FarmSystem.field_count(world, b)
 	var pen := def.get_component(AnimalPenComponent) as AnimalPenComponent

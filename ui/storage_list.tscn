@@ -1,0 +1,31 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/storage_list.gd" id="1_list"]
+
+[node name="StorageList" type="VBoxContainer"]
+theme_override_constants/separation = 1
+script = ExtResource("1_list")
+
+[node name="Capacity" type="HBoxContainer" parent="."]
+theme_override_constants/separation = 3
+
+[node name="Bar" type="ProgressBar" parent="Capacity"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 8)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+show_percentage = false
+
+[node name="CapLabel" type="Label" parent="Capacity"]
+unique_name_in_owner = true
+text = "0/0"
+
+[node name="Rows" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+theme_override_constants/separation = 0
+
+[node name="Empty" type="Label" parent="."]
+unique_name_in_owner = true
+theme_type_variation = &"LabelMuted"
+text = "Empty"
