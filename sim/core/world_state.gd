@@ -125,6 +125,11 @@ func apply(ev: Dictionary) -> void:
 			_set_node_stage(nodes[ev.node_id], ev.stage)
 		&"NodeStageChanged":
 			_set_node_stage(nodes[ev.node_id], ev.stage)
+		&"CraftCompleted":
+			var w: Worker = workers[ev.worker_id]
+			if ev.qty > 0:
+				w.carry_item = ev.item
+				w.carry_qty += ev.qty
 
 		# Goods
 		&"ItemsStored":

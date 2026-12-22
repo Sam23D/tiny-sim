@@ -1,6 +1,6 @@
 class_name JobSystem
 ## Idle workers pick their next job: deliver (or drop) what they carry -> sleep at night ->
-## work their slot (gather / farm) -> if unassigned: build, haul piles -> wander.
+## work their slot (gather / farm / craft) -> if unassigned: build, haul piles -> wander.
 ## Also runs the wander job. Leavers are DaySystem's.
 
 const WANDER_RADIUS := 4
@@ -36,6 +36,8 @@ static func tick(world: WorldState, emit: Callable) -> void:
 static func has_work(world: WorldState, b: Building) -> bool:
 	if b.def().get_component(FarmComponent) != null:
 		return FarmSystem.has_targets(world, b)
+	if b.def().get_component(RecipeComponent) != null:
+		return ProductionSystem.has_targets(world, b)
 	return GatherSystem.has_targets(world, b)
 
 
@@ -43,6 +45,8 @@ static func _take_workplace_job(world: WorldState, w: Worker, emit: Callable) ->
 	var b: Building = world.buildings[w.assignment]
 	if b.def().get_component(FarmComponent) != null:
 		return FarmSystem.try_take(world, w, emit)
+	if b.def().get_component(RecipeComponent) != null:
+		return ProductionSystem.try_take(world, w, emit)
 	return GatherSystem.try_take(world, w, emit)
 
 

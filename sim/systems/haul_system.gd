@@ -75,6 +75,11 @@ static func _pick_up(world: WorldState, w: Worker, emit: Callable) -> void:
 	continue_to_storage(world, w, emit)
 
 
+## Read-only: does any storage in the town have room?
+static func has_room(world: WorldState, town_id: int) -> bool:
+	return _any_room(world, town_id)
+
+
 static func _any_room(world: WorldState, town_id: int) -> bool:
 	for bid in world.towns[town_id].building_ids:
 		if (world.buildings[bid] as Building).free_capacity() > 0:

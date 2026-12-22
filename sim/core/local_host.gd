@@ -86,6 +86,7 @@ func _run_systems() -> void:
 	ConstructionSystem.tick(world, _emit)
 	GatherSystem.tick(world, _emit)
 	FarmSystem.tick(world, _emit)
+	ProductionSystem.tick(world, _emit)
 	HaulSystem.tick(world, _emit)
 	HousingSystem.tick(world, _emit)
 	AutoFillSystem.tick(world, _emit)
