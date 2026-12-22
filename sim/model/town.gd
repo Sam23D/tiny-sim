@@ -4,7 +4,10 @@ extends RefCounted
 
 var id: int
 var name: String
+## The camp: arrival point and idle gathering spot.
+var hub_id: int = -1
 var building_ids: Array[int] = []
+var worker_ids: Array[int] = []
 var stock: Dictionary = {}  # StringName item id -> int
 var capacity: int = 0
 
@@ -46,3 +49,11 @@ func used() -> int:
 	for qty: int in stock.values():
 		total += qty
 	return total
+
+
+func idle_count(world: WorldState) -> int:
+	var n := 0
+	for wid in worker_ids:
+		if (world.workers[wid] as Worker).assignment < 0:
+			n += 1
+	return n

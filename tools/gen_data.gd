@@ -1,0 +1,108 @@
+extends SceneTree
+## Regenerates data/*.tres (items, buildings, nodes, crops). Source 0 = Tiny Town, 1 = Tiny Farm.
+## Run: godot --headless --path . -s tools/gen_data.gd  (hand edits to those .tres get overwritten)
+const T := 0
+const F := 1
+const N := Vector2i(-1, -1)
+
+func _initialize() -> void:
+	for d in ["items", "buildings", "nodes", "crops"]:
+		DirAccess.make_dir_recursive_absolute("res://data/" + d)
+	_item(&"wood", "Wood", [&"material"], T, Vector2i(10, 8))
+	_item(&"stone", "Stone", [&"material"], F, Vector2i(5, 7))
+	_item(&"berries", "Berries", [&"food"], F, Vector2i(6, 6))
+	_item(&"carrot", "Carrot", [&"food"], F, Vector2i(8, 0))
+
+	var house_roof := [Vector2i(0,4), Vector2i(1,4), Vector2i(2,4), Vector2i(0,5), Vector2i(3,5), Vector2i(2,5)]
+	var red_roof := [Vector2i(4,4), Vector2i(5,4), Vector2i(6,4), Vector2i(4,5), Vector2i(7,5), Vector2i(6,5)]
+	var red_roof_chimney := [Vector2i(4,4), Vector2i(7,4), Vector2i(6,4), Vector2i(4,5), Vector2i(7,5), Vector2i(6,5)]
+	var wood_wall := [Vector2i(0,7), Vector2i(2,7), Vector2i(3,6)]
+	var stone_wall := [Vector2i(4,7), Vector2i(6,7), Vector2i(7,6)]
+
+	_building(&"camp", "Camp", Vector2i(3, 2), Vector2i(1, 1), {}, 0, false, F,
+		[Vector2i(1,7), Vector2i(4,6), Vector2i(2,6), Vector2i(1,8), N, Vector2i(0,8)],
+		[_c(StorageComponent, {capacity = 150})])
+	_building(&"house", "House", Vector2i(3, 3), Vector2i(1, 2), {&"wood": 10}, 40, true, T,
+		house_roof + wood_wall, [_c(HousingComponent, {beds = 2})])
+	_building(&"woodcutter", "Woodcutter's Lodge", Vector2i(3, 3), Vector2i(1, 2), {&"wood": 8}, 30, true, T,
+		red_roof + wood_wall, [_c(WorkplaceComponent, {slots = 2, tool_source = T, tool_atlas = Vector2i(7, 10)}), _c(GatherComponent, {node_tag = &"tree", radius = 6})])
+	_building(&"forager", "Forager's Hut", Vector2i(2, 3), Vector2i(1, 2), {&"wood": 6}, 25, true, T,
+		[Vector2i(0,4), Vector2i(2,4), Vector2i(0,5), Vector2i(3,5), Vector2i(0,6), Vector2i(3,7)],
+		[_c(WorkplaceComponent, {slots = 2, tool_source = T, tool_atlas = Vector2i(9, 10)}), _c(GatherComponent, {node_tag = &"bush", radius = 6})])
+	_building(&"quarry", "Quarry Camp", Vector2i(3, 3), Vector2i(1, 2), {&"wood": 10}, 35, true, T,
+		house_roof + stone_wall, [_c(WorkplaceComponent, {slots = 2, tool_source = T, tool_atlas = Vector2i(7, 9)}), _c(GatherComponent, {node_tag = &"rock", radius = 6})])
+	_building(&"farmhouse", "Farmhouse", Vector2i(3, 3), Vector2i(1, 2), {&"wood": 12, &"stone": 4}, 50, true, T,
+		red_roof_chimney + stone_wall, [_c(WorkplaceComponent, {slots = 2, tool_source = F, tool_atlas = Vector2i(4, 7)}), _c(FarmComponent, {crop = &"carrot", radius = 5})])
+	_building(&"storehouse", "Storehouse", Vector2i(3, 6), Vector2i(1, 5), {&"wood": 20, &"stone": 10}, 70, true, F,
+		[N, Vector2i(10,6), N, Vector2i(9,7), Vector2i(10,7), Vector2i(11,7), Vector2i(9,9), Vector2i(10,9), Vector2i(11,9),
+		 Vector2i(6,7), Vector2i(7,7), Vector2i(8,7), Vector2i(6,9), Vector2i(7,9), Vector2i(8,9), Vector2i(6,10), Vector2i(7,10), Vector2i(8,10)],
+		[_c(StorageComponent, {capacity = 300})],
+		[N, N, N, N, N, N, N, N, N, Vector2i(9,10), N, Vector2i(11,10), N, N, N, N, N, N])
+
+	# Tree: 0 sapling -> 1 young -> 2 mature (chop) -> 3 stump -> 0
+	_node(&"tree", &"tree", 1, 20, &"wood", 3, [
+		_s(&"sapling", T, Vector2i(5, 1), N, 1, -2),
+		_s(&"young", T, Vector2i(4, 2), N, 2, -2),
+		_s(&"mature", T, Vector2i(4, 1), Vector2i(4, 0), -1, 3),
+		_s(&"stump", F, Vector2i(2, 3), N, 0, -2)])
+	# Berry bush: 0 ripe (pick) -> 1 picked -> 0
+	_node(&"berry_bush", &"bush", 1, 10, &"berries", 2, [
+		_s(&"ripe", F, Vector2i(6, 6), N, -1, 1),
+		_s(&"picked", F, Vector2i(3, 3), N, 0, -2)])
+	# Rock: 0 pile (break) -> 1 stones (break) -> removed. Finite.
+	_node(&"rock", &"rock", 0, 30, &"stone", 2, [
+		_s(&"pile", F, Vector2i(5, 7), N, -1, 1),
+		_s(&"stones", F, Vector2i(5, 6), N, -1, -1)])
+
+	var carrot := CropDef.new()
+	carrot.id = &"carrot"
+	carrot.stage_atlas = [Vector2i(4, 0), Vector2i(5, 0), Vector2i(6, 0), Vector2i(7, 0)]
+	carrot.yield_item = &"carrot"
+	carrot.yield_qty = 3
+	_save(carrot, "crops/carrot")
+	print("data generated")
+	quit()
+
+func _c(type: Script, props: Dictionary) -> Resource:
+	var r: Resource = type.new()
+	for k in props: r.set(k, props[k])
+	return r
+
+func _s(n: StringName, src: int, atlas: Vector2i, top: Vector2i, grow_to: int, harvest_to: int) -> NodeStage:
+	var s := NodeStage.new()
+	s.name = n; s.source = src; s.atlas = atlas; s.top_atlas = top; s.grow_to = grow_to; s.harvest_to = harvest_to
+	return s
+
+func _item(id: StringName, label: String, tags: Array[StringName], src: int, atlas: Vector2i) -> void:
+	var d := ItemDef.new()
+	d.id = id; d.display_name = label; d.tags = tags; d.icon_source = src; d.icon_atlas = atlas
+	_save(d, "items/" + id)
+
+func _building(id: StringName, label: String, fp: Vector2i, door: Vector2i, cost: Dictionary, work: int,
+		buildable: bool, src: int, stamp: Array, comps: Array, overlay: Array = []) -> void:
+	assert(stamp.size() == fp.x * fp.y, "%s stamp size" % id)
+	var d := BuildingDef.new()
+	d.id = id; d.display_name = label; d.footprint = fp; d.door = door; d.cost = cost
+	d.build_work = work; d.buildable = buildable; d.stamp_source = src
+	var typed: Array[Vector2i] = []
+	for v in stamp: typed.append(v)
+	d.stamp = typed
+	var top: Array[Vector2i] = []
+	for v in overlay: top.append(v)
+	d.overlay = top
+	var cs: Array[Resource] = []
+	for c in comps: cs.append(c)
+	d.components = cs
+	_save(d, "buildings/" + id)
+
+func _node(id: StringName, tag: StringName, grow_days: int, work: int, item: StringName, qty: int, stages: Array) -> void:
+	var d := NodeDef.new()
+	d.id = id; d.tag = tag; d.grow_days = grow_days; d.work_ticks = work; d.yield_item = item; d.yield_qty = qty
+	var typed: Array[NodeStage] = []
+	for s in stages: typed.append(s)
+	d.stages = typed
+	_save(d, "nodes/" + id)
+
+func _save(r: Resource, path: String) -> void:
+	var err := ResourceSaver.save(r, "res://data/%s.tres" % path)
+	assert(err == OK, path)

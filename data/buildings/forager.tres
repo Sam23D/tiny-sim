@@ -6,6 +6,7 @@
 
 [sub_resource type="Resource" id="Resource_qknpv"]
 script = ExtResource("1_mcxyp")
+tool_atlas = Vector2i(9, 10)
 
 [sub_resource type="Resource" id="Resource_lqd66"]
 script = ExtResource("2_6wbu7")

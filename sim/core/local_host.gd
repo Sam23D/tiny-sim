@@ -25,6 +25,7 @@ func new_game(map_seed: int, width: int = 64, height: int = 48) -> void:
 	world = WorldState.new()
 	world.ticks_per_day = ticks_per_day
 	_emit(&"WorldCreated", {map_seed = map_seed, width = width, height = height})
+	Population.spawn_initial(world, _emit)
 	bus.flush()
 
 
@@ -49,11 +50,16 @@ func _process(delta: float) -> void:
 	bus.flush()
 
 
+## One sim tick, systems in spec §13.4 order.
 func _step() -> void:
 	_emit(&"ClockTicked", {})
-	# M1+: systems tick here in spec §13.4 order.
+	GatherSystem.tick(world, _emit)
+	HaulSystem.tick(world, _emit)
+	JobSystem.tick(world, _emit)
+	MovementSystem.tick(world, _emit)
 	if world.time_of_day() == 0:
 		_emit(&"DayStarted", {day = world.day + 1})
+		GrowthSystem.on_day(world, _emit)
 
 
 func _emit(type: StringName, payload: Dictionary) -> void:
@@ -70,3 +76,5 @@ func _setup() -> void:
 	bus.event_emitted.connect(event_emitted.emit)
 	gateway.rejected.connect(command_rejected.emit)
 	SpeedCommands.register(gateway)
+	WorkerCommands.register(gateway)
+	BuildingCommands.register(gateway)

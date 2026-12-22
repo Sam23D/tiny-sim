@@ -10,6 +10,8 @@ var town_id: int
 var cell: Vector2i  # top-left of the footprint
 var state: State
 var storage: Dictionary = {}  # StringName item id -> int
+## Assigned worker ids in assignment order (last = first to be released).
+var workers: Array[int] = []
 
 
 func _init(building_id: int, building_def: StringName, owner_town: int, top_left: Vector2i, initial: State) -> void:
@@ -28,6 +30,11 @@ func door_cell() -> Vector2i:
 	return cell + def().door
 
 
+## Middle of the footprint in cell units, for radius checks.
+func center() -> Vector2:
+	return Vector2(cell) + Vector2(def().footprint - Vector2i.ONE) / 2.0
+
+
 func cells() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var size := def().footprint
@@ -35,3 +42,18 @@ func cells() -> Array[Vector2i]:
 		for x in size.x:
 			out.append(cell + Vector2i(x, y))
 	return out
+
+
+func stored_total() -> int:
+	var total := 0
+	for qty: int in storage.values():
+		total += qty
+	return total
+
+
+## Room left in this building's storage; 0 when it has no StorageComponent or isn't built.
+func free_capacity() -> int:
+	var comp := def().get_component(StorageComponent) as StorageComponent
+	if comp == null or state != State.COMPLETE:
+		return 0
+	return comp.capacity - stored_total()

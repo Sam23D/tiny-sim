@@ -23,8 +23,25 @@ func is_walkable(c: Vector2i) -> bool:
 	return _astar.is_in_boundsv(c) and not _astar.is_point_solid(c)
 
 
-## Cells from `from` to `to` inclusive; empty when either end is blocked or unreachable.
+## Cells from `from` to `to` inclusive; empty when `to` is blocked or unreachable.
+## A blocked start is allowed so a worker caught inside a new footprint can walk out.
 func find_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
-	if not is_walkable(from) or not is_walkable(to):
+	if not is_walkable(to) or not _astar.is_in_boundsv(from):
 		return []
-	return _astar.get_id_path(from, to)
+	var start_blocked := _astar.is_point_solid(from)
+	if start_blocked:
+		_astar.set_point_solid(from, false)
+	var path := _astar.get_id_path(from, to)
+	if start_blocked:
+		_astar.set_point_solid(from, true)
+	return path
+
+
+## Steps after `from` toward `to` (empty when already there). null when unreachable.
+func steps(from: Vector2i, to: Vector2i) -> Variant:
+	if from == to:
+		return [] as Array[Vector2i]
+	var path := find_path(from, to)
+	if path.is_empty():
+		return null
+	return path.slice(1)
