@@ -125,6 +125,7 @@ func _test_gathering(map_seed: int) -> void:
 	var bad_moves := 0
 	var shared := 0
 	var harvested := {}
+	var eaten := [0]
 	var on_event := func(ev: Dictionary) -> void:
 		if ev.type == &"WorkerMoved":
 			var step: Vector2i = (ev.to - ev.from).abs()
@@ -132,6 +133,8 @@ func _test_gathering(map_seed: int) -> void:
 				bad_moves += 1
 		elif ev.type == &"NodeHarvested":
 			harvested[ev.item] = harvested.get(ev.item, 0) + ev.qty
+		elif ev.type == &"WorkerAte":
+			eaten[0] += 1
 	host.event_emitted.connect(on_event)
 	for t in TICKS_PER_DAY:
 		host.advance_ticks(1)
@@ -157,7 +160,8 @@ func _test_gathering(map_seed: int) -> void:
 	var total_harvest := 0
 	for qty: int in harvested.values():
 		total_harvest += qty
-	_check(stored + carried == total_harvest, tag + "harvest = stored + carried/piled (%d = %d + %d)" % [total_harvest, stored, carried])
+	_check(stored + carried + eaten[0] == total_harvest,
+		tag + "harvest = stored + carried/piled + eaten (%d = %d + %d + %d)" % [total_harvest, stored, carried, eaten[0]])
 	host.free()
 
 
@@ -190,7 +194,7 @@ func _test_storage_capacity() -> void:
 	w.first_town().recompute(w)
 	_check(camp.free_capacity() == 2, "camp nearly full (%d free)" % camp.free_capacity())
 	_place(host, &"woodcutter", 2, {})
-	host.advance_ticks(TICKS_PER_DAY)
+	host.advance_ticks(TICKS_PER_DAY - 1)  # before the rollover, where eating frees room
 	_check(camp.stored_total() <= 150, "camp never exceeds capacity (%d)" % camp.stored_total())
 	_check(camp.free_capacity() == 0, "camp filled up")
 	host.free()

@@ -15,6 +15,12 @@ var job_order: Array[int] = []
 var auto_fill: bool = false
 ## Set by events that should trigger an auto-fill pass; cleared by AutoFillApplied.
 var autofill_dirty: bool = false
+## Goal id -> true once completed (GoalSystem.GOALS).
+var goals: Dictionary = {}
+## Field cells harvested at least once (goal G2).
+var harvested_cells: Dictionary = {}
+var founded: bool = false
+var lost: bool = false
 
 
 func _init(town_id: int, town_name: String) -> void:
@@ -61,6 +67,18 @@ func can_afford(cost: Dictionary) -> bool:
 		if amount(item) < cost[item]:
 			return false
 	return true
+
+
+func food() -> int:
+	return amount_tagged(&"food")
+
+
+func free_beds(world: WorldState) -> int:
+	var n := 0
+	for bid in building_ids:
+		var b: Building = world.buildings[bid]
+		n += b.beds() - b.residents.size()
+	return n
 
 
 func idle_count(world: WorldState) -> int:

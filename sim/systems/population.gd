@@ -15,8 +15,19 @@ static func spawn_initial(world: WorldState, emit: Callable) -> void:
 	var hub: Building = world.buildings[town.hub_id]
 	var cells := _open_cells_near(world, hub.door_cell() + Vector2i.DOWN, START_WORKERS)
 	for cell in cells:
-		emit.call(&"WorkerArrived", {worker_id = world.peek_id(), town_id = town.id,
-			name = _pick_name(world, town), tint = TINTS[world.rng.randi_range(0, TINTS.size() - 1)], cell = cell})
+		arrive(world, town, cell, emit)
+
+
+## One immigrant at the camp door.
+static func arrive_at_camp(world: WorldState, town: Town, emit: Callable) -> void:
+	var hub: Building = world.buildings[town.hub_id]
+	var cells := _open_cells_near(world, hub.door_front(), 1)
+	arrive(world, town, cells[0] if not cells.is_empty() else hub.door_cell(), emit)
+
+
+static func arrive(world: WorldState, town: Town, cell: Vector2i, emit: Callable) -> void:
+	emit.call(&"WorkerArrived", {worker_id = world.peek_id(), town_id = town.id,
+		name = _pick_name(world, town), tint = TINTS[world.rng.randi_range(0, TINTS.size() - 1)], cell = cell})
 
 
 static func _pick_name(world: WorldState, town: Town) -> String:

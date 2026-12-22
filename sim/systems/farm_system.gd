@@ -88,7 +88,7 @@ static func _start_work(world: WorldState, w: Worker, emit: Callable) -> void:
 		return
 	var workplace := world.buildings[w.job.building_id].def().get_component(WorkplaceComponent) as WorkplaceComponent
 	emit.call(&"JobPhaseChanged", {worker_id = w.id, phase = Job.Phase.WORKING,
-		work_until = world.tick + ceili(WORK[f.state] / workplace.work_speed), storage_id = -1, path = []})
+		work_until = world.tick + w.work_ticks(WORK[f.state], workplace.work_speed), storage_id = -1, path = []})
 
 
 static func _finish(world: WorldState, w: Worker, emit: Callable) -> void:

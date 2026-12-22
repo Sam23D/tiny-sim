@@ -1,6 +1,7 @@
 class_name JobSystem
-## Idle workers pick their next job: deliver (or drop) what they carry -> work their slot
-## (gather / farm) -> if unassigned: build, haul piles -> wander. Also runs the wander job.
+## Idle workers pick their next job: deliver (or drop) what they carry -> sleep at night ->
+## work their slot (gather / farm) -> if unassigned: build, haul piles -> wander.
+## Also runs the wander job. Leavers are DaySystem's.
 
 const WANDER_RADIUS := 4
 const WANDER_TRIES := 6
@@ -10,12 +11,17 @@ const PAUSE_MAX := 12
 
 static func tick(world: WorldState, emit: Callable) -> void:
 	for w: Worker in world.workers.values():
+		if w.leaving:
+			continue
 		if w.job != null:
 			if w.job.kind == Job.Kind.WANDER:
 				_run_wander(world, w, emit)
 			continue
 		if w.carry_qty > 0:
 			HaulSystem.deliver_or_drop(world, w, emit)
+			continue
+		if world.is_night():
+			SleepSystem.start(world, w, emit)
 			continue
 		if w.assignment >= 0:
 			if _take_workplace_job(world, w, emit):

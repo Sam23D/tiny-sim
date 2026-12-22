@@ -3,6 +3,8 @@ extends RefCounted
 ## A villager. Belongs to a town, optionally fills a workplace slot, carries one item type.
 
 const CARRY_MAX := 5
+## Work ticks multiplier without a home (spec: 75 % speed).
+const HOMELESS_SLOWDOWN := 4.0 / 3.0
 
 var id: int
 var town_id: int
@@ -19,6 +21,8 @@ var carry_item: StringName = &""
 var carry_qty: int = 0
 var hunger_days: int = 0
 var homeless_days: int = 0
+## Set by WorkerLeaving: no longer in the town, walking off the map.
+var leaving: bool = false
 
 
 func _init(worker_id: int, owner_town: int, worker_name: String, worker_tint: Color, at: Vector2i) -> void:
@@ -27,6 +31,11 @@ func _init(worker_id: int, owner_town: int, worker_name: String, worker_tint: Co
 	name = worker_name
 	tint = worker_tint
 	cell = at
+
+
+## Ticks this worker needs for `base` work ticks at a workplace of `speed`.
+func work_ticks(base: int, speed: float) -> int:
+	return ceili(base / speed * (HOMELESS_SLOWDOWN if home < 0 else 1.0))
 
 
 func is_idle() -> bool:

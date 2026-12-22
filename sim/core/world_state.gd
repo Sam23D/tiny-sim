@@ -42,8 +42,10 @@ func apply(ev: Dictionary) -> void:
 			_on_completed(b)
 		&"BlueprintPlaced":
 			_add_building(ev.building_id, ev.def_id, ev.cell, ev.town_id, Building.State.BLUEPRINT)
+			_mark_autofill(ev.town_id)
 		&"BlueprintCancelled":
 			_remove_building(buildings[ev.building_id])
+			_mark_autofill(ev.town_id)
 		&"BuildingCompleted":
 			var b: Building = buildings[ev.building_id]
 			b.state = Building.State.COMPLETE
@@ -181,6 +183,8 @@ func apply(ev: Dictionary) -> void:
 		&"FieldWorked":
 			var w: Worker = workers[ev.worker_id]
 			var f: FieldTile = fields[ev.cell]
+			if f.state == FieldTile.State.RIPE:
+				towns[workers[ev.worker_id].town_id].harvested_cells[f.cell] = true
 			f.state = ev.state
 			f.stage_day = day
 			f.reserved_by = -1
@@ -192,6 +196,36 @@ func apply(ev: Dictionary) -> void:
 			f.state = ev.state
 			f.stage_day = day
 
+		# Day loop. WorkerAte/WorkerHungry are the daily tally: they also count homeless days.
+		&"WorkerAte":
+			var w: Worker = workers[ev.worker_id]
+			var b: Building = buildings[ev.building_id]
+			_add_to(b.storage, ev.item, -1)
+			w.hunger_days = 0
+			_tally_home(w)
+			towns[b.town_id].recompute(self)
+		&"WorkerHungry":
+			var w: Worker = workers[ev.worker_id]
+			w.hunger_days += 1
+			_tally_home(w)
+		&"WorkerLeaving":
+			var w: Worker = workers[ev.worker_id]
+			w.leaving = true
+			var town: Town = towns[w.town_id]
+			town.worker_ids.erase(w.id)
+			town.autofill_dirty = town.auto_fill
+			if w.home >= 0:
+				buildings[w.home].residents.erase(w.id)
+				w.home = -1
+		&"WorkerLeft":
+			workers.erase(ev.worker_id)
+		&"GoalCompleted":
+			towns[ev.town_id].goals[ev.goal] = true
+		&"TownFounded":
+			towns[ev.town_id].founded = true
+		&"TownLost":
+			towns[ev.town_id].lost = true
+
 
 ## Id the next introduced entity will get. Put it in the event; apply() claims it.
 func peek_id() -> int:
@@ -201,6 +235,20 @@ func peek_id() -> int:
 ## Tick within the current day, 0..ticks_per_day-1.
 func time_of_day() -> int:
 	return tick % ticks_per_day
+
+
+## Night is the last sixth of the day (ticks 300-359 at 360 ticks/day).
+func night_start() -> int:
+	return ticks_per_day * 5 / 6
+
+
+func is_night() -> bool:
+	return time_of_day() >= night_start()
+
+
+## Tick of the next day rollover.
+func dawn_tick() -> int:
+	return tick - time_of_day() + ticks_per_day
 
 
 ## MVP has a single town; multi-town code should look towns up by id instead.
@@ -253,8 +301,13 @@ func _on_completed(b: Building) -> void:
 	var town: Town = towns[b.town_id]
 	if b.def().get_component(WorkplaceComponent) != null:
 		town.job_order.append(b.id)
-		town.autofill_dirty = town.auto_fill
+	_mark_autofill(town.id)
 	town.recompute(self)
+
+
+func _mark_autofill(town_id: int) -> void:
+	var town: Town = towns[town_id]
+	town.autofill_dirty = town.auto_fill
 
 
 func _remove_building(b: Building) -> void:
@@ -330,6 +383,10 @@ func _set_node_stage(n: ResourceNode, stage: int) -> void:
 		return
 	n.stage = stage
 	n.stage_day = day
+
+
+func _tally_home(w: Worker) -> void:
+	w.homeless_days = w.homeless_days + 1 if w.home < 0 else 0
 
 
 func _take_carry(w: Worker, qty: int) -> void:

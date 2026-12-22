@@ -10,8 +10,10 @@ extends RefCounted
 ## HAUL:    TO_PICKUP (pile) -> (pick up) -> TO_STORAGE -> (store)
 ## DELIVER: TO_STORAGE -> (store)
 ## WANDER:  TO_TARGET -> WORKING (idle pause)
+## SLEEP:   TO_TARGET (home door or camp) -> WORKING until dawn
+## LEAVE:   TO_TARGET (map edge) -> (worker removed)
 
-enum Kind { GATHER, DELIVER, WANDER, CLEAR, SUPPLY, BUILD, FARM, HAUL }
+enum Kind { GATHER, DELIVER, WANDER, CLEAR, SUPPLY, BUILD, FARM, HAUL, SLEEP, LEAVE }
 enum Phase { TO_TARGET, WORKING, TO_STORAGE, TO_PICKUP }
 
 var kind: Kind
