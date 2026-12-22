@@ -45,6 +45,8 @@ func _refresh() -> void:
 	var workplace := def.get_component(WorkplaceComponent) as WorkplaceComponent
 	if not b.is_complete():
 		_status.text = ConstructionSystem.stage_of(world, b)
+	elif def.get_component(RecipeComponent) != null:
+		_status.text = ProductionSystem.status(world, b)
 	elif workplace != null:
 		_status.text = "Working" if JobSystem.has_work(world, b) else "Nothing to do"
 	else:

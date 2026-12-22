@@ -39,16 +39,23 @@ func _refresh() -> void:
 	for multiplier: int in _speed_buttons:
 		(_speed_buttons[multiplier] as Button).set_pressed_no_signal(multiplier == world.speed)
 	var town := world.first_town()
-	_stock.text = "Pop %d  Wood %d  Stone %d  Food %d  %d/%d" % [town.worker_ids.size(),
-		town.amount(&"wood"), town.amount(&"stone"), town.food(), town.used(), town.capacity]
+	var pop := town.worker_ids.size()
+	var water := town.amount(&"water")
+	_stock.text = "Pop %d  Wood %d  Stone %d  Food %d  Water %d  %d/%d" % [pop,
+		town.amount(&"wood"), town.amount(&"stone"), town.food(), water, town.used(), town.capacity]
 	var homeless := town.homeless_count(world)
 	var hungry := 0
+	var thirsty := 0
 	for wid in town.worker_ids:
-		if (world.workers[wid] as Worker).hunger_days > 0:
+		var w: Worker = world.workers[wid]
+		if w.hunger_days > 0:
 			hungry += 1
-	var pop := town.worker_ids.size()
+		if w.thirst_days > 0:
+			thirsty += 1
 	var idle := town.idle_count(world)
-	_stock.tooltip_text = "Villagers: %d assigned, %d idle, %d homeless, %d hungry\nFood: berries %d, carrots %d\nFree beds: %d%s" % [
-		pop - idle, idle, homeless, hungry, town.amount(&"berries"), town.amount(&"carrot"), town.free_beds(world),
-		"\nNight: workers sleep" if world.is_night() else ""]
-	_stock.theme_type_variation = &"HudWarn" if homeless > 0 or hungry > 0 else &"HudLabel"
+	_stock.tooltip_text = "Villagers: %d assigned, %d idle, %d homeless, %d hungry, %d thirsty\nFood: berries %d, carrots %d\nWater: %d (%d drink at dawn)\nFree beds: %d%s" % [
+		pop - idle, idle, homeless, hungry, thirsty, town.amount(&"berries"), town.amount(&"carrot"), water, pop,
+		town.free_beds(world), "\nNight: workers sleep" if world.is_night() else ""]
+	# Gold when someone already suffers, or when tomorrow's dawn won't have water for everyone.
+	var warn := homeless > 0 or hungry > 0 or thirsty > 0 or water < pop
+	_stock.theme_type_variation = &"HudWarn" if warn else &"HudLabel"

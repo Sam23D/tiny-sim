@@ -10,7 +10,7 @@ const LIFETIME := 4.0
 const MAX_TOASTS := 4
 const PANEL_STYLE := {Kind.INFO: &"ToastPanel", Kind.WARN: &"ToastWarn", Kind.GOOD: &"ToastGood"}
 const LABEL_STYLE := {Kind.INFO: &"HudLabel", Kind.WARN: &"HudLabel", Kind.GOOD: &"Label"}
-const LEAVE_REASON := {&"hungry": "hungry", &"homeless": "no home"}
+const LEAVE_REASON := {&"hungry": "hungry", &"thirsty": "thirsty", &"homeless": "no home"}
 
 @export var host: LocalHost
 
@@ -37,6 +37,8 @@ func _on_event(ev: Dictionary) -> void:
 			show_toast("%s left (%s)" % [ev.name, LEAVE_REASON.get(ev.reason, String(ev.reason))], Kind.WARN)
 		&"WorkerHungry":
 			show_toast("Villagers went hungry", Kind.WARN)
+		&"WorkerThirsty":
+			show_toast("Villagers went thirsty", Kind.WARN)
 		&"BuildingCompleted":
 			var b: Building = world.buildings.get(ev.building_id)
 			if b != null:

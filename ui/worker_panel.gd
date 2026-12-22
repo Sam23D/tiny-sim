@@ -45,8 +45,19 @@ func _refresh() -> void:
 	else:
 		_home.text = "Homeless (%d/%d nights)" % [w.homeless_days, DaySystem.HOMELESS_LIMIT]
 		_home.theme_type_variation = &"LabelWarn"
-	_needs.text = "Hungry (%d/%d days)" % [w.hunger_days, DaySystem.HUNGER_LIMIT] if w.hunger_days > 0 else "Fed"
-	_needs.theme_type_variation = &"LabelWarn" if w.hunger_days > 0 else &"Label"
+	_needs.text = needs_text(w)
+	_needs.theme_type_variation = &"LabelWarn" if w.hunger_days > 0 or w.thirst_days > 0 else &"Label"
+
+
+## "Fed, watered" / "Thirsty (1/2 days)" / "Hungry (1/2), thirsty (1/2)".
+static func needs_text(w: Worker) -> String:
+	if w.hunger_days > 0 and w.thirst_days > 0:
+		return "Hungry (%d/%d), thirsty (%d/%d)" % [w.hunger_days, DaySystem.HUNGER_LIMIT, w.thirst_days, DaySystem.THIRST_LIMIT]
+	if w.hunger_days > 0:
+		return "Hungry (%d/%d days)" % [w.hunger_days, DaySystem.HUNGER_LIMIT]
+	if w.thirst_days > 0:
+		return "Thirsty (%d/%d days)" % [w.thirst_days, DaySystem.THIRST_LIMIT]
+	return "Fed, watered"
 
 
 static func job_text(world: WorldState, w: Worker) -> String:
@@ -76,4 +87,9 @@ static func job_text(world: WorldState, w: Worker) -> String:
 			return "Sleeping" if job.phase == Job.Phase.WORKING else "Going to bed"
 		Job.Kind.LEAVE:
 			return "Leaving the hamlet"
+		Job.Kind.CRAFT:
+			var recipe := place.def().get_component(RecipeComponent) as RecipeComponent if place != null else null
+			if recipe == null:
+				return "Working"
+			return "Drawing water" if recipe.output == &"water" else "Making %s" % Defs.item(recipe.output).display_name.to_lower()
 	return "Idle"

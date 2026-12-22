@@ -24,6 +24,7 @@ func _run() -> void:
 	_test_immigration_needs_water()
 	_test_thirst_saved()
 	_test_conservation_over_days()
+	await _test_ui()
 	for f in _failures:
 		printerr("FAIL: " + f)
 	print("M9 tests: %s" % ("PASS" if _failures.is_empty() else "%d failed" % _failures.size()))
@@ -237,6 +238,66 @@ func _test_conservation_over_days() -> void:
 	_check(20 + drawn - drank.size() == _water_everywhere(w),
 		"water conserved over 3 days: 20 + %d - %d == %d" % [drawn, drank.size(), _water_everywhere(w)])
 	host.free()
+
+
+# --- HUD and panels ---
+
+func _test_ui() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await _frames(3)
+	var host: LocalHost = main.get_node("LocalHost")
+	var w := host.world
+	var tools: ToolController = main.get_node("Tools")
+	var ui := main.get_node("UI")
+	var bar: Control = ui.get_node("TopBar")
+	var stock: Label = bar.get_node("%Stock")
+	w.speed = 0
+	_check(stock.text.contains("Water 20"), "top bar shows water (%s)" % stock.text)
+	var reserved := {}
+	for i in 3:
+		_debug_place(host, &"house", reserved)  # beds for all, so only water can warn
+	host.advance_ticks(1)
+	await _frames(2)
+	_check(w.first_town().homeless_count(w) == 0, "fixture: nobody homeless")
+	_check(stock.theme_type_variation == &"HudLabel", "no warning with water for everyone")
+	_check(bar.size.x <= 640.0 and stock.get_minimum_size().x + stock.global_position.x <= 640.0,
+		"top bar still fits 640 px (bar %s, stock ends at %s)" % [bar.size.x, stock.get_minimum_size().x + stock.global_position.x])
+	_set_stock(host, &"water", 3)
+	host.submit({type = &"DebugGrant", items = {&"wood": 1}})  # a real event marks the bar dirty
+	host.advance_ticks(0)
+	await _frames(2)
+	_check(stock.theme_type_variation == &"HudWarn", "warns when water won't cover the next dawn (3 for 5)")
+
+	# Thirst on the worker panel, after a dawn with too little water.
+	_set_stock(host, &"water", 0)
+	w.speed = 1
+	host.advance_ticks(w.ticks_per_day - w.time_of_day())
+	w.speed = 0
+	var thirsty: Worker = w.workers.values().filter(func(x: Worker) -> bool: return x.thirst_days > 0)[0]
+	tools.select_worker(thirsty.id)
+	await _frames(3)
+	var needs: Label = ui.get_node("WorkerPanel").get_node("%Needs")
+	_check(needs.text.begins_with("Thirsty") and needs.theme_type_variation == &"LabelWarn", "worker panel shows thirst (%s)" % needs.text)
+	tools.select_worker(-1)
+
+	# Well panel status.
+	var well := _debug_place(host, &"well", {})
+	tools.select(well.id)
+	await _frames(3)
+	var status: Label = ui.get_node("BuildingPanel").get_node("%Status")
+	_check(status.text == "No workers", "well panel status without workers (%s)" % status.text)
+	_cmd(host, {type = &"AssignWorker", building_id = well.id})
+	await _frames(3)
+	_check(status.text == "Making water", "well panel status with a worker (%s)" % status.text)
+	tools.select(-1)
+	main.queue_free()
+	await _frames(1)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
 
 
 func _test_draw_save_load() -> void:
