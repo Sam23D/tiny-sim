@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="BuildingDef" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/components/workplace_component.gd" id="1_16caj"]
+[ext_resource type="Script" path="res://sim/defs/components/gather_component.gd" id="2_whhrf"]
+[ext_resource type="Script" path="res://sim/defs/building_def.gd" id="3_oqk2a"]
+
+[sub_resource type="Resource" id="Resource_jits7"]
+script = ExtResource("1_16caj")
+
+[sub_resource type="Resource" id="Resource_kp0b5"]
+script = ExtResource("2_whhrf")
+node_tag = &"tree"
+
+[resource]
+script = ExtResource("3_oqk2a")
+id = &"woodcutter"
+display_name = "Woodcutter's Lodge"
+cost = {
+&"wood": 8
+}
+build_work = 30
+stamp = Array[Vector2i]([Vector2i(4, 4), Vector2i(5, 4), Vector2i(6, 4), Vector2i(4, 5), Vector2i(7, 5), Vector2i(6, 5), Vector2i(0, 7), Vector2i(2, 7), Vector2i(3, 6)])
+components = Array[Resource]([SubResource("Resource_jits7"), SubResource("Resource_kp0b5")])

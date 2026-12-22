@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/item_def.gd" id="1_6g0dw"]
+
+[resource]
+script = ExtResource("1_6g0dw")
+id = &"carrot"
+display_name = "Carrot"
+tags = Array[StringName]([&"food"])
+icon_source = 1
+icon_atlas = Vector2i(8, 0)

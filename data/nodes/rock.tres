@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="NodeDef" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/node_def.gd" id="1_ryeu6"]
+[ext_resource type="Script" path="res://sim/defs/node_stage.gd" id="2_1wo3k"]
+
+[sub_resource type="Resource" id="Resource_nkdic"]
+script = ExtResource("2_1wo3k")
+name = &"pile"
+source = 1
+atlas = Vector2i(5, 7)
+harvest_to = 1
+
+[sub_resource type="Resource" id="Resource_qsh40"]
+script = ExtResource("2_1wo3k")
+name = &"stones"
+source = 1
+atlas = Vector2i(5, 6)
+harvest_to = -1
+
+[resource]
+script = ExtResource("1_ryeu6")
+id = &"rock"
+tag = &"rock"
+stages = Array[ExtResource("2_1wo3k")]([SubResource("Resource_nkdic"), SubResource("Resource_qsh40")])
+grow_days = 0
+work_ticks = 30
+yield_item = &"stone"
+yield_qty = 2

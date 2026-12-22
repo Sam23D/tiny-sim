@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="CropDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/crop_def.gd" id="1_0v37i"]
+
+[resource]
+script = ExtResource("1_0v37i")
+id = &"carrot"
+stage_atlas = Array[Vector2i]([Vector2i(4, 0), Vector2i(5, 0), Vector2i(6, 0), Vector2i(7, 0)])
+yield_item = &"carrot"

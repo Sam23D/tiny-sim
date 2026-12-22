@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="BuildingDef" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/components/workplace_component.gd" id="1_88upe"]
+[ext_resource type="Script" path="res://sim/defs/components/farm_component.gd" id="2_4unyk"]
+[ext_resource type="Script" path="res://sim/defs/building_def.gd" id="3_88j8v"]
+
+[sub_resource type="Resource" id="Resource_aagdt"]
+script = ExtResource("1_88upe")
+
+[sub_resource type="Resource" id="Resource_0th35"]
+script = ExtResource("2_4unyk")
+
+[resource]
+script = ExtResource("3_88j8v")
+id = &"farmhouse"
+display_name = "Farmhouse"
+cost = {
+&"stone": 4,
+&"wood": 12
+}
+build_work = 50
+stamp = Array[Vector2i]([Vector2i(4, 4), Vector2i(7, 4), Vector2i(6, 4), Vector2i(4, 5), Vector2i(7, 5), Vector2i(6, 5), Vector2i(4, 7), Vector2i(6, 7), Vector2i(7, 6)])
+components = Array[Resource]([SubResource("Resource_aagdt"), SubResource("Resource_0th35")])

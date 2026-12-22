@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="NodeDef" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/node_def.gd" id="1_8js8k"]
+[ext_resource type="Script" path="res://sim/defs/node_stage.gd" id="2_kkf0m"]
+
+[sub_resource type="Resource" id="Resource_o8akg"]
+script = ExtResource("2_kkf0m")
+name = &"ripe"
+source = 1
+atlas = Vector2i(6, 6)
+harvest_to = 1
+
+[sub_resource type="Resource" id="Resource_i0ur0"]
+script = ExtResource("2_kkf0m")
+name = &"picked"
+source = 1
+atlas = Vector2i(3, 3)
+grow_to = 0
+
+[resource]
+script = ExtResource("1_8js8k")
+id = &"berry_bush"
+tag = &"bush"
+stages = Array[ExtResource("2_kkf0m")]([SubResource("Resource_o8akg"), SubResource("Resource_i0ur0")])
+work_ticks = 10
+yield_item = &"berries"
+yield_qty = 2

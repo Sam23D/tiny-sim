@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ItemDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/item_def.gd" id="1_pkq13"]
+
+[resource]
+script = ExtResource("1_pkq13")
+id = &"wood"
+display_name = "Wood"
+tags = Array[StringName]([&"material"])
+icon_atlas = Vector2i(10, 8)

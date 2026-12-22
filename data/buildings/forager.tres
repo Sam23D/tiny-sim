@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="BuildingDef" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/components/workplace_component.gd" id="1_mcxyp"]
+[ext_resource type="Script" path="res://sim/defs/components/gather_component.gd" id="2_6wbu7"]
+[ext_resource type="Script" path="res://sim/defs/building_def.gd" id="3_si8q4"]
+
+[sub_resource type="Resource" id="Resource_qknpv"]
+script = ExtResource("1_mcxyp")
+
+[sub_resource type="Resource" id="Resource_lqd66"]
+script = ExtResource("2_6wbu7")
+node_tag = &"bush"
+
+[resource]
+script = ExtResource("3_si8q4")
+id = &"forager"
+display_name = "Forager's Hut"
+footprint = Vector2i(2, 3)
+cost = {
+&"wood": 6
+}
+build_work = 25
+stamp = Array[Vector2i]([Vector2i(0, 4), Vector2i(2, 4), Vector2i(0, 5), Vector2i(3, 5), Vector2i(0, 6), Vector2i(3, 7)])
+components = Array[Resource]([SubResource("Resource_qknpv"), SubResource("Resource_lqd66")])
