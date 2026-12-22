@@ -26,6 +26,7 @@ func _ready() -> void:
 	_minus.pressed.connect(func() -> void: host.submit({type = &"UnassignWorker", building_id = tools.selected_id}))
 	_plus.pressed.connect(func() -> void: host.submit({type = &"AssignWorker", building_id = tools.selected_id}))
 	_remove.pressed.connect(_on_remove)
+	MenuChrome.add_close_button(_title, func() -> void: tools.select(-1))
 
 
 func _process(_delta: float) -> void:

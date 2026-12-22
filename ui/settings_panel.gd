@@ -1,7 +1,7 @@
 class_name SettingsPanel
 extends PanelContainer
 ## Window scale, fullscreen, volume and key bindings. Click a key, then press the new one
-## (Esc cancels). Back returns to the menu that opened it.
+## (Esc cancels). Back, ×, Esc or a click outside returns to the menu that opened it.
 
 @export var settings: GameSettings
 
@@ -42,6 +42,7 @@ func _ready() -> void:
 		_keys.add_child(row)
 		_key_buttons[pair[0]] = button
 	settings.changed.connect(_refresh)
+	MenuChrome.add_close_button($Box/Title, close)
 
 
 func open(back_to: Control) -> void:
@@ -72,8 +73,8 @@ func _input(event: InputEvent) -> void:
 		_listening = &""
 		_refresh()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"tool_cancel"):
-		close()
+	elif event.is_action_pressed(&"tool_cancel") or MenuChrome.is_outside_press(self, event):
+		close()  # back to the menu that opened it, like Back
 		get_viewport().set_input_as_handled()
 
 

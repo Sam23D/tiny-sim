@@ -20,6 +20,7 @@ func _ready() -> void:
 		var button: Button = _speed_buttons[multiplier]
 		button.pressed.connect(host.submit.bind({type = &"SetSpeed", multiplier = multiplier}))
 	%Menu.pressed.connect(menu_pressed.emit)
+	%Menu.add_to_group(&"opens_game_menu")  # clicking it toggles, not click-outside
 
 
 func _on_event(_ev: Dictionary) -> void:

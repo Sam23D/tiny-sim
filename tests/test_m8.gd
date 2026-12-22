@@ -2,6 +2,7 @@ extends SceneTree
 ## M8 checks: every buildable def carries blueprint-menu data (category, order, description), and
 ## the blueprint menu lists them, starts placement, greys out what the town can't afford, fits
 ## the 640x360 layout without covering the panels, scrolls with the wheel and previews stamps.
+## Panels close with a × button, and pop-up menus close on a click outside.
 ## Run: godot --headless --path . -s tests/test_m8.gd
 
 const MENU_ORDER: Array[StringName] = [&"house", &"well", &"woodcutter", &"forager", &"quarry", &"farmhouse", &"storehouse"]
@@ -17,6 +18,7 @@ func _run() -> void:
 	await process_frame  # nodes added from here on get _ready() right away
 	_test_defs()
 	await _test_menu()
+	await _test_close()
 	for f in _failures:
 		printerr("FAIL: " + f)
 	print("M8 tests: %s" % ("PASS" if _failures.is_empty() else "%d failed" % _failures.size()))
@@ -264,6 +266,133 @@ func _test_menu() -> void:
 	root.push_input(b_key.duplicate())
 	await _frames(1)
 	_check(not menu.visible, "B closes the menu")
+	main.queue_free()
+	await _frames(1)
+
+
+# --- closing panels: × buttons and click outside ---
+
+func _click(pos: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
+	var m := InputEventMouseMotion.new()
+	m.position = pos
+	m.global_position = pos
+	root.push_input(m)
+	for pressed in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = button
+		e.pressed = pressed
+		e.position = pos
+		e.global_position = pos
+		root.push_input(e)
+	await _frames(2)
+
+
+func _center(c: Control) -> Vector2:
+	return c.get_global_rect().get_center()
+
+
+func _test_close() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await _frames(3)
+	var host: LocalHost = main.get_node("LocalHost")
+	var tools: ToolController = main.get_node("Tools")
+	var ui := main.get_node("UI")
+	var menu: BlueprintMenu = ui.get_node("BlueprintMenu")
+	var bar: BuildMenu = ui.get_node("BuildMenu")
+	var game: GameMenu = ui.get_node("GameMenu")
+	var settings: SettingsPanel = ui.get_node("SettingsPanel")
+	var map_spot := Vector2(320, 60)
+
+	# Every closable panel has a × in its title row.
+	for p: Control in [menu, game, settings, ui.get_node("BuildingPanel"), ui.get_node("WorkerPanel"), ui.get_node("JobsPanel")]:
+		var x := p.find_child("Close", true, false) as Button
+		_check(x != null and x.text == "×", "%s has a × button" % p.name)
+
+	# Blueprints: × closes.
+	menu.open()
+	await _frames(2)
+	await _click(_center(menu.find_child("Close", true, false)))
+	_check(not menu.visible, "× closes the blueprint menu")
+	# A click on the map closes it and does nothing else (no selection).
+	menu.open()
+	await _frames(2)
+	var camp: Building = host.world.buildings[host.world.first_town().hub_id]
+	var camera: Camera2D = main.get_node("Camera")
+	var camp_world := Vector2(camp.cell * 16) + Vector2(8, 8)
+	var camp_pos: Vector2 = tools.get_canvas_transform() * camp_world
+	camera.position += (camp_pos - Vector2(120, 60)) / camera.zoom  # camp clear of the menu
+	await _frames(2)
+	camp_pos = tools.get_canvas_transform() * camp_world
+	_check(not menu.get_global_rect().has_point(camp_pos), "fixture: camp visible outside the menu (%s)" % camp_pos)
+	await _click(camp_pos)
+	_check(not menu.visible, "a click on the map closes the blueprint menu")
+	_check(tools.selected_id == -1, "that click only dismissed: nothing got selected (%d)" % tools.selected_id)
+	await _click(camp_pos)
+	_check(tools.selected_id == camp.id, "control: the same click with no menu open selects the camp")
+	tools.select(-1)
+	await _frames(1)
+	# A click inside (preview column) keeps it open.
+	menu.open()
+	await _frames(2)
+	await _click(_center(menu.get_node("Box/Columns/Preview")))
+	_check(menu.visible, "a click inside the menu keeps it open")
+	# The Build button toggles it: one click closes, the next opens (no close-and-reopen).
+	await _click(_center(bar.build_button()))
+	_check(not menu.visible and not bar.build_button().button_pressed, "Build closes the open menu")
+	await _click(_center(bar.build_button()))
+	_check(menu.visible, "Build opens it again")
+	menu.close()
+
+	# Pause menu: a click outside resumes; the top-bar menu button still toggles it.
+	host.world.speed = 2
+	game.open()
+	host.advance_ticks(0)
+	await _frames(1)
+	_check(game.visible and host.world.speed == 0, "pause menu opens paused")
+	await _click(map_spot)
+	host.advance_ticks(0)
+	_check(not game.visible and host.world.speed == 2, "a click outside closes the pause menu and resumes (speed %d)" % host.world.speed)
+	var menu_button: Button = ui.get_node("TopBar").find_child("Menu", true, false)
+	await _click(_center(menu_button))
+	_check(game.visible, "top-bar menu button opens the pause menu")
+	await _click(_center(menu_button))
+	_check(not game.visible, "and closes it again (toggle, not dismiss + reopen)")
+	game.open()
+	await _frames(1)
+	await _click(_center(game.find_child("Close", true, false)))
+	host.advance_ticks(0)
+	_check(not game.visible and host.world.speed == 2, "× closes the pause menu and resumes")
+
+	# Settings: a click outside goes back to the pause menu, like Back.
+	game.open()
+	await _frames(1)
+	(game.get_node("%Settings") as Button).pressed.emit()
+	await _frames(1)
+	_check(settings.visible and not game.visible, "settings open from the pause menu")
+	await _click(map_spot)
+	_check(not settings.visible and game.visible, "a click outside settings returns to the pause menu")
+	game.close()
+	await _frames(1)
+
+	# Info panels: × clears the selection; Jobs × hides it.
+	tools.select(camp.id)
+	await _frames(2)
+	var bp: Control = ui.get_node("BuildingPanel")
+	_check(bp.visible, "building panel shows the selection")
+	await _click(_center(bp.find_child("Close", true, false)))
+	_check(not bp.visible and tools.selected_id == -1, "× closes the building panel and deselects")
+	var wid: int = host.world.workers.keys()[0]
+	tools.select_worker(wid)
+	await _frames(2)
+	var wp: Control = ui.get_node("WorkerPanel")
+	await _click(_center(wp.find_child("Close", true, false)))
+	_check(not wp.visible and tools.selected_worker_id == -1, "× closes the worker panel and deselects")
+	var jobs: Control = ui.get_node("JobsPanel")
+	jobs.visible = true
+	await _frames(1)
+	await _click(_center(jobs.find_child("Close", true, false)))
+	_check(not jobs.visible, "× hides the jobs panel")
 	main.queue_free()
 	await _frames(1)
 

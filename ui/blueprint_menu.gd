@@ -2,7 +2,8 @@ class_name BlueprintMenu
 extends PanelContainer
 ## Blueprint menu: category tabs over a list of that category's buildable defs, with a 1x
 ## preview of the hovered building. Clicking a row starts placing it and closes the menu.
-## Opened by the Build button on the bottom bar or B; Esc or right-click closes it. Tab and
+## Opened by the Build button on the bottom bar or B; ×, Esc, right-click or a click outside
+## closes it. Tab and
 ## Shift+Tab cycle categories; opening while placing jumps to that blueprint's category.
 ## Rows come from Defs.buildable_buildings(), so new defs show up without UI changes. The Paths
 ## tab lists Defs.walkway_list(); picking one starts drawing walkways (M10).
@@ -75,6 +76,7 @@ func _ready() -> void:
 	if not _tab_order.is_empty():
 		select_tab(_tab_order[0])
 	tools.mode_changed.connect(_on_mode_changed)
+	MenuChrome.add_close_button($Box/Title, close)
 
 
 func toggle() -> void:
@@ -137,6 +139,15 @@ func row_button(def_id: StringName) -> Button:
 	if _rows.has(def_id):
 		return _rows[def_id].button
 	return _path_rows.get(def_id)
+
+
+## A press outside closes the menu. On the map it's swallowed (it only dismisses); on other
+## UI (a tool button, the top bar) it still goes through.
+func _input(event: InputEvent) -> void:
+	if MenuChrome.is_outside_press(self, event, &"opens_blueprints"):
+		close()
+		if get_viewport().gui_get_hovered_control() == null:
+			get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:

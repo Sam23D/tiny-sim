@@ -1,6 +1,7 @@
 class_name GameMenu
 extends PanelContainer
-## Pause menu (F10 or the = button): resume, save, load, settings, restart, quit.
+## Pause menu (F10 or the = button): resume, save, load, settings, restart, quit. ×, Esc or a
+## click outside resumes.
 ## Opening pauses the sim with SetSpeed and closing restores the previous speed.
 
 @export var host: LocalHost
@@ -39,6 +40,7 @@ func _ready() -> void:
 		host.new_game(host.world.map_seed)
 		_close_keep_speed())
 	_quit.pressed.connect(func() -> void: get_tree().quit())
+	MenuChrome.add_close_button($Box/Title, close)
 
 
 func toggle() -> void:
@@ -74,7 +76,11 @@ func _refresh() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed(&"tool_cancel"):
+	# Modal: a press outside resumes, and never reaches the map or the bars.
+	if MenuChrome.is_outside_press(self, event, &"opens_game_menu"):
+		close()
+		get_viewport().set_input_as_handled()
+	elif visible and event.is_action_pressed(&"tool_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
 

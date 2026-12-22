@@ -68,7 +68,7 @@ Game controls:
 |---|---|
 | LMB | select a building / place / paint fields (drag) / demolish, depending on the tool |
 | RMB, Esc | cancel the tool, then deselect |
-| Build (bottom bar) or B | open the blueprint menu: pick a category tab (Tab / Shift+Tab cycle), hover a building to preview it, click to place it (Shift+click on the map keeps placing). Esc or right-click closes it |
+| Build (bottom bar) or B | open the blueprint menu: pick a category tab (Tab / Shift+Tab cycle), hover a building to preview it, click to place it (Shift+click on the map keeps placing). Esc, right-click, its × or a click outside closes it |
 | F / X | field tool (Ctrl+drag erases) / demolish tool |
 | J | jobs panel: [^] priority, [-] n/slots [+], Auto fill |
 | G | goals panel |

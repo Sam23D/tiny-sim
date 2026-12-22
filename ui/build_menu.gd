@@ -22,6 +22,7 @@ func _ready() -> void:
 	_build.toggle_mode = true
 	_build.focus_mode = Control.FOCUS_NONE
 	_build.pressed.connect(func() -> void: blueprints.toggle())
+	_build.add_to_group(&"opens_blueprints")  # clicking it toggles, not click-outside
 	_row.add_child(_build)
 	blueprints.visibility_changed.connect(func() -> void: _build.set_pressed_no_signal(blueprints.visible))
 	var field := _make_tool_button("Field")

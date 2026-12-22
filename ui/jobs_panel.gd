@@ -19,6 +19,7 @@ var _rows: Dictionary = {}  # building id -> {name, count, minus, plus}
 func _ready() -> void:
 	host.event_emitted.connect(_on_event)
 	_auto.toggled.connect(func(on: bool) -> void: host.submit({type = &"SetAutoFill", on = on}))
+	MenuChrome.add_close_button($Box/Header/Title, func() -> void: visible = false)
 
 
 func _unhandled_input(event: InputEvent) -> void:

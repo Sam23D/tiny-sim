@@ -18,6 +18,7 @@ var _dirty := false
 func _ready() -> void:
 	visible = false
 	tools.worker_selected.connect(func(_id: int) -> void: _dirty = true)
+	MenuChrome.add_close_button(_title, func() -> void: tools.select_worker(-1))
 	host.event_emitted.connect(func(_ev: Dictionary) -> void: _dirty = true)
 
 
