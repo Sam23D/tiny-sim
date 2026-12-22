@@ -1,0 +1,30 @@
+class_name NavGrid
+extends RefCounted
+## Walkability + pathfinding over the tile grid (AStarGrid2D).
+## Diagonal steps only when both side neighbours are walkable (no corner cutting).
+
+var _astar := AStarGrid2D.new()
+
+
+func _init(size: Vector2i) -> void:
+	_astar.region = Rect2i(Vector2i.ZERO, size)
+	_astar.cell_size = Vector2.ONE
+	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_astar.update()
+
+
+func set_blocked(c: Vector2i, blocked: bool) -> void:
+	_astar.set_point_solid(c, blocked)
+
+
+func is_walkable(c: Vector2i) -> bool:
+	return _astar.is_in_boundsv(c) and not _astar.is_point_solid(c)
+
+
+## Cells from `from` to `to` inclusive; empty when either end is blocked or unreachable.
+func find_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	if not is_walkable(from) or not is_walkable(to):
+		return []
+	return _astar.get_id_path(from, to)
