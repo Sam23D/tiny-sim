@@ -39,6 +39,10 @@ runs:
           out=$(godot --headless --path . -s "$t" 2>&1)
           echo "$out" | grep -E "tests:|FAIL|SCRIPT ERROR" || true
           grep -q "tests: PASS" <<< "$out"
+          if grep -q "SCRIPT ERROR" <<< "$out"; then
+            echo "::error::$t passed but printed a SCRIPT ERROR"
+            exit 1
+          fi
         done
 
     - name: Perf bench (informational, shared runners are noisy)
