@@ -18,7 +18,9 @@ static func place(world: WorldState, _actor_id: int, cmd: Dictionary) -> Diction
 	if not Defs.buildings.has(def_id):
 		return {ok = false, reason = &"unknown_building"}
 	var town: Town = world.towns.get(int(cmd.get("town_id", world.first_town().id)))
-	var cell: Vector2i = cmd.get("cell", Vector2i(-1, -1))
+	if not cmd.get("cell") is Vector2i:
+		return {ok = false, reason = &"bad_cell"}
+	var cell: Vector2i = cmd.cell
 	var err := blueprint_error(world, Defs.building(def_id), cell, town)
 	if err != &"":
 		return {ok = false, reason = err}
@@ -62,7 +64,9 @@ static func debug_place(world: WorldState, _actor_id: int, cmd: Dictionary) -> D
 	Defs.ensure_loaded()
 	if not Defs.buildings.has(def_id):
 		return {ok = false, reason = &"unknown_building"}
-	var cell: Vector2i = cmd.get("cell", Vector2i(-1, -1))
+	if not cmd.get("cell") is Vector2i:
+		return {ok = false, reason = &"bad_cell"}
+	var cell: Vector2i = cmd.cell
 	var err := placement_error(world, Defs.building(def_id), cell)
 	if err != &"":
 		return {ok = false, reason = err}

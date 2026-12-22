@@ -17,6 +17,9 @@ var bus := EventBus.new()
 var gateway := CommandGateway.new()
 var clock: SimClock
 var possessed_actor_id: int = 1
+## Rolling average of one sim tick in microseconds (perf HUD; not sim state).
+var tick_usec_avg: float = 0.0
+var tick_usec_max: int = 0
 var _setup_done := false
 
 
@@ -27,6 +30,24 @@ func new_game(map_seed: int, width: int = 64, height: int = 48) -> void:
 	_emit(&"WorldCreated", {map_seed = map_seed, width = width, height = height})
 	Population.spawn_initial(world, _emit)
 	bus.flush()
+
+
+## Snapshot for SaveGame.write().
+func save_state() -> Dictionary:
+	return SaveGame.capture(world, bus.last_event_id)
+
+
+## Replaces the world with a snapshot. False (world untouched) when it is unreadable.
+func load_state(data: Dictionary) -> bool:
+	var loaded := SaveGame.restore(data)
+	if loaded == null:
+		return false
+	_setup()
+	world = loaded
+	bus.last_event_id = int(data.last_event_id)
+	_emit(&"WorldLoaded", {map_seed = world.map_seed, day = world.day})
+	bus.flush()
+	return true
 
 
 func submit(cmd: Dictionary, actor_id: int = -1) -> void:
@@ -52,6 +73,14 @@ func _process(delta: float) -> void:
 
 ## One sim tick, systems in spec §13.4 order.
 func _step() -> void:
+	var started := Time.get_ticks_usec()
+	_run_systems()
+	var spent := Time.get_ticks_usec() - started
+	tick_usec_avg = lerpf(tick_usec_avg, spent, 0.05)
+	tick_usec_max = maxi(tick_usec_max, spent)
+
+
+func _run_systems() -> void:
 	_emit(&"ClockTicked", {})
 	SleepSystem.tick(world, _emit)
 	ConstructionSystem.tick(world, _emit)
@@ -86,3 +115,4 @@ func _setup() -> void:
 	WorkerCommands.register(gateway)
 	BuildingCommands.register(gateway)
 	FieldCommands.register(gateway)
+	DebugCommands.register(gateway)

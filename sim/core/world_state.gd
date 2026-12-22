@@ -29,6 +29,13 @@ func apply(ev: Dictionary) -> void:
 	match ev.type:
 		&"WorldCreated":
 			_create_world(ev.map_seed, ev.width, ev.height)
+		&"WorldLoaded":
+			pass  # the world was built by SaveGame.restore(); views redraw from it
+		&"DebugItemsGranted":
+			var b: Building = buildings[ev.building_id]
+			for item: StringName in ev.items:
+				_add_to(b.storage, item, ev.items[item])
+			towns[b.town_id].recompute(self)
 		&"ClockTicked":
 			tick += 1
 		&"DayStarted":
@@ -239,7 +246,7 @@ func time_of_day() -> int:
 
 ## Night is the last sixth of the day (ticks 300-359 at 360 ticks/day).
 func night_start() -> int:
-	return ticks_per_day * 5 / 6
+	return floori(ticks_per_day * 5 / 6.0)
 
 
 func is_night() -> bool:
@@ -258,6 +265,19 @@ func first_town() -> Town:
 
 func is_walkable(cell: Vector2i) -> bool:
 	return nav.is_walkable(cell)
+
+
+## Rebuilds lookups, nav and town ledgers after SaveGame.restore() filled the entities.
+func restore_indexes(next_id: int) -> void:
+	_next_id = next_id
+	for n: ResourceNode in nodes.values():
+		node_at[n.cell] = n.id
+	for b: Building in buildings.values():
+		for c in b.cells():
+			building_at[c] = b.id
+	_rebuild_nav()
+	for t: Town in towns.values():
+		t.recompute(self)
 
 
 func _next() -> int:
