@@ -1,8 +1,9 @@
 extends SceneTree
 ## UI snapshots for visual checks (local only: needs a GPU window, not run in CI).
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
-## Saves 640x360 frames: main, panels (jobs + goals + building + toasts), worker, menu,
-## settings, banner and, when present, the UI gallery dev scene. Upscale with nearest to inspect.
+## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
+## toasts), worker, blueprints + blueprints_house (stocked town), menu, settings, banner and, when
+## present, the UI gallery dev scene. Upscale with nearest to inspect.
 
 const WARMUP := 20
 
@@ -24,6 +25,14 @@ func _run() -> void:
 	var tools: ToolController = main.get_node("Tools")
 	var ui := main.get_node("UI")
 	await _shot(out, "main")
+
+	# Fresh town: storehouse and farmhouse unaffordable (disabled rows, red Need line).
+	var poor: BlueprintMenu = ui.get_node("BlueprintMenu")
+	poor.open()
+	poor._show(Defs.building(&"storehouse"))
+	await _frames(4)
+	await _shot(out, "blueprints_poor")
+	poor.close()
 
 	# A small working town: grant, a woodcutter and a house blueprint, a few ticks in.
 	host.submit({type = &"DebugGrant", items = {&"wood": 60, &"stone": 10}})
@@ -53,6 +62,17 @@ func _run() -> void:
 	await _frames(6)
 	await _shot(out, "worker")
 	tools.select_worker(-1)
+
+	# Blueprint menu with the jobs panel open beside it; storehouse previewed (wood short).
+	var blueprints: BlueprintMenu = ui.get_node("BlueprintMenu")
+	blueprints.open()
+	blueprints._show(Defs.building(&"storehouse"))
+	await _frames(4)
+	await _shot(out, "blueprints")
+	blueprints._show(Defs.building(&"house"))
+	await _frames(2)
+	await _shot(out, "blueprints_house")
+	blueprints.close()
 
 	var menu: GameMenu = ui.get_node("GameMenu")
 	menu.open()
