@@ -24,6 +24,7 @@
 [ext_resource type="PackedScene" path="res://ui/game_menu.tscn" id="22_menu"]
 [ext_resource type="PackedScene" path="res://ui/settings_panel.tscn" id="23_settings_panel"]
 [ext_resource type="Script" path="res://audio/sfx.gd" id="24_sfx"]
+[ext_resource type="PackedScene" path="res://ui/blueprint_menu.tscn" id="25_blueprints"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -122,7 +123,12 @@ host = NodePath("../../LocalHost")
 host = NodePath("../../LocalHost")
 tools = NodePath("../../Tools")
 
-[node name="BuildMenu" parent="UI" node_paths=PackedStringArray("host", "tools") instance=ExtResource("13_menu")]
+[node name="BuildMenu" parent="UI" node_paths=PackedStringArray("host", "tools", "blueprints") instance=ExtResource("13_menu")]
+host = NodePath("../../LocalHost")
+tools = NodePath("../../Tools")
+blueprints = NodePath("../BlueprintMenu")
+
+[node name="BlueprintMenu" parent="UI" node_paths=PackedStringArray("host", "tools") instance=ExtResource("25_blueprints")]
 host = NodePath("../../LocalHost")
 tools = NodePath("../../Tools")
 

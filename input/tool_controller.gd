@@ -180,11 +180,7 @@ func _refresh_ghost() -> void:
 	if mode == Mode.PLACE:
 		var def := Defs.building(def_id)
 		var origin := _place_cell()
-		for y in def.footprint.y:
-			for x in def.footprint.x:
-				var atlas := def.stamp_at(Vector2i(x, y))
-				if atlas.x >= 0:
-					_ghost.set_cell(origin + Vector2i(x, y), def.stamp_source, atlas)
+		StampPainter.paint(_ghost, def, origin)
 		var err := BuildingCommands.blueprint_error(host.world, def, origin, host.world.first_town())
 		hint = _reason_text(err)
 	elif mode == Mode.FIELD:

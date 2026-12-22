@@ -1,19 +1,14 @@
 class_name BuildMenu
 extends PanelContainer
-## Bottom bar: one button per buildable def plus Field and Demolish tools. B toggles it.
-## Shows cost on hover and the active tool's hint. Talks to ToolController only.
-
-## [def id, label] in menu order. Full names fit at 640x360.
-const ENTRIES := [
-	[&"house", "House"], [&"woodcutter", "Woodcutter"], [&"forager", "Forager"], [&"quarry", "Quarry"],
-	[&"farmhouse", "Farmhouse"], [&"storehouse", "Storehouse"],
-]
+## Bottom bar: Build (opens the blueprint menu), Field and Demolish, plus the active tool's hint.
+## Buildings themselves live in BlueprintMenu. Talks to ToolController only.
 
 @export var host: LocalHost
 @export var tools: ToolController
+@export var blueprints: BlueprintMenu
 
-var _buttons: Dictionary = {}  # def id -> Button
-var _hovered: StringName = &""
+var _build: Button
+var _tool_buttons: Dictionary = {}  # ToolController.Mode -> Button
 var _group := ButtonGroup.new()
 
 @onready var _row: HBoxContainer = %Row
@@ -22,54 +17,40 @@ var _group := ButtonGroup.new()
 
 func _ready() -> void:
 	_group.allow_unpress = true
-	for entry in ENTRIES:
-		var def_id: StringName = entry[0]
-		var b := _make_button(entry[1])
-		b.pressed.connect(func() -> void: tools.set_mode(ToolController.Mode.PLACE, def_id))
-		b.mouse_entered.connect(func() -> void: _hovered = def_id)
-		b.mouse_exited.connect(func() -> void: _hovered = &"")
-		_buttons[def_id] = b
-	var field := _make_button("Field")
+	_build = Button.new()
+	_build.text = "Build"
+	_build.toggle_mode = true
+	_build.focus_mode = Control.FOCUS_NONE
+	_build.pressed.connect(func() -> void: blueprints.toggle())
+	_row.add_child(_build)
+	blueprints.visibility_changed.connect(func() -> void: _build.set_pressed_no_signal(blueprints.visible))
+	var field := _make_tool_button("Field")
 	field.pressed.connect(func() -> void: tools.set_mode(ToolController.Mode.FIELD))
-	_buttons[&"_field"] = field
-	var demolish := _make_button("Demolish")
+	_tool_buttons[ToolController.Mode.FIELD] = field
+	var demolish := _make_tool_button("Demolish")
 	demolish.pressed.connect(func() -> void: tools.set_mode(ToolController.Mode.DEMOLISH))
-	_buttons[&"_demolish"] = demolish
+	_tool_buttons[ToolController.Mode.DEMOLISH] = demolish
 	tools.mode_changed.connect(_on_mode_changed)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"tool_build"):
-		visible = not visible
-		get_viewport().set_input_as_handled()
+## The Build button, for tests and tools.
+func build_button() -> Button:
+	return _build
 
 
 func _process(_delta: float) -> void:
-	if host.world == null:
-		return
-	var town := host.world.first_town()
-	for entry in ENTRIES:
-		var def_id: StringName = entry[0]
-		(_buttons[def_id] as Button).disabled = not town.can_afford(Defs.building(def_id).cost)
-	if _hovered != &"":
-		_hint.text = _describe(Defs.building(_hovered))
-	elif tools.mode == ToolController.Mode.PLACE:
-		_hint.text = tools.hint if tools.hint != "" else _describe(Defs.building(tools.def_id))
+	if tools.mode == ToolController.Mode.PLACE:
+		_hint.text = tools.hint if tools.hint != "" else BlueprintMenu.describe_cost(Defs.building(tools.def_id))
 	else:
 		_hint.text = tools.hint
 
 
-func _on_mode_changed(mode: ToolController.Mode, def_id: StringName) -> void:
-	var key: StringName = def_id
-	if mode == ToolController.Mode.FIELD:
-		key = &"_field"
-	elif mode == ToolController.Mode.DEMOLISH:
-		key = &"_demolish"
-	for k: StringName in _buttons:
-		(_buttons[k] as Button).set_pressed_no_signal(k == key and mode != ToolController.Mode.SELECT)
+func _on_mode_changed(mode: ToolController.Mode, _def_id: StringName) -> void:
+	for m: ToolController.Mode in _tool_buttons:
+		(_tool_buttons[m] as Button).set_pressed_no_signal(m == mode)
 
 
-func _make_button(text: String) -> Button:
+func _make_tool_button(text: String) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.toggle_mode = true
@@ -77,10 +58,3 @@ func _make_button(text: String) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	_row.add_child(b)
 	return b
-
-
-static func _describe(def: BuildingDef) -> String:
-	var parts := PackedStringArray()
-	for item: StringName in def.cost:
-		parts.append("%d %s" % [def.cost[item], Defs.item(item).display_name.to_lower()])
-	return "%s: %s" % [def.display_name, ", ".join(parts)]

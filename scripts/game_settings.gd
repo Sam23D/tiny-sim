@@ -8,7 +8,7 @@ signal changed
 ## [action, label] pairs the settings panel lists.
 const REMAPPABLE := [
 	[&"speed_toggle_pause", "Pause"], [&"speed_1", "Speed 1x"], [&"speed_2", "Speed 2x"], [&"speed_3", "Speed 4x"],
-	[&"tool_build", "Build bar"], [&"tool_field", "Field tool"], [&"tool_demolish", "Demolish"],
+	[&"tool_build", "Build menu"], [&"tool_field", "Field tool"], [&"tool_demolish", "Demolish"],
 	[&"toggle_jobs", "Jobs panel"], [&"toggle_goals", "Goals panel"], [&"toggle_menu", "Menu"],
 	[&"quick_save", "Quick save"], [&"quick_load", "Quick load"],
 	[&"cam_up", "Pan up"], [&"cam_down", "Pan down"], [&"cam_left", "Pan left"], [&"cam_right", "Pan right"],

@@ -1,0 +1,199 @@
+class_name BlueprintMenu
+extends PanelContainer
+## Blueprint menu: a scrollable list of every buildable def, grouped by category, with a 1x
+## preview of the hovered building. Clicking a row starts placing it and closes the menu.
+## Opened by the Build button on the bottom bar or B; Esc or right-click closes it.
+## Rows come from Defs.buildable_buildings(), so new defs show up without UI changes.
+
+## [category id, header] in display order. Unknown categories go under "Other" at the end.
+const CATEGORIES := [
+	[&"housing", "Housing"], [&"gathering", "Gathering"], [&"farming", "Farming"], [&"storage", "Storage"],
+]
+const TILE := 16
+## Fixed cost column so every row button has the same width ("10 stone 20 wood" fits).
+const COST_WIDTH := 72.0
+
+@export var host: LocalHost
+@export var tools: ToolController
+
+var _rows: Dictionary = {}  # def id -> {button: Button, cost: Label}
+var _shown: BuildingDef
+var _group := ButtonGroup.new()
+
+@onready var _list: VBoxContainer = %List
+@onready var _scroll: ScrollContainer = %Scroll
+@onready var _stamp: Control = %Stamp
+@onready var _base: TileMapLayer = %StampBase
+@onready var _top: TileMapLayer = %StampTop
+@onready var _name: Label = %Name
+@onready var _desc: Label = %Desc
+@onready var _facts: Label = %Facts
+@onready var _cost: Label = %Cost
+@onready var _missing: Label = %Missing
+
+
+func _ready() -> void:
+	_group.allow_unpress = true
+	var defs := Defs.buildable_buildings()
+	# Fixed preview box sized for the largest stamp, so hovering never resizes the panel.
+	var biggest := Vector2i.ZERO
+	for d in defs:
+		biggest = biggest.max(d.footprint)
+	_stamp.custom_minimum_size = Vector2(maxf(_stamp.custom_minimum_size.x, biggest.x * TILE), biggest.y * TILE)
+	var groups := CATEGORIES.duplicate()
+	groups.append([&"", "Other"])
+	var known := CATEGORIES.map(func(c: Array) -> StringName: return c[0])
+	for group: Array in groups:
+		var in_group := defs.filter(func(d: BuildingDef) -> bool:
+			return d.category == group[0] if group[0] != &"" else not known.has(d.category))
+		if in_group.is_empty():
+			continue
+		var header := Label.new()
+		header.text = group[1]
+		header.theme_type_variation = &"LabelMuted"
+		_list.add_child(header)
+		for d: BuildingDef in in_group:
+			_add_row(d)
+	if not defs.is_empty():
+		_show(defs[0])
+	tools.mode_changed.connect(_on_mode_changed)
+
+
+func toggle() -> void:
+	if visible:
+		close()
+	else:
+		open()
+
+
+func open() -> void:
+	visible = true
+	_refresh_rows()
+
+
+func close() -> void:
+	visible = false
+
+
+## Row buttons for tests and tools: def id -> Button.
+func row_button(def_id: StringName) -> Button:
+	return _rows[def_id].button if _rows.has(def_id) else null
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"tool_build"):
+		toggle()
+		get_viewport().set_input_as_handled()
+	elif visible and (event.is_action_pressed(&"tool_cancel") or (event is InputEventMouseButton
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT and event.pressed)):
+		close()
+		get_viewport().set_input_as_handled()
+
+
+func _process(_delta: float) -> void:
+	if visible:
+		_refresh_rows()
+
+
+func _add_row(def: BuildingDef) -> void:
+	var row := HBoxContainer.new()
+	var b := Button.new()
+	b.text = def.display_name
+	b.toggle_mode = true
+	b.button_group = _group
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.pressed.connect(func() -> void: _pick(def.id))
+	b.mouse_entered.connect(func() -> void: _show(def))
+	row.add_child(b)
+	var cost := Label.new()
+	cost.text = short_cost(def)
+	cost.custom_minimum_size.x = COST_WIDTH
+	row.add_child(cost)
+	_list.add_child(row)
+	_rows[def.id] = {button = b, cost = cost}
+
+
+func _pick(def_id: StringName) -> void:
+	if tools.mode != ToolController.Mode.PLACE or tools.def_id != def_id:
+		tools.set_mode(ToolController.Mode.PLACE, def_id)
+	close()
+
+
+func _on_mode_changed(mode: ToolController.Mode, def_id: StringName) -> void:
+	for id: StringName in _rows:
+		(_rows[id].button as Button).set_pressed_no_signal(mode == ToolController.Mode.PLACE and id == def_id)
+
+
+func _refresh_rows() -> void:
+	var town := host.world.first_town() if host.world != null else null
+	if town == null:
+		return
+	for id: StringName in _rows:
+		var ok := town.can_afford(Defs.building(id).cost)
+		(_rows[id].button as Button).disabled = not ok
+		(_rows[id].cost as Label).theme_type_variation = &"" if ok else &"LabelWarn"
+	if _shown != null:
+		_missing.text = _missing_text(_shown, town)  # empty keeps its line: no height jump
+
+
+func _show(def: BuildingDef) -> void:
+	_shown = def
+	_base.clear()
+	_top.clear()
+	StampPainter.paint(_base, def, Vector2i.ZERO, _top)
+	var offset := ((_stamp.custom_minimum_size - Vector2(def.footprint * TILE)) / 2.0).floor()
+	_base.position = offset
+	_top.position = offset
+	_name.text = def.display_name
+	_desc.text = def.description
+	_facts.text = facts(def)
+	_cost.text = "Cost: " + short_cost(def)
+	_refresh_rows()
+
+
+## "3x3, 2 workers" / "3x3, 2 beds" / "3x6, holds 300".
+static func facts(def: BuildingDef) -> String:
+	var parts := PackedStringArray(["%dx%d" % [def.footprint.x, def.footprint.y]])
+	var work := def.get_component(WorkplaceComponent) as WorkplaceComponent
+	var home := def.get_component(HousingComponent) as HousingComponent
+	var store := def.get_component(StorageComponent) as StorageComponent
+	if work != null:
+		parts.append("%d workers" % work.slots)
+	if home != null:
+		parts.append("%d beds" % home.beds)
+	if store != null:
+		parts.append("holds %d" % store.capacity)
+	return ", ".join(parts)
+
+
+## "12 wood 4 stone": compact cost for list rows and the preview, largest amount first.
+static func short_cost(def: BuildingDef) -> String:
+	var parts := _cost_parts(def)
+	return " ".join(parts) if not parts.is_empty() else "free"
+
+
+## "Name: 10 wood, 4 stone": the bottom bar's hint for the active blueprint.
+static func describe_cost(def: BuildingDef) -> String:
+	return "%s: %s" % [def.display_name, ", ".join(_cost_parts(def))]
+
+
+## ["12 wood", "4 stone"]: cost entries, largest amount first (ties by item id).
+static func _cost_parts(def: BuildingDef) -> PackedStringArray:
+	var items: Array = def.cost.keys()
+	items.sort_custom(func(a: StringName, b: StringName) -> bool:
+		return def.cost[a] > def.cost[b] or (def.cost[a] == def.cost[b] and String(a) < String(b)))
+	var parts := PackedStringArray()
+	for item: StringName in items:
+		parts.append("%d %s" % [def.cost[item], Defs.item(item).display_name.to_lower()])
+	return parts
+
+
+static func _missing_text(def: BuildingDef, town: Town) -> String:
+	var parts := PackedStringArray()
+	for item: StringName in def.cost:
+		var short: int = def.cost[item] - town.amount(item)
+		if short > 0:
+			parts.append("%d %s" % [short, Defs.item(item).display_name.to_lower()])
+	return "Need " + " ".join(parts) if not parts.is_empty() else ""
