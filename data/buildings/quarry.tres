@@ -16,12 +16,15 @@ node_tag = &"rock"
 script = ExtResource("3_o8joq")
 id = &"quarry"
 display_name = "Quarry Camp"
+footprint = Vector2i(2, 2)
+door = Vector2i(1, 1)
 cost = {
 &"wood": 10
 }
 build_work = 35
+movable = true
 category = &"gathering"
 menu_order = 40
 description = "Workers break rocks nearby into stone. Rocks run out."
-stamp = Array[Vector2i]([Vector2i(0, 4), Vector2i(1, 4), Vector2i(2, 4), Vector2i(0, 5), Vector2i(3, 5), Vector2i(2, 5), Vector2i(4, 7), Vector2i(6, 7), Vector2i(7, 6)])
+stamp = Array[Vector2i]([Vector2i(0, 4), Vector2i(3, 4), Vector2i(4, 7), Vector2i(5, 7)])
 components = Array[Resource]([SubResource("Resource_snyu7"), SubResource("Resource_2usv8")])

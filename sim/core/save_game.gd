@@ -5,8 +5,12 @@ class_name SaveGame
 
 ## 2 (M10) adds walkways; 3 (M11) adds pen state on buildings; 4 (M13) replaces the goal
 ## set with goal_step; 5 (M14) adds idle_reported on buildings; 6 (M16) moves goods from
-## buildings to storage squares. Older saves still load (see _migrate_storage).
-const VERSION := 8
+## buildings to storage squares; 9 (M19) shrinks the gathering huts to 2x2. Older saves still
+## load (see _migrate_storage, V8_DOORS).
+const VERSION := 9
+## Doors of the gathering huts before M19 (3x3 / 2x3). A v8 hut keeps its door on the same
+## world cell, so the 2x2 hut sits inside its old footprint and can't overlap anything.
+const V8_DOORS := {&"woodcutter": Vector2i(1, 2), &"forager": Vector2i(1, 2), &"quarry": Vector2i(1, 2)}
 const OLDEST := 1
 ## Door of the retired 3x6 storehouse, for its refund pile when migrating pre-M16 saves.
 const STOREHOUSE_DOOR := Vector2i(1, 5)
@@ -88,7 +92,10 @@ static func restore(data: Dictionary) -> WorldState:
 			for t: Town in world.towns.values():
 				t.building_ids.erase(int(d.id))
 			continue
-		var b := Building.new(int(d.id), StringName(d.def), int(d.town_id), _cell(d.cell),
+		var cell := _cell(d.cell)
+		if version < 9 and V8_DOORS.has(StringName(d.def)):
+			cell += V8_DOORS[StringName(d.def)] - Defs.building(StringName(d.def)).door
+		var b := Building.new(int(d.id), StringName(d.def), int(d.town_id), cell,
 			Building.State.COMPLETE if d.complete else Building.State.BLUEPRINT)
 		b.workers.assign(_ints(d.workers))
 		b.residents.assign(_ints(d.residents))

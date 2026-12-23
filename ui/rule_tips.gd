@@ -30,6 +30,7 @@ const RULES := {
 	&"needs_worker": {kind = K.INFO, text = "{building} built: it needs a worker", tip = &"jobs"},
 	&"no_builders": {kind = K.WARN, text = "No builders free", tip = &"builders"},
 	&"nothing_in_reach": {kind = K.WARN, text = "{building}: nothing left in reach", tip = &"regrow"},
+	&"moved": {kind = K.INFO, text = "{building} moved", tip = &"move", once = true},
 	&"night": {kind = K.INFO, text = "Night: everyone went home", tip = &"night", once = true},
 	&"withered": {kind = K.WARN, text = "A field withered", many = "{n} fields withered", tip = &"wither"},
 	&"pen_thirsty": {kind = K.WARN, text = "The {animals} are thirsty", tip = &"trough"},
@@ -50,7 +51,8 @@ const TIPS := {
 	&"storage": "Each storage square holds 10 of one good. When no square has room for a good, it's dropped and its makers stop. Paint more squares: B, Storage tab.",
 	&"jobs": "Click a building and press +, or open Jobs (J). Auto-fill in Jobs gives idle villagers work.",
 	&"builders": "Only villagers without a job build. Press - on a building, or turn on Auto-fill, which keeps one free.",
-	&"regrow": "Rocks don't grow back. Trees and bushes do, after a few days. Build a new one near fresh ones.",
+	&"regrow": "Rocks don't grow back. Trees and bushes do, after a few days. Move the hut near fresh ones: click it, then Move (M).",
+	&"move": "Its workers walk to the new spot and work what's inside the circle. Moving is free; a built hut needs clear ground.",
 	&"night": "Work stops at night. Villagers sleep in their house, or in the camp if they have none.",
 	&"wither": "Ripe crops wither if nobody harvests them in time. Give the Farmhouse more workers.",
 	&"trough": "A rancher fills the trough from storage. After 2 dry days the animals die.",
@@ -125,6 +127,10 @@ func _on_event(ev: Dictionary) -> void:
 				fire(&"nothing_in_reach", {building = b.def().display_name})
 		&"NightFell":
 			fire(&"night")
+		&"BuildingMoved":
+			var b: Building = world.buildings.get(ev.building_id)
+			if b != null:
+				fire(&"moved", {building = b.def().display_name})
 		&"FieldStageChanged":
 			if ev.state == FieldTile.State.WITHERED:
 				_batch(&"withered", "")

@@ -1,7 +1,7 @@
 class_name BuildingPanel
 extends PanelContainer
 ## Details for the selected building: status, slots [-] n/m [+], workers or residents, fields,
-## and Demolish/Cancel. A selected storage square (M16) shows its yard instead: "This square:
+## and Move (movable huts, M19) + Demolish/Cancel. A selected storage square (M16) shows its yard instead: "This square:
 ## Carrots 7/10" and the yard's goods (StorageList). Reads state; sends commands.
 
 @export var host: LocalHost
@@ -22,6 +22,7 @@ var _dirty := false
 @onready var _needs: GridContainer = %Needs  # house needs (M18), 2 columns: icon tinted green/red per need
 var _crop_buttons := {}  # crop id -> Button (M17)
 @onready var _remove: Button = %Remove
+@onready var _move: Button = %Move
 
 
 func _ready() -> void:
@@ -31,6 +32,7 @@ func _ready() -> void:
 	_minus.pressed.connect(func() -> void: host.submit({type = &"UnassignWorker", building_id = tools.selected_id}))
 	_plus.pressed.connect(func() -> void: host.submit({type = &"AssignWorker", building_id = tools.selected_id}))
 	_remove.pressed.connect(_on_remove)
+	_move.pressed.connect(func() -> void: tools.start_move(tools.selected_id))
 	MenuChrome.add_close_button(_title, func() -> void: tools.select(-1))
 	_build_crop_buttons()
 	_build_need_chips()
@@ -195,6 +197,7 @@ func _refresh() -> void:
 	var is_hub: bool = b.id == (world.towns[b.town_id] as Town).hub_id
 	_remove.visible = not is_hub
 	_remove.text = "Demolish" if b.is_complete() else "Cancel"
+	_move.visible = b.def().movable and not is_hub
 
 
 func _show_square(world: WorldState, sq: StorageSquare) -> void:
@@ -215,6 +218,7 @@ func _show_square(world: WorldState, sq: StorageSquare) -> void:
 	_storage_list.visible = true
 	_storage_list.show_goods(world, sq.town_id, goods, cells.size() * StorageSquare.CAP)
 	_remove.visible = false  # erasing is the Y tool's Ctrl+drag; a button here would push the panel into the goals
+	_move.visible = false
 
 
 ## "This square: Carrot 7/10" or "This square: empty".

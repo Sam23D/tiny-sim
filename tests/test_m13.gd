@@ -217,7 +217,8 @@ func _test_panel() -> void:
 	_check(title.text == "Build a Woodcutter" and count.text == "Step 1 of %d" % GoalSystem.STEPS.size(), "step 1 shown (%s, %s)" % [title.text, count.text])
 	_check(where.text == "Press B, Gathering tab, Woodcutter's Lodge.", "says where to find it (%s)" % where.text)
 	_check(built.text == "Built 0/1" and worker.text == "Worker 0/1", "checklist (%s / %s)" % [built.text, worker.text])
-	_check(base.get_used_cells().size() == 9, "the woodcutter's 3x3 stamp is drawn (%d cells)" % base.get_used_cells().size())
+	var wc_def := Defs.building(&"woodcutter")
+	_check(base.get_used_cells().size() == wc_def.footprint.x * wc_def.footprint.y, "the woodcutter's stamp is drawn (%d cells)" % base.get_used_cells().size())
 	var history: Array = panel.get_node("%History").get_children().filter(func(l: Label) -> bool: return l.text != "")
 	_check(history.is_empty(), "no finished steps yet")
 

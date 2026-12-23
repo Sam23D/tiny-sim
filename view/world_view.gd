@@ -50,6 +50,13 @@ func _on_event(ev: Dictionary) -> void:
 			_draw_building(host.world.buildings[ev.building_id])
 		&"BlueprintCancelled", &"BuildingDemolished":
 			_erase_building(ev.building_id)
+		&"BuildingMoved":  # M19
+			_erase_building(ev.building_id)
+			var b: Building = host.world.buildings[ev.building_id]
+			if b.is_complete():
+				_draw_building(b)
+			else:
+				_draw_blueprint(b)
 		&"NodeHarvested", &"NodeStageChanged":
 			_redraw_node_cell(ev.node_id)
 		&"PileDropped", &"ItemsDropped", &"ItemsPickedUp":

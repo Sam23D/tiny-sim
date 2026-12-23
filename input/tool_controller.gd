@@ -1,10 +1,10 @@
 class_name ToolController
 extends Node2D
 ## Mouse tools over the world: select (buildings, workers, storage squares), place a blueprint,
-## paint/erase fields, paint/erase storage yards (M16), plan walkways, demolish.
+## paint/erase fields, paint/erase storage yards (M16), plan walkways, demolish, move a hut (M19).
 ## Sends commands only; draws its own previews (ghost stamp, validity, radius, drag rect).
 
-enum Mode { SELECT, PLACE, FIELD, DEMOLISH, PATH, STORAGE }
+enum Mode { SELECT, PLACE, FIELD, DEMOLISH, PATH, STORAGE, MOVE }
 
 signal mode_changed(mode: Mode, def_id: StringName)
 ## A building or a storage square was selected or cleared (selected_id / selected_square).
@@ -26,6 +26,10 @@ var selected_id: int = -1
 var selected_worker_id: int = -1
 ## Storage square shown in the building panel (M16); NO_CELL when none.
 var selected_square: Vector2i = Storage.NO_CELL
+## The building being moved in MOVE mode (M19), -1 otherwise.
+var move_id: int = -1
+## MOVE: is the hovered spot valid (the hint line names the problem when not).
+var _move_ok := false
 ## Why the current hover is invalid (PLACE/FIELD/DEMOLISH), for the hint line.
 var hint: String = ""
 var _hover := Vector2i.ZERO
@@ -47,9 +51,28 @@ func set_mode(new_mode: Mode, new_def: StringName = &"") -> void:
 		new_def = &""
 	mode = new_mode
 	def_id = new_def
+	if mode != Mode.MOVE:
+		move_id = -1
 	_drag_start = null
 	_refresh_ghost()
 	mode_changed.emit(mode, def_id)
+
+
+## Move mode for a movable building (the panel's Move button, or M with it selected): its ghost
+## and work circle follow the mouse; LMB moves it there, Esc / RMB cancel. False if it can't move.
+func start_move(building_id: int) -> bool:
+	var b: Building = host.world.buildings.get(building_id)
+	if b == null or not b.def().movable or b.id == (host.world.towns[b.town_id] as Town).hub_id:
+		return false
+	if mode == Mode.MOVE and move_id == building_id:
+		set_mode(Mode.SELECT)  # M again turns it off
+		return false
+	if mode != Mode.SELECT:
+		set_mode(Mode.SELECT)  # leaving another tool (or another hut's move)
+	select(building_id)
+	move_id = building_id
+	set_mode(Mode.MOVE, b.def_id)
+	return true
 
 
 func select(building_id: int) -> void:
@@ -79,8 +102,13 @@ func select_worker(worker_id: int) -> void:
 func _on_event(ev: Dictionary) -> void:
 	match ev.type:
 		&"BlueprintCancelled", &"BuildingDemolished":
+			if ev.building_id == move_id:
+				set_mode(Mode.SELECT)
 			if ev.building_id == selected_id:
 				select(-1)
+		&"BuildingMoved", &"BuildingCompleted":  # a blueprint finished mid-move: re-check the spot
+			if ev.building_id == move_id:
+				_refresh_ghost()
 		&"WorldCreated", &"WorldLoaded":
 			select(-1)
 			select_worker(-1)
@@ -119,6 +147,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_mode(Mode.STORAGE)
 	elif event.is_action_pressed(&"tool_demolish"):
 		set_mode(Mode.DEMOLISH)
+	elif event.is_action_pressed(&"tool_move"):
+		if mode == Mode.MOVE:
+			set_mode(Mode.SELECT)
+		elif selected_id >= 0:
+			start_move(selected_id)
 	elif event.is_action_pressed(&"tool_cancel"):
 		_cancel()
 
@@ -140,6 +173,12 @@ func _on_left_press(mb: InputEventMouseButton) -> void:
 		Mode.FIELD, Mode.PATH, Mode.STORAGE:
 			_drag_start = _hover
 			_drag_erase = mb.ctrl_pressed
+		Mode.MOVE:
+			if _move_ok:
+				var id := move_id
+				host.submit({type = &"MoveBuilding", building_id = id, cell = _place_cell()})
+				set_mode(Mode.SELECT)
+				select(id)
 		Mode.DEMOLISH:
 			var b: Building = host.world.buildings.get(host.world.building_at.get(_hover, -1))
 			if b != null:
@@ -254,12 +293,22 @@ func _place_cell() -> Vector2i:
 func _refresh_ghost() -> void:
 	_ghost.clear()
 	hint = ""
+	_move_ok = false
 	if mode == Mode.PLACE:
 		var def := Defs.building(def_id)
 		var origin := _place_cell()
 		StampPainter.paint(_ghost, def, origin)
 		var err := BuildingCommands.blueprint_error(host.world, def, origin, host.world.first_town())
 		hint = _reason_text(err)
+	elif mode == Mode.MOVE:
+		var b: Building = host.world.buildings.get(move_id)
+		if b == null:
+			return
+		var origin := _place_cell()
+		StampPainter.paint(_ghost, b.def(), origin)
+		var err := BuildingCommands.move_error(host.world, b, origin)
+		_move_ok = err == &""
+		hint = move_hint(b, err)
 	elif mode == Mode.FIELD:
 		hint = "Drag to paint fields near a farmhouse (Ctrl+drag erases)"
 	elif mode == Mode.STORAGE:
@@ -304,6 +353,11 @@ func _draw() -> void:
 			var def := Defs.building(def_id)
 			var origin := _place_cell()
 			draw_rect(_cells_rect(origin, def.footprint), OK_COLOR if hint == "" else BAD_COLOR, true)
+			_draw_radius(def, Vector2(origin) + Vector2(def.footprint - Vector2i.ONE) / 2.0)
+		Mode.MOVE:
+			var def := Defs.building(def_id)
+			var origin := _place_cell()
+			draw_rect(_cells_rect(origin, def.footprint), OK_COLOR if _move_ok else BAD_COLOR, true)
 			_draw_radius(def, Vector2(origin) + Vector2(def.footprint - Vector2i.ONE) / 2.0)
 		Mode.FIELD:
 			for b: Building in world.buildings.values():
@@ -397,6 +451,18 @@ static func path_hint(def: WalkwayDef, cells: Array[Vector2i], erasing: bool) ->
 	for item: StringName in def.cost:
 		parts.append("%d %s" % [int(def.cost[item]) * cells.size(), Defs.item(item).display_name.to_lower()])
 	return ", ".join(parts)
+
+
+## Bottom-bar hint in MOVE mode: what clicking does here, or why it can't.
+static func move_hint(b: Building, err: StringName) -> String:
+	match err:
+		&"":
+			return "Click to move the %s here (Esc cancels)" % b.def().display_name
+		&"same_cell":
+			return "Move the %s: click a new spot (Esc cancels)" % b.def().display_name
+		&"needs_clear":
+			return "Trees, rocks or bushes in the way: a built hut needs clear ground"
+	return _reason_text(err)
 
 
 static func _reason_text(reason: StringName) -> String:

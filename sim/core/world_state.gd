@@ -76,6 +76,18 @@ func apply(ev: Dictionary) -> void:
 				workers[wid].home = -1
 			_remove_building(b)
 			_refresh_cells(b.cells())
+		&"BuildingMoved":  # M19: same building, new spot; nav refreshed on both
+			var b: Building = buildings[ev.building_id]
+			var old := b.cells()
+			for c in old:
+				building_at.erase(c)
+			b.cell = ev.cell
+			for c in b.cells():
+				building_at[c] = b.id
+			_refresh_cells(old + b.cells())
+			if b.is_complete():
+				_evict(b)
+			_mark_autofill(ev.town_id)
 		&"HomeAssigned":
 			workers[ev.worker_id].home = ev.building_id
 			buildings[ev.building_id].residents.append(ev.worker_id)
@@ -544,6 +556,24 @@ func _remove_building(b: Building) -> void:
 
 func _block_building(b: Building) -> void:
 	_refresh_cells(b.cells())
+	_evict(b)
+
+
+## Workers standing on a finished building's solid cells (it was built or moved over them)
+## step out to its doorstep and re-plan: a footprint walled in on every side (e.g. a house
+## built beside a pen) would otherwise trap them for good.
+func _evict(b: Building) -> void:
+	var solid := {}
+	for c in b.cells():
+		if c != b.door_cell():
+			solid[c] = true
+	for w: Worker in workers.values():
+		if solid.has(w.cell):
+			_release(w)
+			w.job = null
+			w.path.clear()
+			w.cell = b.door_front()
+			w.move_progress = 0
 
 
 func _refresh_cost(c: Vector2i) -> void:

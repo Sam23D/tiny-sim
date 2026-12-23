@@ -15,6 +15,8 @@ const MENU := {
 	&"chicken_coop": [&"ranching", 70, "Chickens lay an egg a day. Keep the trough full and they multiply."],
 	&"cow_pasture": [&"ranching", 80, "Cows give milk. They drink a lot: build a well nearby."],
 }
+## Buildings with a Move action in their panel (M19).
+const MOVABLE := [&"woodcutter", &"forager", &"quarry"]
 
 func _initialize() -> void:
 	for d in ["items", "buildings", "nodes", "crops", "walkways", "animals"]:
@@ -42,13 +44,14 @@ func _initialize() -> void:
 		[Vector2i(1,7), Vector2i(4,6), Vector2i(2,6), Vector2i(1,8), N, Vector2i(0,8)], [])
 	_building(&"house", "House", Vector2i(3, 3), Vector2i(1, 2), {&"wood": 10}, 40, true, T,
 		house_roof + wood_wall, [_c(HousingComponent, {beds = 2})])
-	_building(&"woodcutter", "Woodcutter's Lodge", Vector2i(3, 3), Vector2i(1, 2), {&"wood": 8}, 30, true, T,
-		red_roof + wood_wall, [_c(WorkplaceComponent, {slots = 2, tool_source = T, tool_atlas = Vector2i(7, 10)}), _c(GatherComponent, {node_tag = &"tree", radius = 6})])
-	_building(&"forager", "Forager's Hut", Vector2i(2, 3), Vector2i(1, 2), {&"wood": 6}, 25, true, T,
-		[Vector2i(0,4), Vector2i(2,4), Vector2i(0,5), Vector2i(3,5), Vector2i(0,6), Vector2i(3,7)],
+	# Gathering huts (M19): 2x2, door bottom-right, movable. Roof row + wall row from Tiny Town.
+	_building(&"woodcutter", "Woodcutter's Lodge", Vector2i(2, 2), Vector2i(1, 1), {&"wood": 8}, 30, true, T,
+		[Vector2i(4,4), Vector2i(7,4), Vector2i(0,7), Vector2i(1,7)], [_c(WorkplaceComponent, {slots = 2, tool_source = T, tool_atlas = Vector2i(7, 10)}), _c(GatherComponent, {node_tag = &"tree", radius = 6})])
+	_building(&"forager", "Forager's Hut", Vector2i(2, 2), Vector2i(1, 1), {&"wood": 6}, 25, true, T,
+		[Vector2i(0,4), Vector2i(2,4), Vector2i(0,6), Vector2i(1,7)],
 		[_c(WorkplaceComponent, {slots = 2, tool_source = T, tool_atlas = Vector2i(9, 10)}), _c(GatherComponent, {node_tag = &"bush", radius = 6})])
-	_building(&"quarry", "Quarry Camp", Vector2i(3, 3), Vector2i(1, 2), {&"wood": 10}, 35, true, T,
-		house_roof + stone_wall, [_c(WorkplaceComponent, {slots = 2, tool_source = T, tool_atlas = Vector2i(7, 9)}), _c(GatherComponent, {node_tag = &"rock", radius = 6})])
+	_building(&"quarry", "Quarry Camp", Vector2i(2, 2), Vector2i(1, 1), {&"wood": 10}, 35, true, T,
+		[Vector2i(0,4), Vector2i(3,4), Vector2i(4,7), Vector2i(5,7)], [_c(WorkplaceComponent, {slots = 2, tool_source = T, tool_atlas = Vector2i(7, 9)}), _c(GatherComponent, {node_tag = &"rock", radius = 6})])
 	_building(&"farmhouse", "Farmhouse", Vector2i(3, 3), Vector2i(1, 2), {&"wood": 12, &"stone": 4}, 50, true, T,
 		red_roof_chimney + stone_wall, [_c(WorkplaceComponent, {slots = 2, tool_source = F, tool_atlas = Vector2i(4, 7)}), _c(FarmComponent, {crop = &"carrot", radius = 5})])
 	# Well: roof over the well shaft; the door is the shaft, workers stand below it.
@@ -137,6 +140,7 @@ func _building(id: StringName, label: String, fp: Vector2i, door: Vector2i, cost
 	var d := BuildingDef.new()
 	d.id = id; d.display_name = label; d.footprint = fp; d.door = door; d.cost = cost
 	d.build_work = work; d.buildable = buildable; d.stamp_source = src
+	d.movable = MOVABLE.has(id)
 	if MENU.has(id):
 		d.category = MENU[id][0]; d.menu_order = MENU[id][1]; d.description = MENU[id][2]
 	var typed: Array[Vector2i] = []

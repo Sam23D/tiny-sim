@@ -3,7 +3,7 @@ extends SceneTree
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
 ## toasts), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
-## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage + storage_tool (yard panel, Y tool), crops (farmhouse panel, M17), houses + houses_bare (night smoke, house panel needs row green/red, M18), goals / goals_coop / goals_founded (goal steps), tips (rule tips), title / title_load (title screen),
+## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage + storage_tool (yard panel, Y tool), crops (farmhouse panel, M17), move + move_blocked (hut Move mode, M19), houses + houses_bare (night smoke, house panel needs row green/red, M18), goals / goals_coop / goals_founded (goal steps), tips (rule tips), title / title_load (title screen),
 ## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
 
@@ -67,6 +67,34 @@ func _run() -> void:
 	await _frames(6)
 	await _shot(out, "worker")
 	tools.select_worker(-1)
+
+	# Movable huts (M19): the woodcutter in Move mode over a free spot (green ghost + circle),
+	# then over the camp (red ghost, hint line).
+	var hut: Building = host.world.buildings[woodcutter]
+	var free_spot: Variant = null
+	for d: Vector2i in [Vector2i(5, 0), Vector2i(-5, 0), Vector2i(0, 5), Vector2i(0, -5), Vector2i(6, 4), Vector2i(-6, 4)]:
+		if BuildingCommands.move_error(host.world, hut, hut.cell + d) == &"":
+			free_spot = hut.cell + d
+			break
+	if free_spot != null:
+		var cam_m: Camera2D = main.get_node("Camera")
+		var keep_m := cam_m.position
+		cam_m.position = Vector2((hut.cell + free_spot) * 8) + Vector2(16, 16)
+		tools.start_move(woodcutter)
+		await _frames(2)
+		tools._hover = free_spot + Vector2i.ONE
+		tools._refresh_ghost()
+		await _frames(4)
+		await _shot(out, "move")
+		var camp_b: Building = host.world.buildings[host.world.first_town().hub_id]
+		cam_m.position = Vector2(camp_b.cell * 16) + Vector2(24, 16)
+		tools._hover = camp_b.cell + Vector2i.ONE
+		tools._refresh_ghost()
+		await _frames(4)
+		await _shot(out, "move_blocked")
+		tools.set_mode(ToolController.Mode.SELECT)
+		tools.select(-1)
+		cam_m.position = keep_m
 
 	# Well with a carrier, its panel open; water run low so the top bar warns.
 	var well_id := host.world.peek_id()
