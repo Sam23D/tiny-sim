@@ -36,6 +36,10 @@ tools/         gen_data.gd (regenerates data/*.tres), ci/ (install_godot.sh, pre
 
 Rule: only `WorldState.apply()` mutates the sim. UI/input call `LocalHost.submit(cmd)`; views listen to `LocalHost.event_emitted` and read `LocalHost.world`.
 
+## Title screen
+
+The game opens on a little hamlet going about its day behind the menu: **Continue** (your newest save), **New game** (one of the maps the test player can win), **Load game** (quick save or autosave), Settings, and Quit (desktop). The version is in the bottom-left corner. In a game, the pause menu's **Main menu** goes back (it asks first if you haven't saved today).
+
 ## Goal of the game
 
 Found the hamlet by following the goal steps (G panel), one at a time: Woodcutter, Well, House, Forager, 3 Houses, Quarry, Storehouse, Farmhouse, harvest 6 fields, Chicken Coop, 6 Houses, then **reach 20 villagers**. Each step shows a picture of what to build, where to find it (B, then its tab), and a checklist: built, and for workplaces a worker assigned (click the building, then +, or use the Jobs panel). A building put up early counts when its step comes up. Villagers drink 1 water and eat 1 food at every dawn, leave after 2 hungry or 2 thirsty days or 3 nights without a bed, and one newcomer arrives per day while there is a free bed and 2 food and 2 water per head. Build a Well early and staff it: the camp starts with 20 water (about 4 days), and water takes storage room, so add a Storehouse once stone flows.
