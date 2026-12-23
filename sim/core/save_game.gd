@@ -120,9 +120,21 @@ static func restore(data: Dictionary) -> WorldState:
 	return world
 
 
+## Overrides the saves folder (tests).
+static var dir_override := ""
+
+
 ## user:// is already per project everywhere (on the web: IndexedDB /userfs/godot/app_userdata/<name>).
+## Headless runs (tests) use their own folder, so they never overwrite the player's saves.
 static func saves_dir() -> String:
-	return "user://saves"
+	if dir_override != "":
+		return dir_override
+	return "user://saves_headless" if DisplayServer.get_name() == "headless" else "user://saves"
+
+
+## Unix time the slot was last written, or 0 when it doesn't exist.
+static func modified(slot: String) -> int:
+	return FileAccess.get_modified_time(path_for(slot)) if FileAccess.file_exists(path_for(slot)) else 0
 
 
 static func write(slot: String, data: Dictionary) -> Error:

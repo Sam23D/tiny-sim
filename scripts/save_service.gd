@@ -10,6 +10,10 @@ const QUICK := "quick"
 @export var toasts: Toasts
 @export var autosave_enabled := true
 
+## Day of the last save written or loaded in this game (-1: none yet). The pause menu's Main
+## menu asks before leaving when this is older than today.
+var last_saved_day := -1
+
 
 func _ready() -> void:
 	host.event_emitted.connect(_on_event)
@@ -18,6 +22,8 @@ func _ready() -> void:
 
 
 func _on_event(ev: Dictionary) -> void:
+	if ev.type == &"WorldCreated":
+		last_saved_day = -1
 	if ev.type == &"DayStarted" and autosave_enabled and not host.world.first_town().lost:
 		if save(AUTOSAVE):
 			_toast("Autosaved")
@@ -44,6 +50,8 @@ func save(slot: String) -> bool:
 	var err := SaveGame.write(slot, host.save_state())
 	if err != OK:
 		_toast("Save failed (%s)" % error_string(err))
+	else:
+		last_saved_day = host.world.day
 	return err == OK
 
 
@@ -56,6 +64,7 @@ func load_slot(slot: String) -> bool:
 		_toast("Save is from another version")
 		return false
 	_toast("Loaded day %d" % host.world.day)
+	last_saved_day = host.world.day
 	return true
 
 
