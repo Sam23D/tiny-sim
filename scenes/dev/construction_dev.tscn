@@ -14,5 +14,5 @@ grant = {
 &"stone": 20,
 &"wood": 60
 }
-blueprints = Array[StringName]([&"house", &"house", &"quarry", &"storehouse"])
+blueprints = Array[StringName]([&"house", &"house", &"quarry", &"farmhouse"])
 host = NodePath("../LocalHost")

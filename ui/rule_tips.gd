@@ -42,7 +42,7 @@ const TIPS := {
 	&"beds": "Villagers without a bed sleep in the camp and leave after their 3rd night. A House has 2 beds.",
 	&"food": "Everyone eats 1 food at dawn. After 2 hungry days a villager leaves. Foragers and farms make food.",
 	&"water": "Everyone drinks 1 water at dawn. After 2 thirsty days a villager leaves. Staff a Well.",
-	&"storage": "Water and goods share storage. When it's full, wells and gatherers stop and goods are dropped. Build a Storehouse.",
+	&"storage": "Each storage square holds 10 of one good. When no square has room for a good, it's dropped and its makers stop. Paint more squares: B, Storage tab.",
 	&"jobs": "Click a building and press +, or open Jobs (J). Auto-fill in Jobs gives idle villagers work.",
 	&"builders": "Only villagers without a job build. Press - on a building, or turn on Auto-fill, which keeps one free.",
 	&"regrow": "Rocks don't grow back. Trees and bushes do, after a few days. Build a new one near fresh ones.",

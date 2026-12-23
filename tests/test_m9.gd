@@ -73,12 +73,7 @@ func _debug_place(host: LocalHost, def_id: StringName, reserved: Dictionary) -> 
 
 
 func _set_stock(host: LocalHost, item: StringName, qty: int) -> void:
-	var w := host.world
-	var camp: Building = w.buildings[w.first_town().hub_id]
-	camp.storage[item] = qty  # fixture
-	if qty == 0:
-		camp.storage.erase(item)
-	w.first_town().recompute(w)
+	host.world.fixture_set_stock(item, qty)  # fixture: storage squares (M16)
 
 
 func _count(host: LocalHost, type: StringName) -> Array:
@@ -142,9 +137,9 @@ func _test_reserve_and_full() -> void:
 	host = _host(3)
 	w = host.world
 	_set_stock(host, &"water", 0)
-	var camp: Building = w.buildings[w.first_town().hub_id]
-	_set_stock(host, &"wood", camp.def().get_component(StorageComponent).capacity - camp.stored_total() + camp.storage.get(&"wood", 0))
-	_check(camp.free_capacity() == 0, "fixture: camp is full")
+	var town := w.first_town()
+	_set_stock(host, &"wood", town.amount(&"wood") + Storage.room_for(w, town.id, &"wood"))
+	_check(Storage.room_for(w, town.id, &"water") == 0, "fixture: no square has room for water")
 	var crafted := _count(host, &"CraftCompleted")
 	well = _well_with_worker(host)
 	host.advance_ticks(100)

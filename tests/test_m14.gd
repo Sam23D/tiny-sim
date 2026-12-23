@@ -58,12 +58,7 @@ func _count(host: LocalHost, type: StringName) -> Array:
 
 
 func _set_stock(host: LocalHost, item: StringName, qty: int) -> void:
-	var w := host.world
-	var camp: Building = w.buildings[w.first_town().hub_id]
-	camp.storage[item] = qty  # fixture
-	if qty == 0:
-		camp.storage.erase(item)
-	w.first_town().recompute(w)
+	host.world.fixture_set_stock(item, qty)  # fixture: storage squares (M16)
 
 
 ## Advances to just after the next dawn rollover.
@@ -151,7 +146,7 @@ func _test_night_and_idle_reports() -> void:
 	host.advance_ticks(GatherSystem.WATCH_EVERY * 3)
 	_check(idle.size() == 1 and idle[0].building_id == quarry.id and quarry.idle_reported, "no rocks: WorkplaceIdle once (%d)" % idle.size())
 	var data := host.save_state()
-	_check(int(data.version) == 5, "saves are version 5")
+	_check(int(data.version) >= 5, "saves are version 5+")
 	var back := LocalHost.new()
 	back.load_state(JSON.parse_string(JSON.stringify(data)))
 	_check((back.world.buildings[quarry.id] as Building).idle_reported, "idle_reported survives a save")

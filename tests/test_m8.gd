@@ -5,7 +5,7 @@ extends SceneTree
 ## Panels close with a × button, and pop-up menus close on a click outside.
 ## Run: godot --headless --path . -s tests/test_m8.gd
 
-const MENU_ORDER: Array[StringName] = [&"house", &"well", &"woodcutter", &"forager", &"quarry", &"farmhouse", &"storehouse",
+const MENU_ORDER: Array[StringName] = [&"house", &"well", &"woodcutter", &"forager", &"quarry", &"farmhouse",
 	&"chicken_coop", &"cow_pasture"]
 
 var _failures: Array[String] = []
@@ -113,19 +113,23 @@ func _test_menu() -> void:
 	_check(menu.row_button(&"stone_road").is_visible_in_tree(), "Paths tab shows walkway rows")
 	var tabs_rect: Rect2 = menu.get_node("%Tabs").get_global_rect()
 	_check(menu.get_global_rect().encloses(tabs_rect), "tabs fit inside the menu (%s in %s)" % [tabs_rect, menu.get_global_rect()])
-	# Opening while placing jumps to that blueprint's tab.
-	menu.row_button(&"storehouse").disabled = false
+	# Opening while placing jumps to that blueprint's tab; while painting storage, to Storage.
 	menu.close()
-	main.get_node("Tools").set_mode(ToolController.Mode.PLACE, &"storehouse")
+	main.get_node("Tools").set_mode(ToolController.Mode.PLACE, &"farmhouse")
 	menu.open()
 	await _frames(1)
-	_check(menu.current_tab == &"storage", "opening while placing a storehouse shows Storage (%s)" % menu.current_tab)
+	_check(menu.current_tab == &"farming", "opening while placing a farmhouse shows Farming (%s)" % menu.current_tab)
+	menu.close()
+	main.get_node("Tools").set_mode(ToolController.Mode.STORAGE)
+	menu.open()
+	await _frames(1)
+	_check(menu.current_tab == &"storage", "opening while painting storage shows Storage (%s)" % menu.current_tab)
 	main.get_node("Tools").set_mode(ToolController.Mode.SELECT)
 	menu.select_tab(&"housing")
 	await _frames(1)
 
-	# Affordability: a fresh town can't pay for a storehouse (20 wood 10 stone).
-	_check(menu.row_button(&"storehouse").disabled, "storehouse row disabled when unaffordable")
+	# Affordability: a fresh town can't pay for a farmhouse (12 wood 4 stone).
+	_check(menu.row_button(&"farmhouse").disabled, "farmhouse row disabled when unaffordable")
 	_check(not menu.row_button(&"house").disabled, "house row enabled with starting wood")
 
 	# Layout: centred on screen, between the bars, clear of the building/worker/goals panels.
@@ -215,13 +219,15 @@ func _test_menu() -> void:
 	_check(camera.zoom != zoom, "wheel over the map still zooms (%s -> %s)" % [zoom, camera.zoom])
 	camera.zoom = zoom
 
-	# Preview: storehouse paints its 16 base cells and 2 overlay cells.
-	menu._show(Defs.building(&"storehouse"))
+	# Preview: the farmhouse paints its 9 cells; the storage yard row shows 3 stocked squares.
+	menu._show(Defs.building(&"farmhouse"))
 	var base: TileMapLayer = menu.get_node("%StampBase")
-	var top: TileMapLayer = menu.get_node("%StampTop")
-	_check(base.get_used_cells().size() == 16 and top.get_used_cells().size() == 2,
-		"storehouse preview cells (%d base, %d top)" % [base.get_used_cells().size(), top.get_used_cells().size()])
-	_check((menu.get_node("%Missing") as Label).text.begins_with("Need"), "preview lists missing materials for the storehouse")
+	_check(base.get_used_cells().size() == 9, "farmhouse preview cells (%d)" % base.get_used_cells().size())
+	_check((menu.get_node("%Missing") as Label).text.begins_with("Need"), "preview lists missing materials for the farmhouse")
+	menu._show_yard()
+	_check(base.get_used_cells().size() == 3 and base.get_cell_atlas_coords(Vector2i(1, 0)) == Defs.item(&"carrot").stack_atlas,
+		"storage yard preview: 3 stocked squares")
+	_check((menu.get_node("%Missing") as Label).text == "", "the yard is free: no missing line")
 	await _frames(2)
 	# Constant size: hovering any blueprint or walkway, in any tab, never resizes or moves it.
 	var size_store := menu.size
@@ -240,6 +246,10 @@ func _test_menu() -> void:
 			await _frames(2)
 			if menu.size != size_store or menu.position != pos_store:
 				drift.append("%s/%s %s" % [tab, d.id, menu.size])
+		menu._show_yard()
+		await _frames(2)
+		if menu.size != size_store or menu.position != pos_store:
+			drift.append("%s/yard %s" % [tab, menu.size])
 	_check(drift.is_empty(), "menu keeps size %s for every entry and tab (%s)" % [size_store, drift])
 	menu._show(Defs.building(&"house"))
 	await _frames(2)
@@ -248,7 +258,7 @@ func _test_menu() -> void:
 	for tab: StringName in menu.tab_ids():  # hidden rows aren't laid out: measure tab by tab
 		menu.select_tab(tab)
 		await _frames(2)
-		for id in MENU_ORDER:
+		for id in MENU_ORDER + [BlueprintMenu.YARD_ID]:
 			if menu.row_button(id).is_visible_in_tree():
 				widths[menu.row_button(id).size.x] = true
 	_check(widths.size() == 1, "every row button has the same width (%s)" % [widths.keys()])
@@ -258,7 +268,7 @@ func _test_menu() -> void:
 	host.submit({type = &"DebugGrant", items = {&"wood": 60, &"stone": 20}})
 	host.advance_ticks(0)
 	await _frames(2)
-	_check(not menu.row_button(&"storehouse").disabled, "storehouse row enabled after the grant")
+	_check(not menu.row_button(&"farmhouse").disabled, "farmhouse row enabled after the grant")
 	menu.row_button(&"woodcutter").pressed.emit()
 	await _frames(1)
 	_check(tools.mode == ToolController.Mode.PLACE and tools.def_id == &"woodcutter", "picking a row starts placing it")

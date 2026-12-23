@@ -9,3 +9,5 @@ display_name = "Milk"
 tags = Array[StringName]([&"food"])
 icon_source = 1
 icon_atlas = Vector2i(3, 10)
+stack_source = 1
+stack_atlas = Vector2i(4, 10)

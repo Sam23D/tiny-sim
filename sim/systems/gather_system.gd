@@ -34,7 +34,7 @@ static func try_take(world: WorldState, w: Worker, emit: Callable) -> bool:
 		if path == null:
 			continue
 		emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.GATHER, phase = Job.Phase.TO_TARGET,
-			node_id = node.id, building_id = b.id, storage_id = -1, work_until = -1, path = path})
+			node_id = node.id, building_id = b.id, work_until = -1, path = path})
 		return true
 	return false
 
@@ -103,7 +103,7 @@ static func _start_work(world: WorldState, w: Worker, emit: Callable) -> void:
 	var workplace := world.buildings[w.job.building_id].def().get_component(WorkplaceComponent) as WorkplaceComponent
 	var ticks := w.work_ticks(node.def().work_ticks, workplace.work_speed)
 	emit.call(&"JobPhaseChanged", {worker_id = w.id, phase = Job.Phase.WORKING,
-		work_until = world.tick + ticks, storage_id = -1, path = []})
+		work_until = world.tick + ticks, path = []})
 
 
 static func _harvest(world: WorldState, w: Worker, emit: Callable) -> void:

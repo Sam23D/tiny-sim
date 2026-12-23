@@ -21,7 +21,7 @@ static func tick(world: WorldState, emit: Callable) -> void:
 				_pick_up(world, w, wk, emit)
 			Job.Phase.TO_TARGET:
 				emit.call(&"JobPhaseChanged", {worker_id = w.id, phase = Job.Phase.WORKING,
-					work_until = world.tick + w.work_ticks(wk.def().labour_ticks, 1.0), storage_id = job.storage_id, path = []})
+					work_until = world.tick + w.work_ticks(wk.def().labour_ticks, 1.0), store_cell = job.store_cell, path = []})
 			Job.Phase.WORKING:
 				if world.tick >= job.work_until:
 					emit.call(&"WalkwayBuilt", {worker_id = w.id, cell = wk.cell, def_id = wk.def_id})
@@ -46,17 +46,14 @@ static func try_take(world: WorldState, w: Worker, emit: Callable) -> bool:
 			if path == null:
 				continue
 			emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.PAVE, phase = Job.Phase.TO_TARGET,
-				cell = wk.cell, storage_id = -1, path = path})
+				cell = wk.cell, path = path})
 			return true
 		var item: StringName = wk.def().cost.keys()[0]
-		var store := _nearest_store(world, w, item)
-		if store == null:
-			continue
-		var to_store: Variant = world.nav.steps(w.cell, store.door_cell())
-		if to_store == null or world.nav.steps(store.door_cell(), wk.cell) == null:
+		var route := Storage.pickup_route(world, w.town_id, item, w.cell, wk.cell)
+		if route.is_empty() or (world.storage[route.cell] as StorageSquare).qty < int(wk.def().cost[item]):
 			continue
 		emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.PAVE, phase = Job.Phase.TO_PICKUP,
-			cell = wk.cell, storage_id = store.id, item = item, amount = int(wk.def().cost[item]), path = to_store})
+			cell = wk.cell, store_cell = route.cell, item = item, amount = int(wk.def().cost[item]), path = route.path})
 		return true
 	return false
 
@@ -80,30 +77,15 @@ static func _materials_in_stock(town: Town, wk: Walkway) -> bool:
 	return true
 
 
-static func _nearest_store(world: WorldState, w: Worker, item: StringName) -> Building:
-	var best: Building = null
-	var best_d := INF
-	for bid in world.towns[w.town_id].building_ids:
-		var b: Building = world.buildings[bid]
-		if not b.is_complete() or b.storage.get(item, 0) <= 0:
-			continue
-		var d := Vector2(b.door_cell()).distance_squared_to(w.cell)
-		if d < best_d or (d == best_d and b.id < best.id):
-			best = b
-			best_d = d
-	return best
-
-
 static func _pick_up(world: WorldState, w: Worker, wk: Walkway, emit: Callable) -> void:
 	var job := w.job
-	var store: Building = world.buildings.get(job.storage_id)
-	if store == null or store.storage.get(job.item, 0) < job.amount:
+	if ConstructionSystem._available(world, job.store_cell, job.item, job.amount) < job.amount:
 		emit.call(&"JobEnded", {worker_id = w.id, reason = &"no_stock"})
 		return
-	emit.call(&"ItemsWithdrawn", {worker_id = w.id, building_id = store.id, item = job.item, qty = job.amount})
+	emit.call(&"ItemsWithdrawn", {worker_id = w.id, cell = job.store_cell, item = job.item, qty = job.amount})
 	var path: Variant = world.nav.steps(w.cell, wk.cell)
 	if path == null:
 		emit.call(&"JobEnded", {worker_id = w.id, reason = &"no_path"})
 		return
 	emit.call(&"JobPhaseChanged", {worker_id = w.id, phase = Job.Phase.TO_TARGET,
-		work_until = -1, storage_id = job.storage_id, path = path})
+		work_until = -1, store_cell = job.store_cell, path = path})

@@ -51,12 +51,7 @@ func _debug_place(host: LocalHost, def_id: StringName, reserved: Dictionary) -> 
 
 
 func _set_stock(host: LocalHost, item: StringName, qty: int) -> void:
-	var w := host.world
-	var camp: Building = w.buildings[w.first_town().hub_id]
-	camp.storage[item] = qty  # fixture
-	if qty == 0:
-		camp.storage.erase(item)
-	w.first_town().recompute(w)
+	host.world.fixture_set_stock(item, qty)  # fixture: storage squares (M16)
 
 
 func _count(host: LocalHost, type: StringName) -> Array:
@@ -172,8 +167,8 @@ func _test_immigration() -> void:
 	var reserved := {}
 	for i in 4:
 		_debug_place(host, &"house", reserved)
-	_set_stock(host, &"berries", 100)
-	_set_stock(host, &"water", 100)  # immigrants also need 2 water per head (M9)
+	_set_stock(host, &"berries", 60)  # 6 squares, 6 for water, 3 for wood: the start yard holds 16
+	_set_stock(host, &"water", 60)  # immigrants also need 2 water per head (M9)
 	var arrived := _count(host, &"WorkerArrived")
 	host.advance_ticks(DAY)
 	_check(arrived.size() == 1, "one immigrant per day (%d)" % arrived.size())
@@ -205,11 +200,12 @@ func _play_to_win(map_seed: int, max_days: int) -> Dictionary:
 	var host := _host(map_seed)
 	var w := host.world
 	var town := w.first_town()
-	# Water (M9) shares storage, so the player adds a well early and a storehouse once stone flows.
-	# Then the goal steps (M13): a chicken coop and 10 houses for 20 beds, plus more wells and a
-	# forager as the hamlet grows (stone-free: the quarry crew moved to the farm).
+	# The player adds a well early, then follows the goal steps (M13): a chicken coop and 10 houses
+	# for 20 beds, plus more wells and a forager as the hamlet grows (stone-free: the quarry crew
+	# moved to the farm). Storage (M16): the yard grows by 8 squares for the storage step and
+	# whenever fewer than 3 squares are empty.
 	var plan: Array[StringName] = [&"woodcutter", &"well", &"house", &"forager", &"house", &"house",
-		&"quarry", &"storehouse", &"farmhouse", &"house", &"house", &"forager", &"chicken_coop",
+		&"quarry", &"farmhouse", &"house", &"house", &"forager", &"chicken_coop",
 		&"house", &"well", &"house", &"house", &"forager", &"house", &"house", &"well"]
 	var reserved := {}
 	var painted := false
@@ -256,6 +252,9 @@ func _play_to_win(map_seed: int, max_days: int) -> Dictionary:
 							extra.append(c)
 					if not extra.is_empty():
 						_cmd(host, {type = &"EraseField", cells = extra})
+		var storage_step: bool = GoalSystem.current(town).get("kind", &"") == &"storage_squares"
+		if (town.empty_squares < 3 or (storage_step and town.squares < 24)) and w.time_of_day() % 20 == 0:
+			_grow_yard(host, 8)
 		# Water is what limits a big hamlet (arrivals need 2 per head): when the dawn stock falls
 		# short, the player digs another well (at most one waiting).
 		if w.time_of_day() == 0 and town.amount(&"water") < 2 * town.worker_ids.size() and not plan.has(&"well") \
@@ -298,8 +297,22 @@ func _play_to_win(map_seed: int, max_days: int) -> Dictionary:
 	return result
 
 
+## Paints `n` squares around the yard, nearest ring first (a player extending the yard).
+func _grow_yard(host: LocalHost, n: int) -> void:
+	var w := host.world
+	var cells: Array[Vector2i] = []
+	for ring in range(1, 6):
+		for c in SaveGame._ring_around_yard(w, w.first_town().id, ring):
+			if not cells.has(c) and cells.size() < n:
+				cells.append(c)
+		if cells.size() >= n:
+			break
+	if not cells.is_empty():
+		_cmd(host, {type = &"PaintStorage", cells = cells})
+
+
 ## Workplaces go where DevSpawner scores best; houses near the camp. When the spacing ring
-## DevSpawner keeps around earlier picks leaves no room (the 3x6 storehouse eats a lot), try
+## DevSpawner keeps around earlier picks leaves no room, try
 ## again without it: placement rules (overlap, blocked doors) still apply.
 func _player_spot(w: WorldState, def_id: StringName, reserved: Dictionary) -> Variant:
 	var def := Defs.building(def_id)

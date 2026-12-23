@@ -150,7 +150,7 @@ func _test_debug_commands() -> void:
 	host.submit({type = &"DebugGrant", items = {&"gold": 5}})
 	host.submit({type = &"DebugSpawnWorkers", count = 3})
 	host.advance_ticks(0)
-	_check(town.used() == town.capacity, "grant fills up to capacity (%d/%d)" % [town.used(), town.capacity])
+	_check(town.empty_squares == 0 and town.amount(&"stone") == 80, "grant fills every empty square, 10 a square (%d stone, %d empty)" % [town.amount(&"stone"), town.empty_squares])
 	_check(reasons == [&"unknown_item"], "unknown item rejected: %s" % [reasons])
 	var ids := {}
 	for wid in town.worker_ids:
@@ -234,9 +234,8 @@ func _test_paced_departures() -> void:
 	host.new_game(9)
 	host.submit({type = &"DebugSpawnWorkers", count = 7})
 	host.advance_ticks(0)
-	var camp: Building = host.world.buildings[host.world.first_town().hub_id]
-	camp.storage.clear()  # fixture: no food at all
-	host.world.first_town().recompute(host.world)
+	for item: StringName in [&"berries", &"water", &"wood"]:
+		host.world.fixture_set_stock(item, 0)  # fixture: no food at all
 	var per_tick := {}
 	host.event_emitted.connect(func(ev: Dictionary) -> void:
 		if ev.type == &"JobTaken" and ev.kind == Job.Kind.LEAVE:

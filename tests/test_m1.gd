@@ -188,15 +188,17 @@ func _test_unassign_mid_job() -> void:
 func _test_storage_capacity() -> void:
 	var host := _host(2)
 	var w := host.world
-	var camp: Building = w.buildings[w.first_town().hub_id]
-	# Fixture: fill the camp to 2 below capacity, whatever the starting stock is.
-	camp.storage[&"stone"] = camp.def().get_component(StorageComponent).capacity - 2 - camp.stored_total()
-	w.first_town().recompute(w)
-	_check(camp.free_capacity() == 2, "camp nearly full (%d free)" % camp.free_capacity())
+	var town := w.first_town()
+	# Fixture: every empty square holds stone; wood stacks 10, 10, 8 leave room for 2 more wood.
+	w.fixture_set_stock(&"stone", town.empty_squares * StorageSquare.CAP)
+	w.fixture_set_stock(&"wood", 28)
+	_check(Storage.room_for(w, town.id, &"wood") == 2, "room for 2 more wood (%d)" % Storage.room_for(w, town.id, &"wood"))
 	_place(host, &"woodcutter", 2, {})
 	host.advance_ticks(TICKS_PER_DAY - 1)  # before the rollover, where eating frees room
-	_check(camp.stored_total() <= 150, "camp never exceeds capacity (%d)" % camp.stored_total())
-	_check(camp.free_capacity() == 0, "camp filled up")
+	_check(town.amount(&"wood") == 30, "wood fills its squares, never more (%d)" % town.amount(&"wood"))
+	_check(town.used() <= town.capacity, "storage never exceeds capacity")
+	for sq: StorageSquare in w.storage.values():
+		_check(sq.qty <= StorageSquare.CAP, "a square never holds more than 10")
 	host.free()
 
 

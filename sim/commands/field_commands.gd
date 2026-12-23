@@ -50,7 +50,7 @@ static func erase(world: WorldState, _actor_id: int, cmd: Dictionary) -> Diction
 static func can_paint(world: WorldState, c: Vector2i) -> bool:
 	if not world.map.in_bounds(c) or world.map.is_forest(c):
 		return false
-	if world.node_at.has(c) or world.building_at.has(c) or world.walkways.has(c):
+	if world.node_at.has(c) or world.building_at.has(c) or world.walkways.has(c) or world.storage.has(c):
 		return false
 	for b: Building in world.buildings.values():
 		if b.door_front() == c:

@@ -18,9 +18,9 @@ const STEPS := [
 	{id = &"S_houses3", kind = &"building", def = &"house", target = 3,
 		title = "Build 3 Houses", hint = "Beds for everyone you started with."},
 	{id = &"S_quarry", kind = &"building", def = &"quarry", target = 1,
-		title = "Open a Quarry", hint = "Stone for storehouse and farm."},
-	{id = &"S_storehouse", kind = &"building", def = &"storehouse", target = 1,
-		title = "Build a Storehouse", hint = "The camp fills up with water and goods."},
+		title = "Open a Quarry", hint = "Stone for the farmhouse and roads."},
+	{id = &"S_storage", kind = &"storage_squares", target = 24,
+		title = "Grow the storage yard", hint = "Each square holds 10 of one good."},
 	{id = &"S_farmhouse", kind = &"building", def = &"farmhouse", target = 1,
 		title = "Build a Farmhouse", hint = "Carrots: steady food."},
 	{id = &"S_harvest", kind = &"harvested", target = 6,
@@ -77,6 +77,8 @@ static func progress(world: WorldState, town: Town, step: Dictionary) -> int:
 			return town.harvested_cells.size()
 		&"population":
 			return town.worker_ids.size()
+		&"storage_squares":
+			return town.squares
 	return 0
 
 

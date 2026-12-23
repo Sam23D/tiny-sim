@@ -53,6 +53,8 @@ static func plan_error(world: WorldState, def_id: StringName, c: Vector2i) -> St
 		return &"blocked"
 	if world.fields.has(c):
 		return &"on_field"
+	if world.storage.has(c):
+		return &"on_storage"
 	var existing: Walkway = world.walkways.get(c)
 	if existing != null and Defs.walkway(def_id).move_cost >= existing.def().move_cost:
 		return &"already_paved"

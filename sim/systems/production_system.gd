@@ -24,7 +24,7 @@ static func try_take(world: WorldState, w: Worker, emit: Callable) -> bool:
 	if path == null:
 		return false
 	emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.CRAFT, phase = Job.Phase.TO_TARGET,
-		building_id = b.id, storage_id = -1, work_until = -1, path = path})
+		building_id = b.id, work_until = -1, path = path})
 	return true
 
 
@@ -62,7 +62,7 @@ static func reserve(world: WorldState, town: Town, recipe: RecipeComponent) -> i
 	return keep
 
 
-## &"blueprint", &"enough" (reserve met), &"full" (no storage room) or &"working".
+## &"blueprint", &"enough" (reserve met), &"full" (no square has room for the output) or &"working".
 static func _state(world: WorldState, b: Building) -> StringName:
 	var recipe := b.def().get_component(RecipeComponent) as RecipeComponent
 	if recipe == null or not b.is_complete():
@@ -71,7 +71,7 @@ static func _state(world: WorldState, b: Building) -> StringName:
 	var keep := reserve(world, town, recipe)
 	if keep > 0 and town.amount(recipe.output) >= keep:
 		return &"enough"
-	if not HaulSystem.has_room(world, b.town_id):
+	if not HaulSystem.has_room(world, b.town_id, recipe.output):
 		return &"full"
 	return &"working"
 
@@ -85,7 +85,7 @@ static func _start_work(world: WorldState, w: Worker, emit: Callable) -> void:
 	var workplace := b.def().get_component(WorkplaceComponent) as WorkplaceComponent
 	var ticks := w.work_ticks(recipe.work_ticks, workplace.work_speed)
 	emit.call(&"JobPhaseChanged", {worker_id = w.id, phase = Job.Phase.WORKING,
-		work_until = world.tick + ticks, storage_id = -1, path = []})
+		work_until = world.tick + ticks, path = []})
 
 
 static func _finish(world: WorldState, w: Worker, emit: Callable) -> void:

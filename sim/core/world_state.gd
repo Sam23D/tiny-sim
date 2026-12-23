@@ -5,6 +5,8 @@ extends RefCounted
 ## recreates the same ids.
 
 const START_STOCK := {&"berries": 30, &"wood": 25, &"water": 20}
+## The storage yard a new game starts with, beside the camp (M16).
+const START_YARD := Vector2i(4, 4)
 
 var map_seed: int = 0
 var tick: int = 0
@@ -23,6 +25,7 @@ var building_at: Dictionary = {}  # Vector2i -> building id (blueprints included
 var fields: Dictionary = {}       # Vector2i -> FieldTile
 var piles: Dictionary = {}        # Vector2i -> Pile
 var walkways: Dictionary = {}     # Vector2i -> Walkway (planned or built)
+var storage: Dictionary = {}      # Vector2i -> StorageSquare (M16)
 var _next_id: int = 1
 
 
@@ -33,10 +36,9 @@ func apply(ev: Dictionary) -> void:
 		&"WorldLoaded":
 			pass  # the world was built by SaveGame.restore(); views redraw from it
 		&"DebugItemsGranted":
-			var b: Building = buildings[ev.building_id]
-			for item: StringName in ev.items:
-				_add_to(b.storage, item, ev.items[item])
-			towns[b.town_id].recompute(self)
+			for put: Array in ev.puts:
+				_square_add(put[0], put[1], put[2])
+			towns[ev.town_id].recompute(self)
 		&"ClockTicked":
 			tick += 1
 		&"DayStarted":
@@ -111,7 +113,7 @@ func apply(ev: Dictionary) -> void:
 			var w: Worker = workers[ev.worker_id]
 			w.job.phase = ev.phase
 			w.job.work_until = ev.work_until
-			w.job.storage_id = ev.storage_id
+			w.job.store_cell = ev.get("store_cell", Job.NO_CELL)
 			_set_path(w, ev.path)
 		&"JobEnded":
 			var w: Worker = workers[ev.worker_id]
@@ -144,14 +146,12 @@ func apply(ev: Dictionary) -> void:
 		# Goods
 		&"ItemsStored":
 			var w: Worker = workers[ev.worker_id]
-			var b: Building = buildings[ev.building_id]
-			b.storage[ev.item] = b.storage.get(ev.item, 0) + ev.qty
+			_square_add(ev.cell, ev.item, ev.qty)
 			_take_carry(w, ev.qty)
-			towns[b.town_id].recompute(self)
+			towns[(storage[ev.cell] as StorageSquare).town_id].recompute(self)
 		&"ItemsWithdrawn":
 			var w: Worker = workers[ev.worker_id]
-			var b: Building = buildings[ev.building_id]
-			_add_to(b.storage, ev.item, -ev.qty)
+			_square_add(ev.cell, ev.item, -ev.qty)
 			w.carry_item = ev.item
 			w.carry_qty += ev.qty
 			if w.job != null and w.job.kind == Job.Kind.SUPPLY:
@@ -159,7 +159,7 @@ func apply(ev: Dictionary) -> void:
 				if site != null:
 					_add_to(site.incoming, ev.item, ev.qty - w.job.amount)
 				w.job.amount = ev.qty
-			towns[b.town_id].recompute(self)
+			towns[(storage[ev.cell] as StorageSquare).town_id].recompute(self)
 		&"MaterialsDelivered":
 			var w: Worker = workers[ev.worker_id]
 			var site: Building = buildings[ev.building_id]
@@ -190,6 +190,21 @@ func apply(ev: Dictionary) -> void:
 				piles.erase(ev.cell)
 			w.carry_item = ev.item
 			w.carry_qty += ev.qty
+
+		# Storage yards (M16)
+		&"StoragePainted":
+			for c: Vector2i in ev.cells:
+				storage[c] = StorageSquare.new(c, ev.town_id)
+			towns[ev.town_id].recompute(self)
+		&"StorageErased":
+			var touched := {}
+			for c: Vector2i in ev.cells:
+				var sq: StorageSquare = storage.get(c)
+				if sq != null:
+					touched[sq.town_id] = true
+					storage.erase(c)
+			for tid: int in touched:
+				towns[tid].recompute(self)
 
 		# Fields
 		&"FieldPainted":
@@ -275,20 +290,19 @@ func apply(ev: Dictionary) -> void:
 		# Day loop. WorkerAte/WorkerHungry are the daily tally: they also count homeless days.
 		&"WorkerAte":
 			var w: Worker = workers[ev.worker_id]
-			var b: Building = buildings[ev.building_id]
-			_add_to(b.storage, ev.item, -1)
+			_square_add(ev.cell, ev.item, -1)
 			w.hunger_days = 0
 			_tally_home(w)
-			towns[b.town_id].recompute(self)
+			towns[w.town_id].recompute(self)
 		&"WorkerHungry":
 			var w: Worker = workers[ev.worker_id]
 			w.hunger_days += 1
 			_tally_home(w)
 		&"WorkerDrank":
-			var b: Building = buildings[ev.building_id]
-			_add_to(b.storage, ev.item, -1)
-			(workers[ev.worker_id] as Worker).thirst_days = 0
-			towns[b.town_id].recompute(self)
+			var w: Worker = workers[ev.worker_id]
+			_square_add(ev.cell, ev.item, -1)
+			w.thirst_days = 0
+			towns[w.town_id].recompute(self)
 		&"WorkerThirsty":
 			(workers[ev.worker_id] as Worker).thirst_days += 1
 		&"WorkerLeaving":
@@ -396,10 +410,65 @@ func _create_world(seed_value: int, width: int, height: int) -> void:
 		nodes[n.id] = n
 		node_at[n.cell] = n.id
 	var camp := _add_building(_next(), &"camp", map.camp_cell, town.id, Building.State.COMPLETE)
-	camp.storage = START_STOCK.duplicate()
 	town.hub_id = camp.id
+	for c in start_yard_cells(camp):
+		storage[c] = StorageSquare.new(c, town.id)
+	for put: Array in Storage.fill_plan(self, town.id, START_STOCK).puts:
+		_square_add(put[0], put[1], put[2])
 	town.recompute(self)
 	_rebuild_nav()
+
+
+## The START_YARD block of paintable cells nearest the camp (same for a given seed): origins are
+## tried by the distance of the block's centre to the camp's centre, ties in cell order.
+func start_yard_cells(camp: Building) -> Array[Vector2i]:
+	var centre := camp.center()
+	var origins: Array[Vector2i] = []
+	for y in range(camp.cell.y - 8, camp.cell.y + 9):
+		for x in range(camp.cell.x - 8, camp.cell.x + 9):
+			origins.append(Vector2i(x, y))
+	var half := Vector2(START_YARD - Vector2i.ONE) / 2.0
+	origins.sort_custom(func(a: Vector2i, c: Vector2i) -> bool:
+		var da := (Vector2(a) + half).distance_squared_to(centre)
+		var dc := (Vector2(c) + half).distance_squared_to(centre)
+		return da < dc or (da == dc and (a.y < c.y or (a.y == c.y and a.x < c.x))))
+	for o in origins:
+		var cells: Array[Vector2i] = []
+		for y in START_YARD.y:
+			for x in START_YARD.x:
+				cells.append(o + Vector2i(x, y))
+		if cells.all(func(c: Vector2i) -> bool: return Storage.can_paint(self, c) and not _touches_building(c)):
+			return cells
+	return []
+
+
+## Test/tool fixture (not an event): sets the town's total of `item` to `qty` across its squares.
+## Returns how many didn't fit.
+func fixture_set_stock(item: StringName, qty: int, town_id: int = -1) -> int:
+	var town: Town = towns[town_id] if town_id >= 0 else first_town()
+	for sq: StorageSquare in storage.values():
+		if sq.town_id == town.id and sq.item == item:
+			sq.qty = 0
+			sq.item = &""
+	var plan := Storage.fill_plan(self, town.id, {item: qty})
+	for put: Array in plan.puts:
+		_square_add(put[0], put[1], put[2])
+	town.recompute(self)
+	return int(plan.left.get(item, 0))
+
+
+func _touches_building(c: Vector2i) -> bool:
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			if building_at.has(c + Vector2i(dx, dy)):
+				return true
+	return false
+
+
+func _square_add(cell: Vector2i, item: StringName, qty: int) -> void:
+	var sq: StorageSquare = storage[cell]
+	sq.qty += qty
+	sq.item = item if sq.qty > 0 else &""
 
 
 func _add_building(id: int, def_id: StringName, cell: Vector2i, town_id: int, state: Building.State) -> Building:

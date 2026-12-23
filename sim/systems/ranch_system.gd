@@ -51,19 +51,19 @@ static func try_take(world: WorldState, w: Worker, emit: Callable) -> bool:
 	if not b.is_complete():
 		return false
 	var pen := pen_of(b)
-	var store: Building = _water_store(world, b) if needs_water(b) else null
-	if store != null:
-		var path: Variant = world.nav.steps(w.cell, store.door_cell())
-		if path != null and world.nav.steps(store.door_cell(), b.door_front()) != null:
-			var qty := mini(mini(Worker.CARRY_MAX, pen.trough_capacity - b.trough), store.storage.get(&"water", 0))
+	if needs_water(b):
+		var route := Storage.pickup_route(world, b.town_id, &"water", w.cell, b.door_front())
+		if not route.is_empty():
+			var sq: StorageSquare = world.storage[route.cell]
+			var qty := mini(mini(Worker.CARRY_MAX, pen.trough_capacity - b.trough), sq.qty)
 			emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.TEND, phase = Job.Phase.TO_PICKUP,
-				building_id = b.id, storage_id = store.id, item = &"water", amount = qty, path = path})
+				building_id = b.id, store_cell = route.cell, item = &"water", amount = qty, path = route.path})
 			return true
 	if b.produce > 0 and room_to_collect(world, b):
 		var path: Variant = world.nav.steps(w.cell, b.door_front())
 		if path != null:
 			emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.TEND, phase = Job.Phase.TO_TARGET,
-				building_id = b.id, storage_id = -1, item = Defs.animal(pen.animal).product, path = path})
+				building_id = b.id, item = Defs.animal(pen.animal).product, path = path})
 			return true
 	return false
 
@@ -72,17 +72,24 @@ static func try_take(world: WorldState, w: Worker, emit: Callable) -> bool:
 static func has_targets(world: WorldState, b: Building) -> bool:
 	if not b.is_complete() or pen_of(b) == null:
 		return false
-	if needs_water(b) and _water_store(world, b) != null:
+	if needs_water(b) and _has_water(world, b):
 		return true
 	return b.produce > 0 and room_to_collect(world, b)
 
 
-## Storage keeps room for a day of water (villagers + pens): eggs and milk filling the last
-## space would stop the wells and leave the troughs dry. Products wait in the nest instead.
+## Storage keeps room for a day of water (villagers + pens): eggs and milk taking the last
+## squares would stop the wells and leave the troughs dry. Products wait in the nest instead.
+## Collecting into an existing stack costs no water room; starting a new stack costs a square.
 static func room_to_collect(world: WorldState, b: Building) -> bool:
 	var town: Town = world.towns[b.town_id]
+	var product := Defs.animal(pen_of(b).animal).product
+	var room := Storage.room_for(world, town.id, product)
+	if room <= 0:
+		return false
 	var keep := town.worker_ids.size() + daily_water(world, town)
-	return town.capacity - town.used() > keep
+	var in_stacks := room - StorageSquare.CAP * town.empty_squares
+	var water_after := Storage.room_for(world, town.id, &"water") - (0 if in_stacks > 0 else StorageSquare.CAP)
+	return water_after > keep
 
 
 ## The trough is under half, or won't cover tomorrow's drink (and has room for more).
@@ -119,7 +126,7 @@ static func status(world: WorldState, b: Building) -> String:
 	var animal := Defs.animal(pen.animal)
 	if b.animals == 0:
 		return "Empty pen"
-	if b.trough < daily_need(b) and _water_store(world, b) == null:
+	if b.trough < daily_need(b) and not _has_water(world, b):
 		return "Thirsty: no water in storage"
 	if b.workers.is_empty():
 		return "No rancher"
@@ -138,38 +145,27 @@ static func pen_of(b: Building) -> AnimalPenComponent:
 	return b.def().get_component(AnimalPenComponent) as AnimalPenComponent
 
 
-## Nearest finished storage with water, by straight distance to the pen's gate.
-static func _water_store(world: WorldState, b: Building) -> Building:
-	var best: Building = null
-	var best_d := INF
-	for bid in world.towns[b.town_id].building_ids:
-		var s: Building = world.buildings[bid]
-		if not s.is_complete() or s.storage.get(&"water", 0) <= 0:
-			continue
-		var d := Vector2(s.door_cell()).distance_squared_to(b.door_front())
-		if d < best_d:
-			best = s
-			best_d = d
-	return best
+## Is there water in any of the town's storage squares?
+static func _has_water(world: WorldState, b: Building) -> bool:
+	return (world.towns[b.town_id] as Town).amount(&"water") > 0
 
 
 static func _run_fill(world: WorldState, w: Worker, b: Building, emit: Callable) -> void:
 	var job := w.job
 	var pen := pen_of(b)
 	if job.phase == Job.Phase.TO_PICKUP:
-		var store: Building = world.buildings.get(job.storage_id)
 		var room := pen.trough_capacity - b.trough
-		var qty := 0 if store == null else mini(mini(job.amount, room), store.storage.get(&"water", 0))
+		var qty := ConstructionSystem._available(world, job.store_cell, &"water", mini(job.amount, room))
 		if qty <= 0:
 			emit.call(&"JobEnded", {worker_id = w.id, reason = &"no_stock"})
 			return
-		emit.call(&"ItemsWithdrawn", {worker_id = w.id, building_id = store.id, item = &"water", qty = qty})
+		emit.call(&"ItemsWithdrawn", {worker_id = w.id, cell = job.store_cell, item = &"water", qty = qty})
 		var path: Variant = world.nav.steps(w.cell, b.door_front())
 		if path == null:
 			emit.call(&"JobEnded", {worker_id = w.id, reason = &"no_path"})  # carried water goes back
 			return
 		emit.call(&"JobPhaseChanged", {worker_id = w.id, phase = Job.Phase.TO_TARGET,
-			work_until = -1, storage_id = job.storage_id, path = path})
+			work_until = -1, store_cell = job.store_cell, path = path})
 	elif job.phase == Job.Phase.TO_TARGET:
 		var qty := mini(w.carry_qty if w.carry_item == &"water" else 0, pen.trough_capacity - b.trough)
 		if qty > 0:
@@ -186,7 +182,7 @@ static func _run_collect(world: WorldState, w: Worker, b: Building, emit: Callab
 			return
 		var wp := b.def().get_component(WorkplaceComponent) as WorkplaceComponent
 		emit.call(&"JobPhaseChanged", {worker_id = w.id, phase = Job.Phase.WORKING,
-			work_until = world.tick + w.work_ticks(pen.collect_ticks, wp.work_speed), storage_id = -1, path = []})
+			work_until = world.tick + w.work_ticks(pen.collect_ticks, wp.work_speed), path = []})
 	elif job.phase == Job.Phase.WORKING and world.tick >= job.work_until:
 		var qty := mini(b.produce, Worker.CARRY_MAX - w.carry_qty)
 		emit.call(&"ProduceCollected", {worker_id = w.id, building_id = b.id, item = job.item, qty = qty})

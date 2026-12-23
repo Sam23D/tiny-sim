@@ -1,7 +1,8 @@
 class_name BuildingPanel
 extends PanelContainer
-## Details for the selected building: status, slots [-] n/m [+], workers or residents,
-## storage (StorageList: icon rows + capacity) or fields, and Demolish/Cancel. Reads state; sends commands.
+## Details for the selected building: status, slots [-] n/m [+], workers or residents, fields,
+## and Demolish/Cancel. A selected storage square (M16) shows its yard instead: "This square:
+## Carrots 7/10" and the yard's goods (StorageList). Reads state; sends commands.
 
 @export var host: LocalHost
 @export var tools: ToolController
@@ -38,6 +39,10 @@ func _process(_delta: float) -> void:
 
 func _refresh() -> void:
 	var world := host.world
+	if world != null and world.storage.has(tools.selected_square):
+		visible = true
+		_show_square(world, world.storage[tools.selected_square])
+		return
 	var b: Building = world.buildings.get(tools.selected_id) if world != null else null
 	visible = b != null
 	if b == null:
@@ -75,10 +80,8 @@ func _refresh() -> void:
 	_people.visible = _people.text != ""
 
 	var goods := ""
-	_storage_list.visible = def.get_component(StorageComponent) != null and b.is_complete()
-	if _storage_list.visible:
-		_storage_list.show_building(world, b)  # icon rows replace the goods line (M12)
-	elif def.get_component(FarmComponent) != null and b.is_complete():
+	_storage_list.visible = false
+	if def.get_component(FarmComponent) != null and b.is_complete():
 		goods = "Fields %d (F to paint)" % FarmSystem.field_count(world, b)
 	var pen := def.get_component(AnimalPenComponent) as AnimalPenComponent
 	_goods.theme_type_variation = &"Label"
@@ -92,6 +95,31 @@ func _refresh() -> void:
 	var is_hub: bool = b.id == (world.towns[b.town_id] as Town).hub_id
 	_remove.visible = not is_hub
 	_remove.text = "Demolish" if b.is_complete() else "Cancel"
+
+
+func _show_square(world: WorldState, sq: StorageSquare) -> void:
+	_title.text = "Storage yard"
+	_status.text = square_line(sq)
+	_status.visible = true
+	_slots.visible = false
+	_people.visible = false
+	_goods.visible = false
+	var cells := Storage.yard_of(world, sq.cell)
+	var goods := {}
+	for c in cells:
+		var s: StorageSquare = world.storage[c]
+		if s.qty > 0:
+			goods[s.item] = int(goods.get(s.item, 0)) + s.qty
+	_storage_list.visible = true
+	_storage_list.show_goods(world, sq.town_id, goods, cells.size() * StorageSquare.CAP)
+	_remove.visible = false  # erasing is the Y tool's Ctrl+drag; a button here would push the panel into the goals
+
+
+## "This square: Carrot 7/10" or "This square: empty".
+static func square_line(sq: StorageSquare) -> String:
+	if sq.qty == 0:
+		return "This square: empty"
+	return "This square: %s %d/%d" % [Defs.item(sq.item).display_name, sq.qty, StorageSquare.CAP]
 
 
 ## "Chickens 4/6 (next in 1 day)\nTrough 7/12 water\nEggs waiting 3/12".

@@ -47,23 +47,23 @@ static func tick(world: WorldState, emit: Callable) -> void:
 			emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.LEAVE, phase = Job.Phase.TO_TARGET, path = path})
 
 
-## Each worker (id order) drinks 1 water from the store holding most of it, or goes thirsty.
+## Each worker (id order) drinks 1 water from the smallest water stack, or goes thirsty.
 static func _drink(world: WorldState, town: Town, emit: Callable) -> void:
 	for wid in town.worker_ids.duplicate():
 		if town.amount(&"water") <= 0:
 			emit.call(&"WorkerThirsty", {worker_id = wid})
 			continue
-		emit.call(&"WorkerDrank", {worker_id = wid, building_id = _richest_store(world, town, &"water"), item = &"water"})
+		emit.call(&"WorkerDrank", {worker_id = wid, cell = Storage.smallest_stack(world, town.id, &"water"), item = &"water"})
 
 
-## Each worker (id order) eats 1 of the most plentiful food, from the store holding most of it.
+## Each worker (id order) eats 1 of the most plentiful food, from its smallest stack.
 static func _eat(world: WorldState, town: Town, emit: Callable) -> void:
 	for wid in town.worker_ids.duplicate():
 		var item := _most_plentiful_food(town)
 		if item == &"":
 			emit.call(&"WorkerHungry", {worker_id = wid})
 			continue
-		emit.call(&"WorkerAte", {worker_id = wid, building_id = _richest_store(world, town, item), item = item})
+		emit.call(&"WorkerAte", {worker_id = wid, cell = Storage.smallest_stack(world, town.id, item), item = item})
 
 
 static func _emigrate(world: WorldState, town: Town, emit: Callable) -> void:
@@ -121,15 +121,6 @@ static func _most_plentiful_food(town: Town) -> StringName:
 				(town.stock[item] == town.stock[best] and String(item) < String(best)):
 			best = item
 	return best
-
-
-static func _richest_store(world: WorldState, town: Town, item: StringName) -> int:
-	var best: Building = null
-	for bid in town.building_ids:
-		var b: Building = world.buildings[bid]
-		if b.is_complete() and b.storage.get(item, 0) > (best.storage.get(item, 0) if best != null else 0):
-			best = b
-	return best.id
 
 
 ## Reachable cell nearest a map edge, searched from `from` (breadth-first: ties go to the closest).

@@ -4,7 +4,7 @@ class_name StampPainter
 
 
 ## Sets the def's stamp cells at `origin`, skipping empty (-1, -1) cells. When `top` is given,
-## the overlay layer (e.g. the storehouse eaves) goes there; otherwise it is left out.
+## the overlay layer (e.g. a barn's eaves) goes there; otherwise it is left out.
 static func paint(layer: TileMapLayer, def: BuildingDef, origin: Vector2i, top: TileMapLayer = null) -> void:
 	for y in def.footprint.y:
 		for x in def.footprint.x:

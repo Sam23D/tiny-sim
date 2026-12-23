@@ -4,7 +4,7 @@ extends SceneTree
 ## Run: godot --headless --path . -s tools/probe_water.gd   (SEEDS=1,2,3 DAYS=12 to override)
 
 const PLAN: Array[StringName] = [&"woodcutter", &"well", &"house", &"forager", &"house", &"house",
-	&"quarry", &"storehouse", &"farmhouse", &"house", &"house", &"forager"]
+	&"quarry", &"farmhouse", &"house", &"house", &"forager"]
 
 
 func _initialize() -> void:

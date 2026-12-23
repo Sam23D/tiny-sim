@@ -60,12 +60,7 @@ func _debug_place(host: LocalHost, def_id: StringName, reserved: Dictionary = {}
 
 
 func _set_stock(host: LocalHost, item: StringName, qty: int) -> void:
-	var w := host.world
-	var camp: Building = w.buildings[w.first_town().hub_id]
-	camp.storage[item] = qty  # fixture
-	if qty == 0:
-		camp.storage.erase(item)
-	w.first_town().recompute(w)
+	host.world.fixture_set_stock(item, qty)  # fixture: storage squares (M16)
 
 
 ## Advances to just after the next dawn rollover.

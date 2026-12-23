@@ -78,6 +78,6 @@ static func _run_wander(world: WorldState, w: Worker, emit: Callable) -> void:
 	var job := w.job
 	if job.phase == Job.Phase.TO_TARGET and w.path.is_empty():
 		emit.call(&"JobPhaseChanged", {worker_id = w.id, phase = Job.Phase.WORKING,
-			work_until = world.tick + world.rng.randi_range(PAUSE_MIN, PAUSE_MAX), storage_id = -1, path = []})
+			work_until = world.tick + world.rng.randi_range(PAUSE_MIN, PAUSE_MAX), path = []})
 	elif job.phase == Job.Phase.WORKING and world.tick >= job.work_until:
 		emit.call(&"JobEnded", {worker_id = w.id, reason = &"idle_done"})

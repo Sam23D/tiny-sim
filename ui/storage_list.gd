@@ -1,6 +1,6 @@
 class_name StorageList
 extends VBoxContainer
-## A storage building's goods (M12): a capacity bar ("75/150", warn at 90 %), then one row per
+## A storage yard's goods (M12, yards since M16): a capacity bar ("75/160", warn at 90 %), then one row per
 ## good held: icon, name, amount. Rows are kept per item and only their text changes, so
 ## hovering doesn't flicker. Read-only.
 
@@ -15,16 +15,18 @@ const GROUPS: Array[StringName] = [&"material", &"food", &"drink"]
 var _by_item: Dictionary = {}  # StringName -> row HBoxContainer
 
 
-## Shows `b`'s stock; `world` gives the town totals for the tooltips.
-func show_building(world: WorldState, b: Building) -> void:
-	var store := b.def().get_component(StorageComponent) as StorageComponent
-	var used := b.stored_total()
-	_bar.max_value = store.capacity
-	_bar.value = mini(used, store.capacity)
-	_cap.text = "%d/%d" % [used, store.capacity]
-	_cap.theme_type_variation = &"LabelWarn" if used >= store.capacity * WARN_AT else &"Label"
-	var town: Town = world.towns[b.town_id]
-	var items := sorted_items(b.storage)
+## Shows a yard's goods: `goods` item -> qty, `capacity` its squares x 10. `world` gives the
+## town totals for the tooltips.
+func show_goods(world: WorldState, town_id: int, goods: Dictionary, capacity: int) -> void:
+	var used := 0
+	for qty: int in goods.values():
+		used += qty
+	_bar.max_value = maxi(capacity, 1)
+	_bar.value = mini(used, capacity)
+	_cap.text = "%d/%d" % [used, capacity]
+	_cap.theme_type_variation = &"LabelWarn" if used >= capacity * WARN_AT else &"Label"
+	var town: Town = world.towns[town_id]
+	var items := sorted_items(goods)
 	for item: StringName in _by_item.keys():
 		if not items.has(item):
 			(_by_item[item] as Control).queue_free()
@@ -38,10 +40,10 @@ func show_building(world: WorldState, b: Building) -> void:
 			_by_item[item] = row
 			_rows.add_child(row)
 		_rows.move_child(row, i)
-		var qty: int = b.storage[item]
+		var qty: int = goods[item]
 		(row.get_node("Amount") as Label).text = str(qty)
 		var d := Defs.item(item)
-		row.tooltip_text = "%s: %s. %d here, %d in town" % [d.display_name, ", ".join(d.tags), qty, town.amount(item)]
+		row.tooltip_text = "%s: %s. %d in this yard, %d in town" % [d.display_name, ", ".join(d.tags), qty, town.amount(item)]
 	_empty.visible = items.is_empty()
 
 

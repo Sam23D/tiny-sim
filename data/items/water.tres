@@ -8,3 +8,5 @@ id = &"water"
 display_name = "Water"
 tags = Array[StringName]([&"drink"])
 icon_atlas = Vector2i(11, 10)
+stack_source = 1
+stack_atlas = Vector2i(1, 7)

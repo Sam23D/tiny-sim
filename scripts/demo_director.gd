@@ -7,7 +7,7 @@ extends Node
 
 const SEED := 21
 const LAYOUT: Array[StringName] = [&"well", &"woodcutter", &"forager", &"house", &"house", &"house",
-	&"house", &"house", &"house", &"farmhouse", &"chicken_coop", &"well", &"storehouse"]
+	&"house", &"house", &"house", &"farmhouse", &"chicken_coop", &"well"]
 const VILLAGERS := 12
 const RESTART_DAYS := 10
 const FIELDS := 8

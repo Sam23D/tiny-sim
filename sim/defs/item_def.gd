@@ -8,6 +8,9 @@ extends Resource
 ## World tileset source (0 = Tiny Town, 1 = Tiny Farm) and atlas coords of the icon.
 @export var icon_source: int = 0
 @export var icon_atlas: Vector2i
+## Sprite drawn on a storage square holding this good (M16): source and atlas coords.
+@export var stack_source: int = 0
+@export var stack_atlas: Vector2i
 
 
 func has_tag(tag: StringName) -> bool:

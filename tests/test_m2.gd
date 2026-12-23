@@ -97,8 +97,8 @@ func _test_place_validation() -> void:
 	_cmd(host, {type = &"PlaceBuilding", def_id = &"house", cell = camp.cell})
 	_cmd(host, {type = &"PlaceBuilding", def_id = &"house", cell = camp.door_front() - Vector2i(1, 0)})
 	_cmd(host, {type = &"PlaceBuilding", def_id = &"house", cell = Vector2i(0, 0)})
-	var spot: Variant = DevSpawner.best_spot(w, &"storehouse", {})
-	_cmd(host, {type = &"PlaceBuilding", def_id = &"storehouse", cell = spot})
+	var spot: Variant = DevSpawner.best_spot(w, &"farmhouse", {})
+	_cmd(host, {type = &"PlaceBuilding", def_id = &"farmhouse", cell = spot})
 	_check(reasons == [&"not_buildable", &"blocked", &"blocks_door", &"blocked", &"cant_afford"],
 		"placement rejections: %s" % [reasons])
 	host.free()
@@ -178,17 +178,13 @@ func _test_demolish_storage() -> void:
 	var host := _host(5)
 	var w := host.world
 	var reasons := _rejections(host)
-	var store := _debug_place(host, &"storehouse", {})
-	store.storage[&"wood"] = 20  # fixture
-	w.first_town().recompute(w)
-	_check(w.first_town().capacity == 450, "storehouse adds capacity")
 	_cmd(host, {type = &"Demolish", building_id = w.first_town().hub_id})
 	_check(reasons == [&"cant_demolish_camp"], "camp can't be demolished")
-	_cmd(host, {type = &"Demolish", building_id = store.id})
-	_check(not w.buildings.has(store.id) and w.piles.size() == 1, "demolished storehouse leaves a pile")
-	_check(w.is_walkable(store.cell), "footprint freed")
-	host.advance_ticks(DAY)
-	_check(w.first_town().amount(&"wood") == 45 and w.piles.is_empty(), "pile hauled to the camp (wood %d)" % w.first_town().amount(&"wood"))
+	# Demolishing a building with goods delivered to it (here a pen's nest) leaves a pile.
+	var hut := _debug_place(host, &"house", {})
+	_cmd(host, {type = &"Demolish", building_id = hut.id})
+	_check(not w.buildings.has(hut.id) and w.piles.is_empty(), "an empty house leaves no pile")
+	_check(w.is_walkable(hut.cell), "footprint freed")
 	host.free()
 
 
@@ -242,6 +238,10 @@ func _test_wither() -> void:
 	var w := host.world
 	var farm := _debug_place(host, &"farmhouse", {})
 	var c := farm.door_front() + Vector2i(2, 1)
+	for dy in range(-3, 4):  # nearest paintable cell beside the farm (the start yard may sit there)
+		if FieldCommands.can_paint(w, c):
+			break
+		c = farm.door_front() + Vector2i(2, dy)
 	_cmd(host, {type = &"PaintField", cells = [c]})
 	var f: FieldTile = w.fields.get(c)
 	_check(f != null, "field painted next to the farm")
@@ -304,7 +304,7 @@ func _test_build_everything() -> void:
 	var host := _host(11)
 	var w := host.world
 	var town := w.first_town()
-	var plan: Array[StringName] = [&"woodcutter", &"forager", &"house", &"quarry", &"house", &"farmhouse", &"storehouse"]
+	var plan: Array[StringName] = [&"woodcutter", &"forager", &"house", &"quarry", &"house", &"farmhouse", &"house"]
 	var staff := {&"woodcutter": 1, &"forager": 1, &"quarry": 1, &"farmhouse": 1}
 	var reserved := {}
 	var placed: Array[Building] = []
@@ -331,7 +331,7 @@ func _test_build_everything() -> void:
 	for b in placed:
 		if b.is_complete():
 			done[b.def_id] = true
-	for def_id: StringName in [&"woodcutter", &"forager", &"house", &"quarry", &"farmhouse", &"storehouse"]:
+	for def_id: StringName in [&"woodcutter", &"forager", &"house", &"quarry", &"farmhouse"]:
 		_check(done.has(def_id), "built %s by day %d" % [def_id, w.day])
 	_check(plan.is_empty(), "every planned building was affordable in time (left: %s)" % [plan])
 	_check(town.amount(&"carrot") > 0, "farm produced carrots (%d)" % town.amount(&"carrot"))

@@ -1,8 +1,8 @@
 extends SceneTree
 ## M12 checks: the storage panel. ItemIcons (cached AtlasTextures), StorageList order, and the
-## building panel listing the camp's / a storehouse's goods with icon, name and amount, a
-## capacity bar (warn at 90 %), "Empty", row tooltips, reused rows, the camp's shelter line,
-## and the panel staying on screen with every good stored.
+## building panel listing a storage yard's goods (M16: click a square) with icon, name and
+## amount, a capacity bar (warn at 90 %), "Empty", row tooltips, reused rows, the camp's shelter
+## line, and the panel staying on screen with every good stored.
 ## Run: godot --headless --path . -s tests/test_m12.gd
 
 var _failures: Array[String] = []
@@ -41,11 +41,8 @@ func _cmd(host: LocalHost, cmd: Dictionary) -> int:
 	return id
 
 
-func _set_stock(host: LocalHost, b: Building, item: StringName, qty: int) -> void:
-	b.storage[item] = qty  # fixture
-	if qty == 0:
-		b.storage.erase(item)
-	host.world.towns[b.town_id].recompute(host.world)
+func _set_stock(host: LocalHost, item: StringName, qty: int) -> void:
+	host.world.fixture_set_stock(item, qty)  # fixture: storage squares (M16)
 	var tools: ToolController = root.get_node("Main/Tools") if root.has_node("Main/Tools") else null
 	if tools != null:
 		tools.selection_changed.emit(tools.selected_id)  # marks the panel dirty
@@ -94,16 +91,17 @@ func _test_chips() -> void:
 	for c in chips.get_children():
 		_check((c.get_node("Icon") as TextureRect).texture == ItemIcons.texture(c.get_meta(&"item")), "%s chip uses the storage icon" % c.name)
 	_check((bar.get_node("%Stock") as Label).text == "Pop 5", "Pop stays text (%s)" % (bar.get_node("%Stock") as Label).text)
-	_check((bar.get_node("%Cap") as Label).text == "75/150", "used/capacity (%s)" % (bar.get_node("%Cap") as Label).text)
+	_check((bar.get_node("%Cap") as Label).text == "75/160", "used/capacity (%s)" % (bar.get_node("%Cap") as Label).text)
+	_check((bar.get_node("%Cap") as Label).tooltip_text == "Storage 75/160: 16 squares, 8 empty (10 of one good each)",
+		"capacity tooltip counts squares (%s)" % (bar.get_node("%Cap") as Label).tooltip_text)
 	_check((bar.get_node("%CapIcon") as TextureRect).texture == ItemIcons.crate(), "capacity has the crate icon")
 	var water_chip: Control = bar.get_node("%Chips/Chip_water")
 	_check(bar.get_node("%CapIcon").get_global_rect().position.x - water_chip.get_global_rect().end.x >= 4, "gap between water and capacity")
 	_check(bar.size.y <= 22, "top bar still <= 22 px (%d)" % bar.size.y)
 	var food_chip: Control = bar.get_node("%Chips/Chip_food")
 	_check(food_chip.tooltip_text.begins_with("Food 30: berries 30, carrots 0, eggs 0, milk 0"), "food tooltip (%s)" % food_chip.tooltip_text)
-	camp.storage[&"egg"] = 7  # fixture
-	camp.storage[&"water"] = 2
-	town.recompute(w)
+	w.fixture_set_stock(&"egg", 7)
+	w.fixture_set_stock(&"water", 2)
 	host.submit({type = &"DebugGrant", items = {&"wood": 1}})
 	host.advance_ticks(0)
 	await _frames(2)
@@ -165,47 +163,59 @@ func _test_panel() -> void:
 	var panel: BuildingPanel = ui.get_node("BuildingPanel")
 	var town := w.first_town()
 	var camp: Building = w.buildings[town.hub_id]
-
-	tools.select(camp.id)
-	await _frames(2)
 	var list: StorageList = panel.get_node("%StorageList")
 	var goods: Label = panel.get_node("%Goods")
-	_check(list.visible and not goods.visible, "the camp shows the storage list, not the goods line")
+	var status: Label = panel.get_node("%Status")
+
+	# The camp is a shelter now: no list.
+	tools.select(camp.id)
+	await _frames(2)
+	_check(not list.visible, "the camp shows no storage list (M16)")
+	_check(status.visible and status.text.begins_with("Night shelter for the homeless"), "camp shelter line (%s)" % status.text)
+
+	# A square of the start yard: its line, then the whole yard's goods.
+	var wood_sq: Vector2i = Storage.nearest_with(w, town.id, &"wood", camp.cell)
+	tools.select_square(wood_sq)
+	await _frames(2)
+	_check(panel.visible and (panel.get_node("%Title") as Label).text == "Storage yard", "a square opens the yard panel")
+	_check(status.text == "This square: Wood %d/10" % (w.storage[wood_sq] as StorageSquare).qty, "square line (%s)" % status.text)
+	_check(list.visible and not goods.visible, "the yard shows the storage list, not the goods line")
 	var rows := _row_texts(list)
-	_check(rows.map(func(r: Array) -> StringName: return r[0]) == [&"wood", &"berries", &"water"], "camp rows in order (%s)" % [rows])
+	_check(rows.map(func(r: Array) -> StringName: return r[0]) == [&"wood", &"berries", &"water"], "yard rows in order (%s)" % [rows])
 	_check(rows.size() == 3 and rows[0][1] == "Wood" and rows[0][2] == "25" and rows[1][2] == "30" and rows[2][2] == "20", "names and amounts (%s)" % [rows])
 	_check(rows.all(func(r: Array) -> bool: return r[3] == ItemIcons.texture(r[0])), "each row has its item's icon")
 	var bar: ProgressBar = list.get_node("%Bar")
 	var cap: Label = list.get_node("%CapLabel")
-	_check(bar.max_value == 150 and bar.value == 75 and cap.text == "75/150", "capacity bar 75/150 (%s)" % cap.text)
+	_check(bar.max_value == 160 and bar.value == 75 and cap.text == "75/160", "capacity bar 75/160 (%s)" % cap.text)
 	_check(cap.theme_type_variation != &"LabelWarn", "half full: no warning")
-	var status: Label = panel.get_node("%Status")
-	_check(status.visible and status.text.begins_with("Night shelter for the homeless"), "camp shelter line (%s)" % status.text)
 	var tip: String = list.rows()[1].tooltip_text
-	_check(tip == "Berries: food. 30 here, 30 in town", "row tooltip (%s)" % tip)
+	_check(tip == "Berries: food. 30 in this yard, 30 in town", "row tooltip (%s)" % tip)
+	var remove: Button = panel.get_node("%Remove")
+	_check(not remove.visible, "no Demolish button on a square (erase with the Y tool)")
 
 	# Updates reuse rows; new goods slot in by order.
 	var wood_row: Control = list.rows()[0]
-	_set_stock(host, camp, &"wood", 40)
-	_set_stock(host, camp, &"stone", 5)
+	_set_stock(host, &"wood", 40)
+	_set_stock(host, &"stone", 5)
 	await _frames(2)
 	rows = _row_texts(list)
 	_check(rows.map(func(r: Array) -> StringName: return r[0]) == [&"wood", &"stone", &"berries", &"water"], "stone slots in after wood (%s)" % [rows])
 	_check(list.rows()[0] == wood_row and rows[0][2] == "40", "the wood row is reused and updated")
-	_check(cap.text == "95/150", "bar follows (%s)" % cap.text)
+	_check(cap.text == "95/160", "bar follows (%s)" % cap.text)
 
 	# Nearly full warns; empty says so.
-	_set_stock(host, camp, &"wood", 100)
+	_set_stock(host, &"wood", 100)
 	await _frames(2)
 	_check(cap.theme_type_variation == &"LabelWarn", "90 %% full warns (%s)" % cap.text)
-	for item: StringName in camp.storage.keys():
-		_set_stock(host, camp, item, 0)
+	for item: StringName in town.stock.keys():
+		_set_stock(host, item, 0)
 	await _frames(2)
 	_check(list.rows().is_empty() and (list.get_node("%Empty") as Label).visible, "empty storage says Empty")
+	_check(status.text == "This square: empty", "empty square line (%s)" % status.text)
 
 	# Every good stored: panel stays on screen and clear of the goals panel.
 	for item: StringName in Defs.items:
-		_set_stock(host, camp, item, 10)
+		_set_stock(host, item, 10)
 	await _frames(3)
 	_check(list.rows().size() == Defs.items.size(), "a row per good (%d)" % list.rows().size())
 	var r := panel.get_global_rect()
@@ -214,27 +224,27 @@ func _test_panel() -> void:
 	_check(not goals.visible or not r.intersects(goals.get_global_rect()), "panel clear of the goals (%s vs %s)" % [r, goals.get_global_rect()])
 	_check(r.size.x <= 142, "panel keeps its width (%s)" % r.size.x)
 
-	# A storehouse shows its own stock only; its blueprint and other buildings show no list.
-	var spot: Variant = DevSpawner.best_spot(w, &"storehouse", {})
-	var store: Building = w.buildings[_cmd(host, {type = &"DebugPlaceBuilding", def_id = &"storehouse", cell = spot})]
-	_set_stock(host, store, &"carrot", 12)
-	tools.select(store.id)
+	# A separate yard lists only its own goods; the tooltip counts the town.
+	var far := Vector2i(-1, -1)
+	for y in range(camp.cell.y - 9, camp.cell.y + 10):
+		for x in range(camp.cell.x - 9, camp.cell.x + 10):
+			var c := Vector2i(x, y)
+			if far == Vector2i(-1, -1) and Storage.can_paint(w, c) and Storage.yard_of(w, c).is_empty() \
+					and [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].all(func(d: Vector2i) -> bool: return not w.storage.has(c + d)):
+				far = c
+	_cmd(host, {type = &"PaintStorage", cells = [far]})
+	(w.storage[far] as StorageSquare).item = &"carrot"  # fixture
+	(w.storage[far] as StorageSquare).qty = 3
+	town.recompute(w)
+	tools.select_square(far)
 	await _frames(2)
 	rows = _row_texts(list)
-	_check(rows.size() == 1 and rows[0][0] == &"carrot" and rows[0][2] == "12", "storehouse lists its own goods (%s)" % [rows])
-	_check(cap.text == "12/300", "storehouse capacity (%s)" % cap.text)
-	_check(list.rows()[0].tooltip_text == "Carrot: food. 12 here, 22 in town", "tooltip counts the town (%s)" % list.rows()[0].tooltip_text)
-	_check(not status.text.begins_with("Night shelter"), "no shelter line on a storehouse")
-	_set_stock(host, camp, &"wood", 60)
-	_set_stock(host, camp, &"stone", 20)
-	var bp_cell: Variant = DevSpawner.best_spot(w, &"storehouse", {})
-	var bp := _cmd(host, {type = &"PlaceBuilding", def_id = &"storehouse", cell = bp_cell})
-	_check(w.buildings.has(bp), "fixture: storehouse blueprint placed (%s: %s)" % [bp_cell,
-		BuildingCommands.blueprint_error(w, Defs.building(&"storehouse"), bp_cell, town) if bp_cell != null else &"no spot"])
-	if w.buildings.has(bp):
-		tools.select(bp)
-		await _frames(2)
-		_check(not list.visible, "a storehouse blueprint shows no list")
+	_check(rows.size() == 1 and rows[0][0] == &"carrot" and rows[0][2] == "3", "a lone square lists its own goods (%s)" % [rows])
+	_check(cap.text == "3/10", "lone square capacity (%s)" % cap.text)
+	_check(list.rows()[0].tooltip_text == "Carrot: food. 3 in this yard, 13 in town", "tooltip counts the town (%s)" % list.rows()[0].tooltip_text)
+	_cmd(host, {type = &"EraseStorage", cells = [far]})
+	await _frames(2)
+	_check(not w.storage.has(far) and w.piles.has(far) and not panel.visible, "erasing the square drops its goods as a pile and closes the panel")
 	var house: Building = w.buildings[_cmd(host, {type = &"DebugPlaceBuilding", def_id = &"house", cell = DevSpawner.best_spot(w, &"house", {})})]
 	tools.select(house.id)
 	await _frames(2)

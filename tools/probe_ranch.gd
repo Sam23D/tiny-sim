@@ -38,7 +38,7 @@ func _run(map_seed: int, days: int) -> Array:
 	var pasture: Building = place.call(&"cow_pasture")
 	host.submit({type = &"DebugSpawnWorkers", count = 3 + (int(OS.get_environment("WELLS")) - 1 if OS.has_environment("WELLS") else 0)})  # someone left to forage/haul
 	if not OS.has_environment("NO_STORE"):  # a sensible player adds storage as goods pile up
-		host.submit({type = &"DebugPlaceBuilding", def_id = &"storehouse", cell = DevSpawner.best_spot(w, &"storehouse", reserved)})
+		host.submit({type = &"PaintStorage", cells = SaveGame._ring_around_yard(w, w.first_town().id, 1)})
 		host.advance_ticks(0)
 	for i in 4:  # beds for all 8, or they leave homeless on day 4
 		host.submit({type = &"DebugPlaceBuilding", def_id = &"house", cell = DevSpawner.best_spot(w, &"house", reserved)})

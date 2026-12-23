@@ -19,13 +19,15 @@ extends RefCounted
 
 enum Kind { GATHER, DELIVER, WANDER, CLEAR, SUPPLY, BUILD, FARM, HAUL, SLEEP, LEAVE, CRAFT, PAVE, TEND }
 enum Phase { TO_TARGET, WORKING, TO_STORAGE, TO_PICKUP }
+const NO_CELL := Vector2i(-1, -1)
 
 var kind: Kind
 var phase: Phase
 var node_id: int = -1
 ## Workplace this job belongs to; -1 for unassigned work (construction, hauling, wander).
 var building_id: int = -1
-var storage_id: int = -1
+## Storage square the job stores to or takes from (M16); NO_CELL when none.
+var store_cell: Vector2i = NO_CELL
 ## Blueprint a CLEAR/SUPPLY/BUILD job serves.
 var site_id: int = -1
 ## Field cell (FARM) or pile cell (HAUL).
@@ -42,7 +44,7 @@ static func from_event(ev: Dictionary) -> Job:
 	job.phase = ev.phase
 	job.node_id = ev.get("node_id", -1)
 	job.building_id = ev.get("building_id", -1)
-	job.storage_id = ev.get("storage_id", -1)
+	job.store_cell = ev.get("store_cell", NO_CELL)
 	job.site_id = ev.get("site_id", -1)
 	job.cell = ev.get("cell", Vector2i(-1, -1))
 	job.item = ev.get("item", &"")

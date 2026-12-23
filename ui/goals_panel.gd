@@ -67,6 +67,15 @@ func flashing() -> bool:
 	return _flash > 0.0
 
 
+## Where the storage yard tool is: "Press B, Storage tab, Storage yard."
+static func yard_where_text() -> String:
+	var tab := "Storage"
+	for group: Array in BlueprintMenu.CATEGORIES:
+		if group[0] == &"storage":
+			tab = group[1]
+	return "Press B, %s tab, %s." % [tab, BlueprintMenu.YARD_NAME]
+
+
 ## Where a building is in the blueprint menu: "Press B, Gathering tab, Woodcutter's Lodge."
 static func where_text(def: BuildingDef) -> String:
 	var tab := "Other"
@@ -116,6 +125,10 @@ func _refresh() -> void:
 			_where.text = step.hint
 			_set_check(_built, "Harvested %d/%d" % [have, target], have >= target)
 			_set_check(_worker, "", false)
+		&"storage_squares":
+			_where.text = yard_where_text()
+			_set_check(_built, "Squares %d/%d" % [have, target], have >= target)
+			_set_check(_worker, "", false)
 		_:
 			_where.text = step.hint
 			_set_check(_built, "Villagers %d/%d" % [have, target], have >= target)
@@ -126,6 +139,8 @@ func _refresh() -> void:
 			_show_building(Defs.building(step.def))
 		elif step.kind == &"population":
 			_show_villagers()
+		elif step.kind == &"storage_squares":
+			_show_yard()
 		else:
 			_show_fields()
 
@@ -144,7 +159,19 @@ static func _site_waiting(world: WorldState, town: Town, def_id: StringName) -> 
 	return false
 
 
-## The step's building at 1x, or ½ when it doesn't fit the 48 px box (coop, storehouse).
+## Four stocked squares (2x2) at 1x.
+func _show_yard() -> void:
+	_base.clear()
+	_top.clear()
+	var goods: Array[StringName] = [&"wood", &"carrot", &"stone", &"water"]
+	for i in goods.size():
+		var d := Defs.item(goods[i])
+		_base.set_cell(Vector2i(i % 2, i / 2), d.stack_source, d.stack_atlas)
+	_base.scale = Vector2.ONE
+	_base.position = Vector2((PREVIEW - 2 * TILE) / 2.0, (PREVIEW - 2 * TILE) / 2.0).floor()
+
+
+## The step's building at 1x, or ½ when it doesn't fit the 48 px box (coop, pastures).
 func _show_building(def: BuildingDef) -> void:
 	_base.clear()
 	_top.clear()

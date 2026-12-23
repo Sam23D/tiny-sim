@@ -8,3 +8,4 @@ id = &"wood"
 display_name = "Wood"
 tags = Array[StringName]([&"material"])
 icon_atlas = Vector2i(10, 8)
+stack_atlas = Vector2i(10, 8)

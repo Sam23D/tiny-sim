@@ -1,12 +1,13 @@
 class_name ToolController
 extends Node2D
-## Mouse tools over the world: select, place a blueprint, paint/erase fields, plan walkways,
-## demolish.
+## Mouse tools over the world: select (buildings, workers, storage squares), place a blueprint,
+## paint/erase fields, paint/erase storage yards (M16), plan walkways, demolish.
 ## Sends commands only; draws its own previews (ghost stamp, validity, radius, drag rect).
 
-enum Mode { SELECT, PLACE, FIELD, DEMOLISH, PATH }
+enum Mode { SELECT, PLACE, FIELD, DEMOLISH, PATH, STORAGE }
 
 signal mode_changed(mode: Mode, def_id: StringName)
+## A building or a storage square was selected or cleared (selected_id / selected_square).
 signal selection_changed(building_id: int)
 signal worker_selected(worker_id: int)
 
@@ -23,6 +24,8 @@ var mode: Mode = Mode.SELECT
 var def_id: StringName = &""
 var selected_id: int = -1
 var selected_worker_id: int = -1
+## Storage square shown in the building panel (M16); NO_CELL when none.
+var selected_square: Vector2i = Storage.NO_CELL
 ## Why the current hover is invalid (PLACE/FIELD/DEMOLISH), for the hint line.
 var hint: String = ""
 var _hover := Vector2i.ZERO
@@ -53,11 +56,21 @@ func select(building_id: int) -> void:
 	if building_id >= 0 and selected_worker_id >= 0:
 		select_worker(-1)
 	selected_id = building_id
+	selected_square = Storage.NO_CELL
 	selection_changed.emit(selected_id)
 
 
+## Shows a storage square (and its yard) in the building panel.
+func select_square(cell: Vector2i) -> void:
+	if selected_worker_id >= 0:
+		select_worker(-1)
+	selected_id = -1
+	selected_square = cell
+	selection_changed.emit(-1)
+
+
 func select_worker(worker_id: int) -> void:
-	if worker_id >= 0 and selected_id >= 0:
+	if worker_id >= 0 and (selected_id >= 0 or selected_square != Storage.NO_CELL):
 		select(-1)
 	selected_worker_id = worker_id
 	worker_selected.emit(worker_id)
@@ -74,6 +87,9 @@ func _on_event(ev: Dictionary) -> void:
 		&"WorkerLeft":
 			if ev.worker_id == selected_worker_id:
 				select_worker(-1)
+		&"StorageErased":
+			if (ev.cells as Array).has(selected_square):
+				select(-1)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -88,7 +104,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_refresh_ghost()
 		if mb.pressed:
 			_on_left_press(mb)
-		elif mode == Mode.FIELD and _drag_start != null:
+		elif (mode == Mode.FIELD or mode == Mode.STORAGE) and _drag_start != null:
 			_finish_field_drag()
 		elif mode == Mode.PATH and _drag_start != null:
 			_finish_path_drag(mb.shift_pressed)
@@ -99,6 +115,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"tool_field"):
 		set_mode(Mode.FIELD)
+	elif event.is_action_pressed(&"tool_storage"):
+		set_mode(Mode.STORAGE)
 	elif event.is_action_pressed(&"tool_demolish"):
 		set_mode(Mode.DEMOLISH)
 	elif event.is_action_pressed(&"tool_cancel"):
@@ -111,13 +129,15 @@ func _on_left_press(mb: InputEventMouseButton) -> void:
 			var wid := _worker_near(_event_world_pos(mb))
 			if wid >= 0:
 				select_worker(wid)
+			elif not host.world.building_at.has(_hover) and host.world.storage.has(_hover):
+				select_square(_hover)
 			else:
 				select(host.world.building_at.get(_hover, -1))
 		Mode.PLACE:
 			host.submit({type = &"PlaceBuilding", def_id = def_id, cell = _place_cell()})
 			if not mb.shift_pressed:
 				set_mode(Mode.SELECT)
-		Mode.FIELD, Mode.PATH:
+		Mode.FIELD, Mode.PATH, Mode.STORAGE:
 			_drag_start = _hover
 			_drag_erase = mb.ctrl_pressed
 		Mode.DEMOLISH:
@@ -157,8 +177,12 @@ func _finish_field_drag() -> void:
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
 			cells.append(Vector2i(x, y))
-	host.submit({type = &"EraseField" if _drag_erase else &"PaintField", cells = cells})
+	if mode == Mode.STORAGE:
+		host.submit({type = &"EraseStorage" if _drag_erase else &"PaintStorage", cells = cells})
+	else:
+		host.submit({type = &"EraseField" if _drag_erase else &"PaintField", cells = cells})
 	_drag_start = null
+	_refresh_ghost()
 
 
 func _finish_path_drag(vertical_first: bool) -> void:
@@ -238,6 +262,11 @@ func _refresh_ghost() -> void:
 		hint = _reason_text(err)
 	elif mode == Mode.FIELD:
 		hint = "Drag to paint fields near a farmhouse (Ctrl+drag erases)"
+	elif mode == Mode.STORAGE:
+		var cells: Array[Vector2i] = []
+		if _drag_start != null:
+			cells = _drag_cells_rect()
+		hint = storage_hint(host.world, cells, _drag_erase)
 	elif mode == Mode.DEMOLISH:
 		hint = "Click a building or walkway to remove it (blueprints are cancelled)"
 	elif mode == Mode.PATH:
@@ -264,6 +293,8 @@ func _draw() -> void:
 	for wk: Walkway in world.walkways.values():
 		if not wk.built:
 			draw_rect(_cells_rect(wk.cell, Vector2i.ONE).grow(-1), PLAN_COLOR, false, 1.0)
+	if world.storage.has(selected_square):
+		draw_rect(_cells_rect(selected_square, Vector2i.ONE), SELECT_COLOR, false, 1.0)
 	if selected_id >= 0 and world.buildings.has(selected_id):
 		var b: Building = world.buildings[selected_id]
 		draw_rect(_cells_rect(b.cell, b.def().footprint), SELECT_COLOR, false, 1.0)
@@ -280,6 +311,16 @@ func _draw() -> void:
 					_draw_radius(b.def(), b.center())
 			var r := _drag_rect()
 			draw_rect(Rect2(Vector2(r.position * TILE), Vector2(r.size * TILE)), BAD_COLOR if _drag_erase else OK_COLOR, true)
+		Mode.STORAGE:
+			var r := _drag_rect()
+			if _drag_erase:
+				draw_rect(Rect2(Vector2(r.position * TILE), Vector2(r.size * TILE)), BAD_COLOR, true)
+			else:
+				for y in range(r.position.y, r.end.y):
+					for x in range(r.position.x, r.end.x):
+						var c := Vector2i(x, y)
+						var ok := Storage.can_paint(world, c) or world.storage.has(c)
+						draw_rect(_cells_rect(c, Vector2i.ONE), OK_COLOR if ok else BAD_COLOR, true)
 		Mode.DEMOLISH:
 			var b: Building = world.buildings.get(world.building_at.get(_hover, -1))
 			if b != null and b.id != world.towns[b.town_id].hub_id:
@@ -325,6 +366,27 @@ func _cells_rect(origin: Vector2i, size: Vector2i) -> Rect2:
 	return Rect2(Vector2(origin * TILE), Vector2(size * TILE))
 
 
+## Cells inside the current drag rectangle.
+func _drag_cells_rect() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var r := _drag_rect()
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			out.append(Vector2i(x, y))
+	return out
+
+
+## Bottom-bar hint for STORAGE mode: "Storage yard: 12 new squares, holds 120" while dragging.
+static func storage_hint(world: WorldState, cells: Array[Vector2i], erasing: bool) -> String:
+	if erasing:
+		var n := cells.filter(func(c: Vector2i) -> bool: return world.storage.has(c)).size()
+		return "Erase storage: %d square%s (goods are left on the ground)" % [n, "" if n == 1 else "s"]
+	if cells.is_empty():
+		return "Storage yard: drag to paint squares, each holds 10 of one good (Ctrl+drag erases)"
+	var n := cells.filter(func(c: Vector2i) -> bool: return Storage.can_paint(world, c)).size()
+	return "Storage yard: %d new square%s, holds %d" % [n, "" if n == 1 else "s", n * StorageSquare.CAP]
+
+
 ## Bottom-bar hint for PATH mode: "Stone road: 7 tiles, 7 stone" while dragging.
 static func path_hint(def: WalkwayDef, cells: Array[Vector2i], erasing: bool) -> String:
 	if erasing:
@@ -353,4 +415,6 @@ static func _reason_text(reason: StringName) -> String:
 			return "Would wall in a doorway"
 		&"on_field":
 			return "On a field"
+		&"on_storage":
+			return "On a storage square"
 	return String(reason)

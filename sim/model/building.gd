@@ -9,7 +9,6 @@ var def_id: StringName
 var town_id: int
 var cell: Vector2i  # top-left of the footprint
 var state: State
-var storage: Dictionary = {}  # StringName item id -> int
 ## Assigned worker ids in assignment order (last = first to be released).
 var workers: Array[int] = []
 var residents: Array[int] = []
@@ -63,21 +62,6 @@ func cells() -> Array[Vector2i]:
 		for x in size.x:
 			out.append(cell + Vector2i(x, y))
 	return out
-
-
-func stored_total() -> int:
-	var total := 0
-	for qty: int in storage.values():
-		total += qty
-	return total
-
-
-## Room left in this building's storage; 0 when it has no StorageComponent or isn't built.
-func free_capacity() -> int:
-	var comp := def().get_component(StorageComponent) as StorageComponent
-	if comp == null or state != State.COMPLETE:
-		return 0
-	return comp.capacity - stored_total()
 
 
 func beds() -> int:

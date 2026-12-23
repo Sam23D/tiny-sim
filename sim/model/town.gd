@@ -1,6 +1,7 @@
 class_name Town
 extends RefCounted
-## Per-town ledger. `stock` and `capacity` are projections of the town's storage buildings.
+## Per-town ledger. `stock`, `capacity` and the square counts are projections of the town's
+## storage squares (M16).
 
 var id: int
 var name: String
@@ -10,6 +11,8 @@ var building_ids: Array[int] = []
 var worker_ids: Array[int] = []
 var stock: Dictionary = {}  # StringName item id -> int
 var capacity: int = 0
+var squares: int = 0
+var empty_squares: int = 0
 ## Workplace ids in fill priority (Jobs panel order).
 var job_order: Array[int] = []
 var auto_fill: bool = false
@@ -31,16 +34,17 @@ func _init(town_id: int, town_name: String) -> void:
 func recompute(world: WorldState) -> void:
 	stock.clear()
 	capacity = 0
-	for bid in building_ids:
-		var b: Building = world.buildings[bid]
-		if b.state != Building.State.COMPLETE:
+	squares = 0
+	empty_squares = 0
+	for sq: StorageSquare in world.storage.values():
+		if sq.town_id != id:
 			continue
-		var storage := b.def().get_component(StorageComponent) as StorageComponent
-		if storage == null:
-			continue
-		capacity += storage.capacity
-		for item: StringName in b.storage:
-			stock[item] = stock.get(item, 0) + b.storage[item]
+		squares += 1
+		capacity += StorageSquare.CAP
+		if sq.qty == 0:
+			empty_squares += 1
+		else:
+			stock[sq.item] = stock.get(sq.item, 0) + sq.qty
 
 
 func amount(item: StringName) -> int:

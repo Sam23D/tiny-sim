@@ -12,7 +12,6 @@ const MENU := {
 	&"forager": [&"gathering", 30, "Workers pick ripe berry bushes nearby for food."],
 	&"quarry": [&"gathering", 40, "Workers break rocks nearby into stone. Rocks run out."],
 	&"farmhouse": [&"farming", 50, "Workers sow and harvest carrot fields you paint nearby."],
-	&"storehouse": [&"storage", 60, "Holds 300 goods, so haulers walk less."],
 	&"chicken_coop": [&"ranching", 70, "Chickens lay an egg a day. Keep the trough full and they multiply."],
 	&"cow_pasture": [&"ranching", 80, "Cows give milk. They drink a lot: build a well nearby."],
 }
@@ -20,13 +19,14 @@ const MENU := {
 func _initialize() -> void:
 	for d in ["items", "buildings", "nodes", "crops", "walkways", "animals"]:
 		DirAccess.make_dir_recursive_absolute("res://data/" + d)
-	_item(&"wood", "Wood", [&"material"], T, Vector2i(10, 8))
-	_item(&"stone", "Stone", [&"material"], F, Vector2i(5, 7))
-	_item(&"berries", "Berries", [&"food"], F, Vector2i(6, 6))
-	_item(&"carrot", "Carrot", [&"food"], F, Vector2i(8, 0))
-	_item(&"water", "Water", [&"drink"], T, Vector2i(11, 10))
-	_item(&"egg", "Egg", [&"food"], F, Vector2i(5, 10))
-	_item(&"milk", "Milk", [&"food"], F, Vector2i(3, 10))
+	# Last two: the stack drawn on a storage square (M16): log, rock pile, crop crates, barrel, basket, bucket.
+	_item(&"wood", "Wood", [&"material"], T, Vector2i(10, 8), T, Vector2i(10, 8))
+	_item(&"stone", "Stone", [&"material"], F, Vector2i(5, 7), F, Vector2i(5, 7))
+	_item(&"berries", "Berries", [&"food"], F, Vector2i(6, 6), F, Vector2i(11, 3))
+	_item(&"carrot", "Carrot", [&"food"], F, Vector2i(8, 0), F, Vector2i(11, 0))
+	_item(&"water", "Water", [&"drink"], T, Vector2i(11, 10), F, Vector2i(1, 7))
+	_item(&"egg", "Egg", [&"food"], F, Vector2i(5, 10), F, Vector2i(3, 6))
+	_item(&"milk", "Milk", [&"food"], F, Vector2i(3, 10), F, Vector2i(4, 10))
 
 	var house_roof := [Vector2i(0,4), Vector2i(1,4), Vector2i(2,4), Vector2i(0,5), Vector2i(3,5), Vector2i(2,5)]
 	var red_roof := [Vector2i(4,4), Vector2i(5,4), Vector2i(6,4), Vector2i(4,5), Vector2i(7,5), Vector2i(6,5)]
@@ -35,8 +35,7 @@ func _initialize() -> void:
 	var stone_wall := [Vector2i(4,7), Vector2i(6,7), Vector2i(7,6)]
 
 	_building(&"camp", "Camp", Vector2i(3, 2), Vector2i(1, 1), {}, 0, false, F,
-		[Vector2i(1,7), Vector2i(4,6), Vector2i(2,6), Vector2i(1,8), N, Vector2i(0,8)],
-		[_c(StorageComponent, {capacity = 150})])
+		[Vector2i(1,7), Vector2i(4,6), Vector2i(2,6), Vector2i(1,8), N, Vector2i(0,8)], [])
 	_building(&"house", "House", Vector2i(3, 3), Vector2i(1, 2), {&"wood": 10}, 40, true, T,
 		house_roof + wood_wall, [_c(HousingComponent, {beds = 2})])
 	_building(&"woodcutter", "Woodcutter's Lodge", Vector2i(3, 3), Vector2i(1, 2), {&"wood": 8}, 30, true, T,
@@ -48,12 +47,6 @@ func _initialize() -> void:
 		house_roof + stone_wall, [_c(WorkplaceComponent, {slots = 2, tool_source = T, tool_atlas = Vector2i(7, 9)}), _c(GatherComponent, {node_tag = &"rock", radius = 6})])
 	_building(&"farmhouse", "Farmhouse", Vector2i(3, 3), Vector2i(1, 2), {&"wood": 12, &"stone": 4}, 50, true, T,
 		red_roof_chimney + stone_wall, [_c(WorkplaceComponent, {slots = 2, tool_source = F, tool_atlas = Vector2i(4, 7)}), _c(FarmComponent, {crop = &"carrot", radius = 5})])
-	_building(&"storehouse", "Storehouse", Vector2i(3, 6), Vector2i(1, 5), {&"wood": 20, &"stone": 10}, 70, true, F,
-		[N, Vector2i(10,6), N, Vector2i(9,7), Vector2i(10,7), Vector2i(11,7), Vector2i(9,9), Vector2i(10,9), Vector2i(11,9),
-		 Vector2i(6,7), Vector2i(7,7), Vector2i(8,7), Vector2i(6,9), Vector2i(7,9), Vector2i(8,9), Vector2i(6,10), Vector2i(7,10), Vector2i(8,10)],
-		[_c(StorageComponent, {capacity = 300})],
-		[N, N, N, N, N, N, N, N, N, Vector2i(9,10), N, Vector2i(11,10), N, N, N, N, N, N])
-
 	# Well: roof over the well shaft; the door is the shaft, workers stand below it.
 	_building(&"well", "Well", Vector2i(1, 2), Vector2i(0, 1), {&"wood": 8}, 25, true, T,
 		[Vector2i(8, 7), Vector2i(8, 8)],
@@ -117,9 +110,11 @@ func _s(n: StringName, src: int, atlas: Vector2i, top: Vector2i, grow_to: int, h
 	s.move_cost = move_cost
 	return s
 
-func _item(id: StringName, label: String, tags: Array[StringName], src: int, atlas: Vector2i) -> void:
+func _item(id: StringName, label: String, tags: Array[StringName], src: int, atlas: Vector2i,
+		stack_src: int, stack_atlas: Vector2i) -> void:
 	var d := ItemDef.new()
 	d.id = id; d.display_name = label; d.tags = tags; d.icon_source = src; d.icon_atlas = atlas
+	d.stack_source = stack_src; d.stack_atlas = stack_atlas
 	_save(d, "items/" + id)
 
 func _building(id: StringName, label: String, fp: Vector2i, door: Vector2i, cost: Dictionary, work: int,

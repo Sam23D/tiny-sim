@@ -54,7 +54,7 @@ func _test_start_area() -> void:
 				"seed %d: %d reachable %s near camp (got %d)" % [map_seed, MapGen.START_NODES[def_id], def_id, counts.get(def_id, 0)])
 		var town := w.first_town()
 		_check(town.amount(&"wood") == 25 and town.amount(&"berries") == 30, "seed %d: start stock" % map_seed)
-		_check(town.capacity == 150, "seed %d: camp capacity" % map_seed)
+		_check(town.capacity == 160 and town.squares == 16, "seed %d: start yard 4x4 holds 160" % map_seed)
 		host.free()
 
 

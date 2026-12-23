@@ -50,7 +50,7 @@ static func _run(world: WorldState, w: Worker, emit: Callable) -> void:
 	var job := w.job
 	if job.phase == Job.Phase.TO_TARGET and w.path.is_empty():
 		emit.call(&"JobPhaseChanged", {worker_id = w.id, phase = Job.Phase.WORKING,
-			work_until = wake_tick(world, w), storage_id = -1, path = []})
+			work_until = wake_tick(world, w), path = []})
 	elif job.phase == Job.Phase.WORKING and world.tick >= job.work_until:
 		emit.call(&"JobEnded", {worker_id = w.id, reason = &"dawn"})
 

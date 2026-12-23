@@ -24,8 +24,7 @@ func _run(map_seed: int, days: int, road: StringName) -> Dictionary:
 	host.new_game(map_seed)
 	var w := host.world
 	var camp: Building = w.buildings[w.first_town().hub_id]
-	camp.storage[&"water"] = 0  # fixture: give the well work
-	w.first_town().recompute(w)
+	w.fixture_set_stock(&"water", 0)  # fixture: give the well work
 	var reserved := {}
 	var cells := 0
 	for def_id in WORKPLACES:

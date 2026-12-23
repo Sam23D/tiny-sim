@@ -1,6 +1,6 @@
 class_name DebugCommands
-## Dev/test only (a NetHost would reject these). DebugGrant{items} puts goods in the camp, up to
-## its capacity. DebugSpawnWorkers{count} adds villagers at the camp door.
+## Dev/test only (a NetHost would reject these). DebugGrant{items} puts goods in the town's storage
+## squares (stacks first, then empty squares); what doesn't fit is skipped. DebugSpawnWorkers{count} adds villagers at the camp door.
 
 
 static func register(gateway: CommandGateway) -> void:
@@ -11,21 +11,18 @@ static func register(gateway: CommandGateway) -> void:
 
 static func grant(world: WorldState, _actor_id: int, cmd: Dictionary) -> Dictionary:
 	var town: Town = world.towns.get(int(cmd.get("town_id", world.first_town().id)))
-	var hub: Building = world.buildings[town.hub_id]
-	var room := hub.free_capacity()
 	var items := {}
 	for item in cmd.get("items", {}):
 		var id := StringName(item)
 		Defs.ensure_loaded()
 		if not Defs.items.has(id):
 			return {ok = false, reason = &"unknown_item"}
-		var qty := mini(int(cmd.items[item]), room)
-		if qty > 0:
-			items[id] = qty
-			room -= qty
-	if items.is_empty():
+		if int(cmd.items[item]) > 0:
+			items[id] = int(cmd.items[item])
+	var plan := Storage.fill_plan(world, town.id, items)
+	if plan.puts.is_empty():
 		return {ok = false, reason = &"no_room"}
-	return {ok = true, events = [[&"DebugItemsGranted", {building_id = hub.id, items = items}]]}
+	return {ok = true, events = [[&"DebugItemsGranted", {town_id = town.id, puts = plan.puts}]]}
 
 
 ## DebugBuildWalkway{def_id, cells}: finished walkways at once (no labour, no materials).

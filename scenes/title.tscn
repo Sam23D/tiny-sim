@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://scripts/demo_director.gd" id="30_demo"]
 [ext_resource type="PackedScene" path="res://ui/title_menu.tscn" id="31_menu"]
 
+[ext_resource type="Script" path="res://view/storage_view.gd" id="40_storage"]
 [node name="Title" type="Node2D"]
 script = ExtResource("1_title")
 
@@ -46,6 +47,15 @@ tile_set = ExtResource("4_tiles")
 
 [node name="Crops" type="TileMapLayer" parent="WorldView/Fields"]
 tile_set = ExtResource("4_tiles")
+
+[node name="Storage" type="Node2D" parent="WorldView" node_paths=PackedStringArray("host")]
+script = ExtResource("40_storage")
+host = NodePath("../../LocalHost")
+
+[node name="Stacks" type="TileMapLayer" parent="WorldView/Storage"]
+tile_set = ExtResource("4_tiles")
+
+[node name="Pips" type="Node2D" parent="WorldView/Storage"]
 
 [node name="Nodes" type="TileMapLayer" parent="WorldView"]
 tile_set = ExtResource("4_tiles")

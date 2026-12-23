@@ -7,7 +7,8 @@ extends PanelContainer
 ## closes it. Tab and
 ## Shift+Tab cycle categories; opening while placing jumps to that blueprint's category.
 ## Rows come from Defs.buildable_buildings(), so new defs show up without UI changes. The Paths
-## tab lists Defs.walkway_list(); picking one starts drawing walkways (M10).
+## tab lists Defs.walkway_list(); picking one starts drawing walkways (M10). The Storage tab
+## holds the Storage yard row, which starts painting storage squares (M16).
 
 ## [category id, header] in display order. Unknown categories go under "Other" at the end.
 const CATEGORIES := [
@@ -17,6 +18,12 @@ const CATEGORIES := [
 const TILE := 16
 ## Fixed cost column so every row button has the same width (two icon chips fit).
 const COST_WIDTH := 72.0
+## Row id of the storage yard tool (not a building def).
+const YARD_ID := &"storage_yard"
+const YARD_NAME := "Storage yard"
+const YARD_DESC := "Paint squares where villagers keep goods. Each square holds 10 of one good."
+## Goods shown on the preview strip.
+const YARD_PREVIEW: Array[StringName] = [&"wood", &"carrot", &"water"]
 
 @export var host: LocalHost
 @export var tools: ToolController
@@ -25,6 +32,7 @@ var _rows: Dictionary = {}  # def id -> {button: Button, cost: HBoxContainer of 
 var _path_rows: Dictionary = {}  # walkway def id -> Button
 var _shown: BuildingDef
 var _shown_path: WalkwayDef
+var _yard_row: Button
 var _group := ButtonGroup.new()
 var _tab_group := ButtonGroup.new()
 var _sections: Dictionary = {}  # tab id -> VBoxContainer of its rows
@@ -61,10 +69,13 @@ func _ready() -> void:
 	for group: Array in groups:
 		var in_group := defs.filter(func(d: BuildingDef) -> bool:
 			return d.category == group[0] if group[0] != &"" else not known.has(d.category))
-		if in_group.is_empty():
+		if in_group.is_empty() and group[0] != &"storage":
 			continue
 		var tab_id: StringName = group[0] if group[0] != &"" else &"other"
 		var section := _add_tab(tab_id, group[1])
+		if tab_id == &"storage":
+			_add_yard_row(section)
+			_tab_of[YARD_ID] = tab_id
 		for d: BuildingDef in in_group:
 			_add_row(d, section)
 			_tab_of[d.id] = tab_id
@@ -90,6 +101,8 @@ func toggle() -> void:
 func open() -> void:
 	if tools.mode in [ToolController.Mode.PLACE, ToolController.Mode.PATH] and _tab_of.has(tools.def_id):
 		select_tab(_tab_of[tools.def_id])
+	elif tools.mode == ToolController.Mode.STORAGE:
+		select_tab(_tab_of[YARD_ID])
 	visible = true
 	_refresh_rows()
 
@@ -108,7 +121,9 @@ func select_tab(tab_id: StringName) -> void:
 		if _tab_of[def_id] == tab_id:
 			first = def_id
 			break
-	if Defs.walkways.has(first):
+	if first == YARD_ID:
+		_show_yard()
+	elif Defs.walkways.has(first):
 		_show_path(Defs.walkway(first))
 	elif first != &"":
 		_show(Defs.building(first))
@@ -139,6 +154,8 @@ func close() -> void:
 func row_button(def_id: StringName) -> Button:
 	if _rows.has(def_id):
 		return _rows[def_id].button
+	if def_id == YARD_ID:
+		return _yard_row
 	return _path_rows.get(def_id)
 
 
@@ -232,6 +249,50 @@ func _add_path_row(def: WalkwayDef, parent: Container) -> void:
 	_path_rows[def.id] = b
 
 
+func _add_yard_row(parent: Container) -> void:
+	var row := HBoxContainer.new()
+	var b := Button.new()
+	b.text = YARD_NAME
+	b.toggle_mode = true
+	b.button_group = _group
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.pressed.connect(func() -> void:
+		if tools.mode != ToolController.Mode.STORAGE:
+			tools.set_mode(ToolController.Mode.STORAGE)
+		close())
+	b.mouse_entered.connect(_show_yard)
+	row.add_child(b)
+	var cost := HBoxContainer.new()
+	cost.name = "Cost"
+	cost.custom_minimum_size.x = COST_WIDTH
+	cost.tooltip_text = "free"
+	ItemIcons.fill_cost(cost, {})
+	row.add_child(cost)
+	parent.add_child(row)
+	_yard_row = b
+
+
+func _show_yard() -> void:
+	_shown = null
+	_shown_path = null
+	_base.clear()
+	_top.clear()
+	# Three stocked squares, centred in the preview box.
+	for x in YARD_PREVIEW.size():
+		var d := Defs.item(YARD_PREVIEW[x])
+		_base.set_cell(Vector2i(x, 0), d.stack_source, d.stack_atlas)
+	var offset := ((_stamp.custom_minimum_size - Vector2(YARD_PREVIEW.size() * TILE, TILE)) / 2.0).floor()
+	_base.position = offset
+	_top.position = offset
+	_name.text = YARD_NAME
+	_desc.text = YARD_DESC
+	_facts.text = "Free, paint with Y"
+	_show_cost({})
+	_missing.text = ""
+
+
 func _pick_path(def_id: StringName) -> void:
 	if tools.mode != ToolController.Mode.PATH or tools.def_id != def_id:
 		tools.set_mode(ToolController.Mode.PATH, def_id)
@@ -282,6 +343,8 @@ func _on_mode_changed(mode: ToolController.Mode, def_id: StringName) -> void:
 		(_rows[id].button as Button).set_pressed_no_signal(mode == ToolController.Mode.PLACE and id == def_id)
 	for id: StringName in _path_rows:
 		(_path_rows[id] as Button).set_pressed_no_signal(mode == ToolController.Mode.PATH and id == def_id)
+	if _yard_row != null:
+		_yard_row.set_pressed_no_signal(mode == ToolController.Mode.STORAGE)
 
 
 func _refresh_rows() -> void:
@@ -329,12 +392,11 @@ func _show_cost(cost: Dictionary, suffix: String = "") -> void:
 	_cost.move_child(head, 0)
 
 
-## "3x3, 2 workers" / "3x3, 2 beds" / "3x6, holds 300".
+## "3x3, 2 workers" / "3x3, 2 beds" / "5x4, up to 6 chickens".
 static func facts(def: BuildingDef) -> String:
 	var parts := PackedStringArray(["%dx%d" % [def.footprint.x, def.footprint.y]])
 	var work := def.get_component(WorkplaceComponent) as WorkplaceComponent
 	var home := def.get_component(HousingComponent) as HousingComponent
-	var store := def.get_component(StorageComponent) as StorageComponent
 	var recipe := def.get_component(RecipeComponent) as RecipeComponent
 	if work != null:
 		parts.append("%d worker%s" % [work.slots, "" if work.slots == 1 else "s"])
@@ -342,8 +404,6 @@ static func facts(def: BuildingDef) -> String:
 		parts.append("%d %s a trip" % [recipe.output_qty, Defs.item(recipe.output).display_name.to_lower()])
 	if home != null:
 		parts.append("%d beds" % home.beds)
-	if store != null:
-		parts.append("holds %d" % store.capacity)
 	var pen := def.get_component(AnimalPenComponent) as AnimalPenComponent
 	if pen != null:
 		parts.append("up to %d %s" % [pen.capacity, Defs.animal(pen.animal).plural.to_lower()])

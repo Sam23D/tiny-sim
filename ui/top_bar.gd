@@ -70,7 +70,8 @@ func _refresh() -> void:
 	for key: StringName in _chips:
 		(_chips[key].get_node("Amount") as Label).text = str(values[key])
 	_cap.text = "%d/%d" % [town.used(), town.capacity]
-	_cap.theme_type_variation = &"HudWarn" if town.used() >= town.capacity * StorageList.WARN_AT else &"HudLabel"
+	var full := town.empty_squares == 0 or town.used() >= town.capacity * StorageList.WARN_AT
+	_cap.theme_type_variation = &"HudWarn" if full else &"HudLabel"
 	var homeless := town.homeless_count(world)
 	var hungry := 0
 	var thirsty := 0
@@ -102,4 +103,5 @@ func _refresh() -> void:
 	_chips[&"food"].tooltip_text = "Food %d: berries %d, carrots %d, eggs %d, milk %d (%d eaten at dawn)" % [town.food(),
 		town.amount(&"berries"), town.amount(&"carrot"), town.amount(&"egg"), town.amount(&"milk"), pop]
 	_chips[&"water"].tooltip_text = "Water %d (%d drink at dawn)%s" % [water, pop, animals_line]
-	_cap.tooltip_text = "Storage %d/%d" % [town.used(), town.capacity]
+	_cap.tooltip_text = "Storage %d/%d: %d squares, %d empty (10 of one good each)" % [town.used(), town.capacity,
+		town.squares, town.empty_squares]

@@ -4,9 +4,12 @@ class_name SaveGame
 ## future differs from the uninterrupted run. Map terrain is regenerated from the seed.
 
 ## 2 (M10) adds walkways; 3 (M11) adds pen state on buildings; 4 (M13) replaces the goal
-## set with goal_step; 5 (M14) adds idle_reported on buildings. Older saves still load.
-const VERSION := 5
+## set with goal_step; 5 (M14) adds idle_reported on buildings; 6 (M16) moves goods from
+## buildings to storage squares. Older saves still load (see _migrate_storage).
+const VERSION := 6
 const OLDEST := 1
+## Door of the retired 3x6 storehouse, for its refund pile when migrating pre-M16 saves.
+const STOREHOUSE_DOOR := Vector2i(1, 5)
 
 
 static func capture(world: WorldState, last_event_id: int) -> Dictionary:
@@ -18,7 +21,7 @@ static func capture(world: WorldState, last_event_id: int) -> Dictionary:
 	var buildings := []
 	for b: Building in world.buildings.values():
 		buildings.append({id = b.id, def = b.def_id, town_id = b.town_id, cell = _v(b.cell),
-			complete = b.is_complete(), storage = _bag(b.storage), workers = b.workers, residents = b.residents,
+			complete = b.is_complete(), workers = b.workers, residents = b.residents,
 			delivered = _bag(b.delivered), work_done = b.work_done,
 			animals = b.animals, trough = b.trough, produce = b.produce, dry_days = b.dry_days, breed_days = b.breed_days, idle_reported = b.idle_reported})
 	var workers := []
@@ -38,11 +41,14 @@ static func capture(world: WorldState, last_event_id: int) -> Dictionary:
 	var walkways := []
 	for wk: Walkway in world.walkways.values():
 		walkways.append({cell = _v(wk.cell), def = wk.def_id, town_id = wk.town_id, built = wk.built})
+	var storage := []
+	for sq: StorageSquare in world.storage.values():
+		storage.append([sq.cell.x, sq.cell.y, sq.town_id, String(sq.item), sq.qty])
 	return {version = VERSION, map_seed = world.map_seed, width = world.map.width, height = world.map.height,
 		tick = world.tick, day = world.day, speed = world.speed, ticks_per_day = world.ticks_per_day,
 		rng_state = str(world.rng.get_state()), next_id = world.peek_id(), last_event_id = last_event_id,
 		towns = towns, buildings = buildings, workers = workers, nodes = nodes, fields = fields, piles = piles,
-		walkways = walkways}
+		walkways = walkways, storage = storage}
 
 
 ## A fresh WorldState from a snapshot (also accepts one parsed back from JSON), or null.
@@ -73,10 +79,15 @@ static func restore(data: Dictionary) -> WorldState:
 		t.founded = d.founded
 		t.lost = d.lost
 		world.towns[t.id] = t
+	var retired := []  # pre-M16 storehouses (def removed): refunded as piles by _migrate_storage
 	for d: Dictionary in data.buildings:
+		if String(d.def) == "storehouse":
+			retired.append(d)
+			for t: Town in world.towns.values():
+				t.building_ids.erase(int(d.id))
+			continue
 		var b := Building.new(int(d.id), StringName(d.def), int(d.town_id), _cell(d.cell),
 			Building.State.COMPLETE if d.complete else Building.State.BLUEPRINT)
-		b.storage = _unbag(d.storage)
 		b.workers.assign(_ints(d.workers))
 		b.residents.assign(_ints(d.residents))
 		b.delivered = _unbag(d.delivered)
@@ -113,11 +124,77 @@ static func restore(data: Dictionary) -> WorldState:
 	for d: Dictionary in data.get("walkways", []):
 		var wk := Walkway.new(_cell(d.cell), StringName(d.def), int(d.town_id), bool(d.built))
 		world.walkways[wk.cell] = wk
+	for a: Array in data.get("storage", []):
+		var sq := StorageSquare.new(Vector2i(int(a[0]), int(a[1])), int(a[2]))
+		sq.qty = int(a[4])
+		sq.item = StringName(a[3]) if sq.qty > 0 else &""
+		world.storage[sq.cell] = sq
 	world.restore_indexes(int(data.next_id))
+	if version < 6 and not data.has("storage"):
+		_migrate_storage(world, data, retired)
 	for t: Town in world.towns.values():
 		if t.goal_step < 0:  # pre-M13: founded stays founded, else the first step not met yet
 			t.goal_step = GoalSystem.STEPS.size() if t.founded else GoalSystem.first_unmet(world, t)
 	return world
+
+
+## Pre-M16 saves kept goods inside the camp and storehouses. Paint the start yard beside the
+## camp, pour each town's goods in (growing the yard ring by ring as needed), drop anything left
+## as a pile at the camp door, and replace each storehouse with a pile of its build cost.
+static func _migrate_storage(world: WorldState, data: Dictionary, retired: Array) -> void:
+	var goods := {}  # town id -> {item: qty}
+	for d: Dictionary in data.buildings:
+		var tid := int(d.town_id)
+		if not goods.has(tid):
+			goods[tid] = {}
+		for item in d.get("storage", {}):
+			goods[tid][StringName(item)] = int(goods[tid].get(StringName(item), 0)) + int(d.storage[item])
+	for d: Dictionary in retired:
+		var refund := {&"wood": 20, &"stone": 10} if d.complete else _unbag(d.delivered)
+		_drop(world, _cell(d.cell) + STOREHOUSE_DOOR, refund)
+	for t: Town in world.towns.values():
+		var camp: Building = world.buildings[t.hub_id]
+		for c in world.start_yard_cells(camp):
+			world.storage[c] = StorageSquare.new(c, t.id)
+		var items: Dictionary = goods.get(t.id, {})
+		var ring := 1
+		var plan := Storage.fill_plan(world, t.id, items)
+		while not plan.left.is_empty() and ring <= 6:
+			for c in _ring_around_yard(world, t.id, ring):
+				world.storage[c] = StorageSquare.new(c, t.id)
+			ring += 1
+			plan = Storage.fill_plan(world, t.id, items)
+		for put: Array in plan.puts:
+			world._square_add(put[0], put[1], put[2])
+		_drop(world, camp.door_front(), plan.left)
+		t.recompute(world)
+
+
+## Paintable cells at Chebyshev distance `ring` around the town's squares.
+static func _ring_around_yard(world: WorldState, town_id: int, ring: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var sqs := Storage.squares(world, town_id)
+	if sqs.is_empty():
+		return out
+	var lo := sqs[0].cell
+	var hi := sqs[0].cell
+	for sq in sqs:
+		lo = Vector2i(mini(lo.x, sq.cell.x), mini(lo.y, sq.cell.y))
+		hi = Vector2i(maxi(hi.x, sq.cell.x), maxi(hi.y, sq.cell.y))
+	for y in range(lo.y - ring, hi.y + ring + 1):
+		for x in range(lo.x - ring, hi.x + ring + 1):
+			var c := Vector2i(x, y)
+			if Storage.can_paint(world, c):
+				out.append(c)
+	return out
+
+
+static func _drop(world: WorldState, cell: Vector2i, items: Dictionary) -> void:
+	if items.is_empty():
+		return
+	var pile := world._pile_at(cell)
+	for item: StringName in items:
+		WorldState._add_to(pile.items, item, int(items[item]))
 
 
 ## Overrides the saves folder (tests).

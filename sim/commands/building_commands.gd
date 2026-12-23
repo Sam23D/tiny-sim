@@ -54,7 +54,7 @@ static func demolish(world: WorldState, _actor_id: int, cmd: Dictionary) -> Dict
 	for wid in b.workers:
 		events.append([&"WorkerUnassigned", {worker_id = wid, building_id = b.id}])
 	events.append_array(_end_jobs_for(world, b))
-	var dropped := b.storage.duplicate()
+	var dropped := {}
 	var pen := b.def().get_component(AnimalPenComponent) as AnimalPenComponent
 	if pen != null and b.produce > 0:  # the nest's eggs/milk aren't lost with the pen
 		var product := Defs.animal(pen.animal).product
@@ -168,6 +168,8 @@ static func _shape_error(world: WorldState, def: BuildingDef, cell: Vector2i, no
 				return &"blocked"
 			if world.fields.has(c):
 				return &"on_field"
+			if world.storage.has(c):
+				return &"on_storage"
 			footprint[c] = true
 	var front := cell + def.door + Vector2i.DOWN
 	if world.map.is_forest(front) or world.building_at.has(front) or (nodes_block and world.node_at.has(front)):
@@ -178,11 +180,11 @@ static func _shape_error(world: WorldState, def: BuildingDef, cell: Vector2i, no
 	return &""
 
 
-## JobEnded for every worker whose job serves `b` (as site, storage or workplace).
+## JobEnded for every worker whose job serves `b` (as site or workplace).
 static func _end_jobs_for(world: WorldState, b: Building) -> Array:
 	var events: Array = []
 	for w: Worker in world.workers.values():
 		var job := w.job
-		if job != null and (job.site_id == b.id or job.building_id == b.id or job.storage_id == b.id):
+		if job != null and (job.site_id == b.id or job.building_id == b.id):
 			events.append([&"JobEnded", {worker_id = w.id, reason = &"building_gone"}])
 	return events

@@ -17,7 +17,7 @@ func _initialize() -> void:
 	host.advance_ticks(0)
 	var reserved := {}
 	for def_id: StringName in [&"woodcutter", &"woodcutter", &"woodcutter", &"forager", &"forager",
-			&"quarry", &"farmhouse", &"farmhouse", &"storehouse", &"house", &"house", &"house"]:
+			&"quarry", &"farmhouse", &"farmhouse", &"house", &"house", &"house"]:
 		var spot: Variant = DevSpawner.best_spot(w, def_id, reserved)
 		if spot != null:
 			host.submit({type = &"DebugPlaceBuilding", def_id = def_id, cell = spot})

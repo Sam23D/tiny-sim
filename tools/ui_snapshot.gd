@@ -3,7 +3,7 @@ extends SceneTree
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
 ## toasts), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
-## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage (camp panel), goals / goals_coop / goals_founded (goal steps), tips (rule tips), title / title_load (title screen),
+## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage + storage_tool (yard panel, Y tool), goals / goals_coop / goals_founded (goal steps), tips (rule tips), title / title_load (title screen),
 ## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
 
@@ -30,10 +30,11 @@ func _run() -> void:
 	var ui := main.get_node("UI")
 	await _shot(out, "main")
 
-	# Fresh town: storehouse and farmhouse unaffordable (disabled rows, red Need line).
+	# Fresh town: farmhouse unaffordable (disabled row, red Need line).
 	var poor: BlueprintMenu = ui.get_node("BlueprintMenu")
 	poor.open()
-	poor._show(Defs.building(&"storehouse"))
+	poor.select_tab(&"farming")
+	poor._show(Defs.building(&"farmhouse"))
 	await _frames(4)
 	await _shot(out, "blueprints_poor")
 	poor.close()
@@ -73,9 +74,7 @@ func _run() -> void:
 	host.advance_ticks(0)
 	host.submit({type = &"AssignWorker", building_id = well_id})
 	host.advance_ticks(20)
-	var camp: Building = host.world.buildings[host.world.first_town().hub_id]
-	camp.storage[&"water"] = 3  # fixture: less water than villagers
-	host.world.first_town().recompute(host.world)
+	host.world.fixture_set_stock(&"water", 3)  # fixture: less water than villagers
 	host.submit({type = &"DebugGrant", items = {&"wood": 1}})  # an event refreshes the top bar
 	host.advance_ticks(0)
 	tools.select(well_id)
@@ -83,11 +82,11 @@ func _run() -> void:
 	await _shot(out, "well")
 	tools.select(-1)
 
-	# Blueprint menu with the jobs panel open beside it; storehouse previewed (wood short).
+	# Blueprint menu with the jobs panel open beside it; the storage yard row previewed (M16).
 	var blueprints: BlueprintMenu = ui.get_node("BlueprintMenu")
 	blueprints.open()
 	blueprints.select_tab(&"storage")
-	blueprints._show(Defs.building(&"storehouse"))
+	blueprints._show_yard()
 	await _frames(4)
 	await _shot(out, "blueprints")
 	blueprints.select_tab(&"housing")
@@ -110,8 +109,7 @@ func _run() -> void:
 		cells = ToolController.path_line(front + Vector2i(-6, 1), front + Vector2i(-1, 4), true)})
 	host.advance_ticks(30)
 	# Planned stone with no stone left: ghost tiles that wait.
-	(w.buildings[w.first_town().hub_id] as Building).storage.erase(&"stone")
-	w.first_town().recompute(w)
+	w.fixture_set_stock(&"stone", 0)
 	host.submit({type = &"PlanWalkway", def_id = &"stone_road", cells = ToolController.path_line(front + Vector2i(9, 4), front + Vector2i(9, 7))})
 	host.advance_ticks(0)
 	tools.set_mode(ToolController.Mode.PATH, &"stone_road")
@@ -173,16 +171,32 @@ func _run() -> void:
 	gtown.goal_step = 0
 	gtown.founded = false
 
-	# Storage panel (M12): the camp with every good, hovering the berries row.
+	# Storage yard (M16): the start yard grown to 6x4 with every good, one square selected.
 	var hub: Building = w.buildings[w.first_town().hub_id]
+	var yard := Storage.squares(w, w.first_town().id)
+	var grow: Array[Vector2i] = []
+	for c in SaveGame._ring_around_yard(w, w.first_town().id, 1):
+		if grow.size() < 8:
+			grow.append(c)
+	host.submit({type = &"PaintStorage", cells = grow})
+	host.advance_ticks(0)
 	var stock := {&"wood": 42, &"stone": 12, &"berries": 30, &"carrot": 18, &"egg": 9, &"milk": 6, &"water": 25}
 	for item: StringName in stock:
-		hub.storage[item] = stock[item]  # fixture
-	w.first_town().recompute(w)
-	tools.select(hub.id)
+		w.fixture_set_stock(item, stock[item])
+	host.submit({type = &"DebugGrant", items = {&"wood": 1}})  # an event redraws the yard
+	host.advance_ticks(0)
+	var cam: Camera2D = main.get_node("Camera")
+	var cam_was := cam.position
+	cam.position = Vector2(yard[0].cell * 16) + Vector2(40, 30)
+	tools.select_square(Storage.nearest_with(w, w.first_town().id, &"carrot", hub.cell))
 	await _frames(4)
 	await _shot(out, "storage")
+	tools.set_mode(ToolController.Mode.STORAGE)
+	await _frames(3)
+	await _shot(out, "storage_tool")
+	tools.set_mode(ToolController.Mode.SELECT)
 	tools.select(-1)
+	cam.position = cam_was
 
 	var menu: GameMenu = ui.get_node("GameMenu")
 	menu.open()

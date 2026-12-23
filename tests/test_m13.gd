@@ -82,7 +82,7 @@ func _test_steps_data() -> void:
 			_check(Defs.buildings.has(s.def) and Defs.building(s.def).buildable, "%s builds a real def (%s)" % [s.id, s.def])
 	_check(ids.size() == steps.size(), "step ids unique")
 	var order: Array = steps.map(func(s: Dictionary) -> StringName: return s.get("def", s.kind))
-	_check(order == [&"woodcutter", &"well", &"house", &"forager", &"house", &"quarry", &"storehouse", &"farmhouse",
+	_check(order == [&"woodcutter", &"well", &"house", &"forager", &"house", &"quarry", &"storage_squares", &"farmhouse",
 		&"harvested", &"chicken_coop", &"house", &"population"], "step order (%s)" % [order])
 	var last: Dictionary = steps.back()
 	_check(last.kind == &"population" and last.target == 20, "last step: 20 villagers")

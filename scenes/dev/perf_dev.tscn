@@ -12,7 +12,6 @@ buildings = {
 &"forager": 2,
 &"house": 0,
 &"quarry": 2,
-&"storehouse": 0,
 &"woodcutter": 2
 }
 grant = {

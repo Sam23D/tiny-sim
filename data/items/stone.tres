@@ -9,3 +9,5 @@ display_name = "Stone"
 tags = Array[StringName]([&"material"])
 icon_source = 1
 icon_atlas = Vector2i(5, 7)
+stack_source = 1
+stack_atlas = Vector2i(5, 7)
