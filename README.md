@@ -42,13 +42,13 @@ The game opens on a little hamlet going about its day behind the menu: **Continu
 
 ## Goal of the game
 
-Found the hamlet by following the goal steps (G panel), one at a time: Woodcutter, Well, House, Forager, 3 Houses, Quarry, Storehouse, Farmhouse, harvest 6 fields, Chicken Coop, 6 Houses, then **reach 20 villagers**. Each step shows a picture of what to build, where to find it (B, then its tab), and a checklist: built, and for workplaces a worker assigned (click the building, then +, or use the Jobs panel). A building put up early counts when its step comes up. Villagers drink 1 water and eat 1 food at every dawn, leave after 2 hungry or 2 thirsty days or 3 nights without a bed, and one newcomer arrives per day while there is a free bed and 2 food and 2 water per head. Build a Well early and staff it: the camp starts with 20 water (about 4 days), and water takes storage room, so add a Storehouse once stone flows.
+Found the hamlet by following the goal steps (G panel), one at a time: Woodcutter, Well, House, Forager, 3 Houses, Quarry, grow the storage yard to 24 squares, Farmhouse, harvest 6 fields, Chicken Coop, 6 Houses, then **reach 20 villagers**. Each step shows a picture of what to build, where to find it (B, then its tab), and a checklist: built, and for workplaces a worker assigned (click the building, then +, or use the Jobs panel). A building put up early counts when its step comes up. Villagers drink 1 water and eat 1 food at every dawn, leave after 2 hungry or 2 thirsty days or 3 nights without a bed, and one newcomer arrives per day while there is a free bed and 2 food and 2 water per head. Build a Well early and staff it: the starting yard holds 20 water (about 4 days), and water takes storage room, so paint more yard squares as goods pile up.
 
 **Rule tips:** when something happens (nobody moved in, someone went hungry or left, storage filled up, a building has no worker or nothing left to gather), a message says which rule caused it. The first time, it comes with a short explanation (hover to keep it, click to close). Settings → "Rule tips" turns them off; "Show tips again" brings them back. Hover Pop to see what the next newcomer needs.
 
 Villagers walk at the speed of the ground (grass 1×, fields 0.7–0.9×, saplings and young trees 0.5–0.67×, mature trees 0.4×, bushes 0.5×, rocks 0.3×; forest and buildings block) and always take the fastest route. Draw **walkways** from the Paths tab of the blueprint menu (drag between two points and the path routes around trees, rocks and buildings, reusing roads already there; Shift bends the other way, Ctrl erases): a **Dirt path** is free and 1.3× faster, a **Stone road** costs 1 stone a tile and is 1.7× faster. Idle villagers without a job lay them. A road from the camp to busy workplaces cuts each delivery trip by about a quarter.
 
-Click the **Camp** or a **Storehouse** to see what it holds: a capacity bar, then each good with its icon and amount (hover a row for the town's total). The same icons show the town's stock in the top bar and the costs in the blueprint menu, where the goods you're short of turn red.
+**Storage yards:** goods are kept on painted yard squares, each holding up to **10 of one good** (logs, rock piles, crop crates, barrels, baskets and buckets show what's there, with dots for how full). A new game starts with a 4×4 yard beside the camp. Press **Y** (or B → Storage tab → Storage yard) and drag to paint more squares for free; Ctrl+drag erases (goods on erased squares drop as a pile). Villagers top up a matching stack first, then the nearest empty square, and drop goods on the ground only when no square has room for that good. Click a square to see it ("This square: Carrot 7/10") and the whole yard: a capacity bar, then each good with its icon and amount (hover a row for the town's total). The same icons show the town's stock in the top bar and the costs in the blueprint menu, where the goods you're short of turn red.
 
 **Ranches** (Ranching tab): a **Chicken Coop** (10 wood) and a **Cow Pasture** (16 wood, 4 stone) each come with two animals. Give the pen a rancher with **+**: they fill the trough with water from storage and carry the nest to storage. Every watered dawn each chicken lays an egg and each cow gives 2 milk (both food), and the herd grows (a chick every 2 days, up to 6; a calf every 4, up to 4). A dry trough means no eggs, and from the second dry dawn an animal dies each day. Animals drink a lot, so keep a well running; the rancher leaves eggs in the nest rather than filling the last storage room the well needs. If everyone leaves, the hamlet is lost (Restart).
 
@@ -57,7 +57,7 @@ Click the **Camp** or a **Storehouse** to see what it holds: a capacity bar, the
 | What | How |
 |---|---|
 | Game | F5, or `cli.js scene play --mode main` |
-| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m4.gd`, `test_m6.gd`, `test_m7.gd`, `test_m8.gd`, `test_m9.gd`, `test_m10.gd`, `test_m11.gd`, `test_m12.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log (with water and who left why) in test_m3 |
+| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m4.gd`, `test_m6.gd`, `test_m7.gd`, `test_m8.gd`, `test_m9.gd`, `test_m10.gd`, `test_m11.gd` … `test_m16.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log (with water and who left why) in test_m3 |
 | Water probe | `godot --headless --path . -s tools/probe_water.gd` (`SEEDS=1,2 DAYS=12`): per-day water drawn/drunk, thirst, storage use and how busy the well's carrier is |
 | Ranch probe | `godot --headless --path . -s tools/probe_ranch.gd` (`SEEDS=1,2 DAYS=20 WELLS=2 NO_STORE=1`): animals, eggs/milk laid and stored, troughs, dry dawns, rancher busy % and water per day |
 | Walkway probe | `godot --headless --path . -s tools/probe_walkways.gd` (`SEEDS=1,2 DAYS=2`): delivery-leg ticks and goods stored with no road, a dirt path or a stone road from each workplace to the camp |
@@ -80,7 +80,7 @@ Game controls:
 | LMB | select a building / place / paint fields (drag) / demolish, depending on the tool |
 | RMB, Esc | cancel the tool, then deselect |
 | Build (bottom bar) or B | open the blueprint menu: pick a category tab (Tab / Shift+Tab cycle), hover a building to preview it, click to place it (Shift+click on the map keeps placing). Esc, right-click, its × or a click outside closes it |
-| F / X | field tool (Ctrl+drag erases) / demolish tool |
+| F / Y / X | field tool / storage yard tool (Ctrl+drag erases either) / demolish tool |
 | J | jobs panel: [^] priority, [-] n/slots [+], Auto fill |
 | G | goals panel |
 | LMB on a worker | worker panel (job, carrying, home, hunger) |
