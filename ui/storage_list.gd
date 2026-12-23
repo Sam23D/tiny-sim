@@ -1,7 +1,7 @@
 class_name StorageList
 extends VBoxContainer
 ## A storage yard's goods (M12, yards since M16): a capacity bar ("75/160", warn at 90 %), then one row per
-## good held: icon, name, amount. Rows are kept per item and only their text changes, so
+## good held (two columns since M17): icon, name, amount. Rows are kept per item and only their text changes, so
 ## hovering doesn't flicker. Read-only.
 
 const WARN_AT := 0.9
@@ -9,7 +9,7 @@ const GROUPS: Array[StringName] = [&"material", &"food", &"drink"]
 
 @onready var _bar: ProgressBar = %Bar
 @onready var _cap: Label = %CapLabel
-@onready var _rows: VBoxContainer = %Rows
+@onready var _rows: GridContainer = %Rows  # two columns (M17: 10 goods fit beside the goals panel)
 @onready var _empty: Label = %Empty
 
 var _by_item: Dictionary = {}  # StringName -> row HBoxContainer
@@ -84,8 +84,9 @@ static func _group(item: StringName) -> int:
 func _make_row(item: StringName) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.set_meta(&"item", item)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
-	row.add_theme_constant_override(&"separation", 3)
+	row.add_theme_constant_override(&"separation", 1)
 	var icon := TextureRect.new()
 	icon.name = "Icon"
 	icon.texture = ItemIcons.texture(item)

@@ -21,9 +21,11 @@ show_percentage = false
 unique_name_in_owner = true
 text = "0/0"
 
-[node name="Rows" type="VBoxContainer" parent="."]
+[node name="Rows" type="GridContainer" parent="."]
 unique_name_in_owner = true
-theme_override_constants/separation = 0
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 0
+columns = 2
 
 [node name="Empty" type="Label" parent="."]
 unique_name_in_owner = true
