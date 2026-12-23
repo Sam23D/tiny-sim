@@ -23,6 +23,8 @@ var trough: int = 0        # water in the trough
 var produce: int = 0       # eggs/milk waiting in the nest
 var dry_days: int = 0      # consecutive dawns the trough fell short
 var breed_days: int = 0    # watered dawns since the last birth
+## Farmhouses (M17): the crop sown from now on; "" = the def's FarmComponent.crop. Saved.
+var crop: StringName = &""
 var idle_reported := false  # a gatherer with nothing in reach was reported (WorkplaceIdle, M14)
 
 

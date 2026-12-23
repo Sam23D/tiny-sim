@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CropDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/crop_def.gd" id="1_jijij"]
+
+[resource]
+script = ExtResource("1_jijij")
+id = &"corn"
+stage_atlas = Array[Vector2i]([Vector2i(4, 2), Vector2i(5, 2), Vector2i(6, 2), Vector2i(7, 2)])
+days_per_stage = 2
+yield_item = &"corn"
+yield_qty = 5
+menu_order = 2

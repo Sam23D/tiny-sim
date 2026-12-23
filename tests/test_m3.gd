@@ -235,6 +235,9 @@ func _play_to_win(map_seed: int, max_days: int) -> Dictionary:
 			for b: Building in w.buildings.values():
 				if b.def_id == &"farmhouse" and b.is_complete():
 					painted = true
+					# M17: the player picks a crop (CROP=corn etc. to compare; carrot = the old game).
+					_cmd(host, {type = &"SetFarmCrop", building_id = b.id,
+						crop = StringName(OS.get_environment("CROP")) if OS.has_environment("CROP") else &"cabbage"})
 					# The player moves one quarrier to the farm (stone needs are mostly met by now).
 					for q: Building in w.buildings.values():
 						if q.def_id == &"quarry" and not q.workers.is_empty():

@@ -340,7 +340,7 @@ func _test_saves() -> void:
 	_cmd(host, {type = &"PaintStorage", cells = [_lone_cell(w)]})
 	w.fixture_set_stock(&"carrot", 14)
 	var data := JSON.parse_string(JSON.stringify(host.save_state())) as Dictionary
-	_check(int(data.version) == 6 and (data.storage as Array).size() == 17, "saves are version 6 with 17 squares")
+	_check(int(data.version) >= 6 and (data.storage as Array).size() == 17, "saves are version 6+ with 17 squares")
 	var back := LocalHost.new()
 	_check(back.load_state(data), "a v6 save loads")
 	var keys_a: Array = w.storage.keys()

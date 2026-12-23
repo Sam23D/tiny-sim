@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/item_def.gd" id="1_s5csc"]
+
+[resource]
+script = ExtResource("1_s5csc")
+id = &"cabbage"
+display_name = "Cabbage"
+tags = Array[StringName]([&"food"])
+icon_source = 1
+icon_atlas = Vector2i(8, 4)
+stack_source = 1
+stack_atlas = Vector2i(11, 4)

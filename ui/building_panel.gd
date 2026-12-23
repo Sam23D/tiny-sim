@@ -18,6 +18,8 @@ var _dirty := false
 @onready var _people: Label = %People
 @onready var _goods: Label = %Goods
 @onready var _storage_list: StorageList = %StorageList
+@onready var _crops: HBoxContainer = %Crops
+var _crop_buttons := {}  # crop id -> Button (M17)
 @onready var _remove: Button = %Remove
 
 
@@ -29,6 +31,25 @@ func _ready() -> void:
 	_plus.pressed.connect(func() -> void: host.submit({type = &"AssignWorker", building_id = tools.selected_id}))
 	_remove.pressed.connect(_on_remove)
 	MenuChrome.add_close_button(_title, func() -> void: tools.select(-1))
+	_build_crop_buttons()
+
+
+## One toggle button per crop (its harvested icon); pressing one sets the Farmhouse's crop.
+func _build_crop_buttons() -> void:
+	var group := ButtonGroup.new()
+	for crop: CropDef in FarmSystem.crops():
+		var btn := Button.new()
+		btn.toggle_mode = true
+		btn.button_group = group
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.theme_type_variation = &"SmallButton"
+		btn.icon = ItemIcons.texture(crop.yield_item)
+		btn.tooltip_text = FarmSystem.crop_line(crop)
+		btn.name = "Crop_" + String(crop.id)
+		var id := crop.id
+		btn.pressed.connect(func() -> void: host.submit({type = &"SetFarmCrop", building_id = tools.selected_id, crop = id}))
+		_crops.add_child(btn)
+		_crop_buttons[crop.id] = btn
 
 
 func _process(_delta: float) -> void:
@@ -81,8 +102,14 @@ func _refresh() -> void:
 
 	var goods := ""
 	_storage_list.visible = false
-	if def.get_component(FarmComponent) != null and b.is_complete():
-		goods = "Fields %d (F to paint)" % FarmSystem.field_count(world, b)
+	_crops.visible = def.get_component(FarmComponent) != null
+	if _crops.visible:
+		var sowing := FarmSystem.crop_of(b)
+		for id: StringName in _crop_buttons:
+			(_crop_buttons[id] as Button).set_pressed_no_signal(id == sowing)
+		goods = "Sowing %s" % FarmSystem.crop_line(Defs.crop(sowing))
+		if b.is_complete():
+			goods = "Fields %d (F to paint)\n%s" % [FarmSystem.field_count(world, b), goods]
 	var pen := def.get_component(AnimalPenComponent) as AnimalPenComponent
 	_goods.theme_type_variation = &"Label"
 	if pen != null and b.is_complete():
@@ -104,6 +131,7 @@ func _show_square(world: WorldState, sq: StorageSquare) -> void:
 	_slots.visible = false
 	_people.visible = false
 	_goods.visible = false
+	_crops.visible = false
 	var cells := Storage.yard_of(world, sq.cell)
 	var goods := {}
 	for c in cells:

@@ -10,6 +10,25 @@ static func register(gateway: CommandGateway) -> void:
 	gateway.register(&"CancelBuilding", BuildingCommands.cancel)
 	gateway.register(&"Demolish", BuildingCommands.demolish)
 	gateway.register(&"DebugPlaceBuilding", BuildingCommands.debug_place)
+	gateway.register(&"SetFarmCrop", BuildingCommands.set_farm_crop)
+
+
+## SetFarmCrop{building_id, crop} (M17): what a Farmhouse sows from now on. Growing fields keep theirs.
+static func set_farm_crop(world: WorldState, _actor_id: int, cmd: Dictionary) -> Dictionary:
+	var b: Building = world.buildings.get(int(cmd.get("building_id", -1)))
+	if b == null:
+		return {ok = false, reason = &"no_building"}
+	if b.def().get_component(FarmComponent) == null:
+		return {ok = false, reason = &"not_a_farm"}
+	var crop = cmd.get("crop")
+	if not (crop is StringName or crop is String):
+		return {ok = false, reason = &"unknown_crop"}
+	Defs.ensure_loaded()
+	if not Defs.crops.has(StringName(crop)):
+		return {ok = false, reason = &"unknown_crop"}
+	if FarmSystem.crop_of(b) == StringName(crop):
+		return {ok = true, events = []}
+	return {ok = true, events = [[&"FarmCropSet", {building_id = b.id, crop = StringName(crop)}]]}
 
 
 static func place(world: WorldState, _actor_id: int, cmd: Dictionary) -> Dictionary:

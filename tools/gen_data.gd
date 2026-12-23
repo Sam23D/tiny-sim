@@ -11,7 +11,7 @@ const MENU := {
 	&"woodcutter": [&"gathering", 20, "Workers chop mature trees nearby and haul the wood."],
 	&"forager": [&"gathering", 30, "Workers pick ripe berry bushes nearby for food."],
 	&"quarry": [&"gathering", 40, "Workers break rocks nearby into stone. Rocks run out."],
-	&"farmhouse": [&"farming", 50, "Workers sow and harvest carrot fields you paint nearby."],
+	&"farmhouse": [&"farming", 50, "Workers sow and harvest the fields you paint nearby. Pick the crop here."],
 	&"chicken_coop": [&"ranching", 70, "Chickens lay an egg a day. Keep the trough full and they multiply."],
 	&"cow_pasture": [&"ranching", 80, "Cows give milk. They drink a lot: build a well nearby."],
 }
@@ -24,6 +24,10 @@ func _initialize() -> void:
 	_item(&"stone", "Stone", [&"material"], F, Vector2i(5, 7), F, Vector2i(5, 7))
 	_item(&"berries", "Berries", [&"food"], F, Vector2i(6, 6), F, Vector2i(11, 3))
 	_item(&"carrot", "Carrot", [&"food"], F, Vector2i(8, 0), F, Vector2i(11, 0))
+	# M17 crops: Farm row r has stages (4..7, r), the harvested icon (8, r) and a full crate (11, r).
+	_item(&"turnip", "Turnip", [&"food"], F, Vector2i(8, 1), F, Vector2i(11, 1))
+	_item(&"corn", "Corn", [&"food"], F, Vector2i(8, 2), F, Vector2i(11, 2))
+	_item(&"cabbage", "Cabbage", [&"food"], F, Vector2i(8, 4), F, Vector2i(11, 4))
 	_item(&"water", "Water", [&"drink"], T, Vector2i(11, 10), F, Vector2i(1, 7))
 	_item(&"egg", "Egg", [&"food"], F, Vector2i(5, 10), F, Vector2i(3, 6))
 	_item(&"milk", "Milk", [&"food"], F, Vector2i(3, 10), F, Vector2i(4, 10))
@@ -90,14 +94,24 @@ func _initialize() -> void:
 	_walkway(&"stone_road", "Stone road", MoveCosts.FASTEST, {&"stone": 1}, 10, T, Vector2i(7, 3), 20,
 		"Cobbles set in the grass. Villagers walk 1.7x faster. 1 stone a tile.")
 
-	var carrot := CropDef.new()
-	carrot.id = &"carrot"
-	carrot.stage_atlas = [Vector2i(4, 0), Vector2i(5, 0), Vector2i(6, 0), Vector2i(7, 0)]
-	carrot.yield_item = &"carrot"
-	carrot.yield_qty = 3
-	_save(carrot, "crops/carrot")
+	# Crops (M17): id, Farm row, days per stage, yield per field, days ripe before withering, menu order.
+	_crop(&"carrot", 0, 1, 3, 2, 0)
+	_crop(&"turnip", 1, 1, 2, 4, 1)   # small, but keeps 4 days in the field
+	_crop(&"corn", 2, 2, 5, 2, 2)     # slow, a full basket per field (5 = a carry)
+	_crop(&"cabbage", 4, 1, 4, 1, 3)  # big and fast, withers after a day
 	print("data generated")
 	quit()
+
+func _crop(id: StringName, row: int, days: int, qty: int, wither: int, order: int) -> void:
+	var d := CropDef.new()
+	d.id = id
+	d.stage_atlas = [Vector2i(4, row), Vector2i(5, row), Vector2i(6, row), Vector2i(7, row)]
+	d.days_per_stage = days
+	d.wither_days = wither
+	d.yield_item = id
+	d.yield_qty = qty
+	d.menu_order = order
+	_save(d, "crops/" + id)
 
 func _c(type: Script, props: Dictionary) -> Resource:
 	var r: Resource = type.new()

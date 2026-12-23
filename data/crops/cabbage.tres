@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CropDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/defs/crop_def.gd" id="1_si7mw"]
+
+[resource]
+script = ExtResource("1_si7mw")
+id = &"cabbage"
+stage_atlas = Array[Vector2i]([Vector2i(4, 4), Vector2i(5, 4), Vector2i(6, 4), Vector2i(7, 4)])
+wither_days = 1
+yield_item = &"cabbage"
+yield_qty = 4
+menu_order = 3

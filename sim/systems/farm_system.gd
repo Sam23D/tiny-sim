@@ -73,6 +73,31 @@ static func has_targets(world: WorldState, farm: Building) -> bool:
 	return false
 
 
+## The crop this farm sows next (M17): the player's pick, else the def's default.
+static func crop_of(farm: Building) -> StringName:
+	if farm.crop != &"":
+		return farm.crop
+	return (farm.def().get_component(FarmComponent) as FarmComponent).crop
+
+
+## Every crop in panel order (M17).
+static func crops() -> Array[CropDef]:
+	Defs.ensure_loaded()
+	var out: Array[CropDef] = []
+	for c: CropDef in Defs.crops.values():
+		out.append(c)
+	out.sort_custom(func(a: CropDef, b: CropDef) -> bool: return a.menu_order < b.menu_order or \
+		(a.menu_order == b.menu_order and String(a.id) < String(b.id)))
+	return out
+
+
+## "Corn: ripe in 4 days, 5 a field, withers 2 days after".
+static func crop_line(crop: CropDef) -> String:
+	var ripe := crop.days_per_stage * 2
+	return "%s: ripe in %d day%s, %d a field, withers %d day%s after" % [Defs.item(crop.yield_item).display_name,
+		ripe, "" if ripe == 1 else "s", crop.yield_qty, crop.wither_days, "" if crop.wither_days == 1 else "s"]
+
+
 static func field_count(world: WorldState, farm: Building) -> int:
 	var n := 0
 	for f: FieldTile in world.fields.values():
@@ -98,8 +123,11 @@ static func _finish(world: WorldState, w: Worker, emit: Callable) -> void:
 		return
 	var crop := Defs.crop(f.crop)
 	var harvest := f.state == FieldTile.State.RIPE
-	emit.call(&"FieldWorked", {worker_id = w.id, cell = f.cell, state = NEXT[f.state],
-		item = crop.yield_item, qty = mini(crop.yield_qty, Worker.CARRY_MAX - w.carry_qty) if harvest else 0})
+	var ev := {worker_id = w.id, cell = f.cell, state = NEXT[f.state],
+		item = crop.yield_item, qty = mini(crop.yield_qty, Worker.CARRY_MAX - w.carry_qty) if harvest else 0}
+	if f.state == FieldTile.State.TILLED:  # sowing takes the farm's current crop (M17)
+		ev.crop = crop_of(world.buildings[f.farm_id])
+	emit.call(&"FieldWorked", ev)
 	if harvest:
 		HaulSystem.continue_to_storage(world, w, emit)
 	else:

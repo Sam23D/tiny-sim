@@ -150,6 +150,44 @@ func _run() -> void:
 		cam.position = keep_pos
 		tools.select(-1)
 
+	# Crops (M17): a farmhouse sowing corn, mixed fields (corn ripe, cabbage sprouting, turnip seeded), its panel.
+	var fid := w.peek_id()
+	host.submit({type = &"DebugPlaceBuilding", def_id = &"farmhouse", cell = DevSpawner.best_spot(w, &"farmhouse", {})})
+	host.advance_ticks(0)
+	var farmhouse: Building = w.buildings.get(fid)
+	if farmhouse != null:
+		var cells: Array[Vector2i] = []
+		for dy in range(-3, 4):
+			for dx in range(-3, 4):
+				var c := farmhouse.door_front() + Vector2i(dx, dy + 2)
+				if cells.size() < 9 and FieldCommands.can_paint(w, c) and farmhouse.center().distance_to(c) <= 5.5 and c != farmhouse.door_front():
+					cells.append(c)
+		host.submit({type = &"PaintField", cells = cells})
+		host.submit({type = &"SetFarmCrop", building_id = fid, crop = &"corn"})
+		host.advance_ticks(0)
+		var mix := [[&"corn", FieldTile.State.RIPE], [&"cabbage", FieldTile.State.SPROUT], [&"turnip", FieldTile.State.SEEDED]]
+		var i := 0
+		for c in cells:
+			var f: FieldTile = w.fields.get(c)
+			if f != null:
+				f.crop = mix[i % 3][0]
+				f.state = mix[i % 3][1]
+				i += 1
+		host.submit({type = &"DebugGrant", items = {&"wood": 1}})  # any event: views resync
+		host.advance_ticks(0)
+		var fv: Node2D = main.get_node("WorldView/Fields")
+		for c in cells:
+			fv.call("_redraw_with_neighbours", c)
+		fv.queue_redraw()
+		tools.select(fid)
+		var cam2: Camera2D = main.get_node("Camera")
+		var keep2 := cam2.position
+		cam2.position = Vector2(farmhouse.cell * 16) + Vector2(24, 40)
+		await _frames(4)
+		await _shot(out, "crops")
+		cam2.position = keep2
+		tools.select(-1)
+
 	# Rule tips (M14): two first-time tips and a short line.
 	toasts.clear()
 	toasts.show_toast("Mara moved in")

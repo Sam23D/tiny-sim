@@ -50,6 +50,8 @@ Villagers walk at the speed of the ground (grass 1×, fields 0.7–0.9×, saplin
 
 **Storage yards:** goods are kept on painted yard squares, each holding up to **10 of one good** (logs, rock piles, crop crates, barrels, baskets and buckets show what's there, with dots for how full). A new game starts with a 4×4 yard beside the camp. Press **Y** (or B → Storage tab → Storage yard) and drag to paint more squares for free; Ctrl+drag erases (goods on erased squares drop as a pile). Villagers top up a matching stack first, then the nearest empty square, and drop goods on the ground only when no square has room for that good. Click a square to see it ("This square: Carrot 7/10") and the whole yard: a capacity bar, then each good with its icon and amount (hover a row for the town's total). The same icons show the town's stock in the top bar and the costs in the blueprint menu, where the goods you're short of turn red.
 
+**Crops:** a Farmhouse sows one crop, picked with the icon buttons in its panel: **Carrot** (ripe in 2 days, 3 a field), **Turnip** (2 days, 2 a field, keeps 4 days before withering), **Corn** (4 days, 5 a field) or **Cabbage** (2 days, 4 a field, withers after a day). Fields already growing keep their crop; the next sowing uses the new one. Paint fields with F near the Farmhouse.
+
 **Ranches** (Ranching tab): a **Chicken Coop** (10 wood) and a **Cow Pasture** (16 wood, 4 stone) each come with two animals. Give the pen a rancher with **+**: they fill the trough with water from storage and carry the nest to storage. Every watered dawn each chicken lays an egg and each cow gives 2 milk (both food), and the herd grows (a chick every 2 days, up to 6; a calf every 4, up to 4). A dry trough means no eggs, and from the second dry dawn an animal dies each day. Animals drink a lot, so keep a well running; the rancher leaves eggs in the nest rather than filling the last storage room the well needs. If everyone leaves, the hamlet is lost (Restart).
 
 ## Run
@@ -57,7 +59,7 @@ Villagers walk at the speed of the ground (grass 1×, fields 0.7–0.9×, saplin
 | What | How |
 |---|---|
 | Game | F5, or `cli.js scene play --mode main` |
-| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m4.gd`, `test_m6.gd`, `test_m7.gd`, `test_m8.gd`, `test_m9.gd`, `test_m10.gd`, `test_m11.gd` … `test_m16.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log (with water and who left why) in test_m3 |
+| Tests | `godot --headless --path . -s tests/test_m0.gd` (also `test_m1.gd` … `test_m4.gd`, `test_m6.gd`, `test_m7.gd`, `test_m8.gd`, `test_m9.gd`, `test_m10.gd`, `test_m11.gd` … `test_m17.gd`) → `M0 tests: PASS`; `TRACE=1` prints the scripted-win day log (with water and who left why) in test_m3 |
 | Water probe | `godot --headless --path . -s tools/probe_water.gd` (`SEEDS=1,2 DAYS=12`): per-day water drawn/drunk, thirst, storage use and how busy the well's carrier is |
 | Ranch probe | `godot --headless --path . -s tools/probe_ranch.gd` (`SEEDS=1,2 DAYS=20 WELLS=2 NO_STORE=1`): animals, eggs/milk laid and stored, troughs, dry dawns, rancher busy % and water per day |
 | Walkway probe | `godot --headless --path . -s tools/probe_walkways.gd` (`SEEDS=1,2 DAYS=2`): delivery-leg ticks and goods stored with no road, a dirt path or a stone road from each workplace to the camp |

@@ -227,10 +227,14 @@ func apply(ev: Dictionary) -> void:
 			f.state = ev.state
 			f.stage_day = day
 			f.reserved_by = -1
+			if ev.has("crop"):
+				f.crop = ev.crop
 			_refresh_cost(f.cell)
 			if ev.qty > 0:
 				w.carry_item = ev.item
 				w.carry_qty += ev.qty
+		&"FarmCropSet":
+			buildings[ev.building_id].crop = ev.crop
 		&"FieldStageChanged":
 			var f: FieldTile = fields[ev.cell]
 			f.state = ev.state

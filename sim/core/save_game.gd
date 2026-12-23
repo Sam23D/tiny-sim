@@ -6,7 +6,7 @@ class_name SaveGame
 ## 2 (M10) adds walkways; 3 (M11) adds pen state on buildings; 4 (M13) replaces the goal
 ## set with goal_step; 5 (M14) adds idle_reported on buildings; 6 (M16) moves goods from
 ## buildings to storage squares. Older saves still load (see _migrate_storage).
-const VERSION := 6
+const VERSION := 7
 const OLDEST := 1
 ## Door of the retired 3x6 storehouse, for its refund pile when migrating pre-M16 saves.
 const STOREHOUSE_DOOR := Vector2i(1, 5)
@@ -23,7 +23,7 @@ static func capture(world: WorldState, last_event_id: int) -> Dictionary:
 		buildings.append({id = b.id, def = b.def_id, town_id = b.town_id, cell = _v(b.cell),
 			complete = b.is_complete(), workers = b.workers, residents = b.residents,
 			delivered = _bag(b.delivered), work_done = b.work_done,
-			animals = b.animals, trough = b.trough, produce = b.produce, dry_days = b.dry_days, breed_days = b.breed_days, idle_reported = b.idle_reported})
+			animals = b.animals, trough = b.trough, produce = b.produce, dry_days = b.dry_days, breed_days = b.breed_days, idle_reported = b.idle_reported, crop = b.crop})
 	var workers := []
 	for w: Worker in world.workers.values():
 		workers.append({id = w.id, town_id = w.town_id, name = w.name, tint = w.tint.to_html(), cell = _v(w.cell),
@@ -98,6 +98,7 @@ static func restore(data: Dictionary) -> WorldState:
 		b.dry_days = int(d.get("dry_days", 0))
 		b.breed_days = int(d.get("breed_days", 0))
 		b.idle_reported = bool(d.get("idle_reported", false))
+		b.crop = StringName(d.get("crop", ""))  # v7 (M17)
 		world.buildings[b.id] = b
 	for d: Dictionary in data.workers:
 		var w := Worker.new(int(d.id), int(d.town_id), d.name, Color.html(d.tint), _cell(d.cell))

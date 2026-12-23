@@ -31,7 +31,7 @@ static func paint(world: WorldState, _actor_id: int, cmd: Dictionary) -> Diction
 		return {ok = false, reason = &"no_valid_cells"}
 	var events: Array = []
 	for farm_id: int in by_farm:
-		var crop := (world.buildings[farm_id].def().get_component(FarmComponent) as FarmComponent).crop
+		var crop := FarmSystem.crop_of(world.buildings[farm_id])
 		events.append([&"FieldPainted", {cells = by_farm[farm_id], farm_id = farm_id, crop = crop}])
 	return {ok = true, events = events}
 

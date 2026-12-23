@@ -60,6 +60,11 @@ autowrap_mode = 3
 unique_name_in_owner = true
 autowrap_mode = 3
 
+[node name="Crops" type="HBoxContainer" parent="Box"]
+unique_name_in_owner = true
+visible = false
+theme_override_constants/separation = 1
+
 [node name="StorageList" parent="Box" instance=ExtResource("2_list")]
 unique_name_in_owner = true
 visible = false
