@@ -27,7 +27,7 @@ ui/            TopBar, BuildMenu, BuildingPanel, WorkerPanel, JobsPanel, GoalsPa
                GameMenu, SettingsPanel, theme
 scripts/       main.gd, SaveService (slots, autosave, F5/F9), GameSettings (settings.cfg), dev/
 audio/         Sfx (event -> cue hooks; drop sounds in audio/sfx/)
-input/         ToolController (select/place/field/demolish + previews), GameHotkeys
+input/         ToolController (select/place/field/demolish/move + previews), GameHotkeys
 scenes/        main.tscn (game), dev/ (sandbox, defs gallery, workers, construction, farming, day loop, perf)
 tests/         headless tests, bench_m4.gd (perf), mcp_playtest.sh
 tools/         gen_data.gd (regenerates data/*.tres), ci/ (install_godot.sh, prepare_build.sh, HOW-TO-PLAY.txt)
@@ -51,6 +51,8 @@ Found the hamlet by following the goal steps (G panel), one at a time: Woodcutte
 Villagers walk at the speed of the ground (grass 1×, fields 0.7–0.9×, saplings and young trees 0.5–0.67×, mature trees 0.4×, bushes 0.5×, rocks 0.3×; forest and buildings block) and always take the fastest route. Draw **walkways** from the Paths tab of the blueprint menu (drag between two points and the path routes around trees, rocks and buildings, reusing roads already there; Shift bends the other way, Ctrl erases): a **Dirt path** is free and 1.3× faster, a **Stone road** costs 1 stone a tile and is 1.7× faster. Idle villagers without a job lay them. A road from the camp to busy workplaces cuts each delivery trip by about a quarter.
 
 **Storage yards:** goods are kept on painted yard squares, each holding up to **10 of one good** (logs, rock piles, crop crates, barrels, baskets and buckets show what's there, with dots for how full). A new game starts with a 4×4 yard beside the camp. Press **Y** (or B → Storage tab → Storage yard) and drag to paint more squares for free; Ctrl+drag erases (goods on erased squares drop as a pile). Villagers top up a matching stack first, then the nearest empty square, and drop goods on the ground only when no square has room for that good. Click a square to see it ("This square: Carrot 7/10") and the whole yard: a capacity bar, then each good with its icon and amount (hover a row for the town's total). The same icons show the town's stock in the top bar and the costs in the blueprint menu, where the goods you're short of turn red.
+
+**Gathering huts:** the Woodcutter's Lodge, Forager's Hut and Quarry Camp are small 2×2 huts whose workers gather inside the circle around them. When the trees, bushes or rocks run out, click the hut and press **Move** (or **M**): its ghost and circle follow the mouse, green where it fits, and a click moves it there for free. Its workers stay with it. A built hut needs clear ground; a blueprint can go on trees (builders clear them) and keeps what was already delivered.
 
 **Crops:** a Farmhouse sows one crop, picked with the icon buttons in its panel: **Carrot** (ripe in 2 days, 3 a field), **Turnip** (2 days, 2 a field, keeps 4 days before withering), **Corn** (4 days, 5 a field) or **Cabbage** (2 days, 4 a field, withers after a day). Fields already growing keep their crop; the next sowing uses the new one. Paint fields with F near the Farmhouse.
 
@@ -85,6 +87,7 @@ Game controls:
 | RMB, Esc | cancel the tool, then deselect |
 | Build (bottom bar) or B | open the blueprint menu: pick a category tab (Tab / Shift+Tab cycle), hover a building to preview it, click to place it (Shift+click on the map keeps placing). Esc, right-click, its × or a click outside closes it |
 | F / Y / X | field tool / storage yard tool (Ctrl+drag erases either) / demolish tool |
+| M | move the selected hut (same as its Move button): LMB places it, Esc / RMB cancel |
 | J | jobs panel: [^] priority, [-] n/slots [+], Auto fill |
 | G | goals panel |
 | LMB on a worker | worker panel (job, carrying, home, hunger) |
