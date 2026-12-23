@@ -3,7 +3,7 @@ extends SceneTree
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
 ## toasts), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
-## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage (camp panel), goals / goals_coop / goals_founded (goal steps), tips (rule tips),
+## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage (camp panel), goals / goals_coop / goals_founded (goal steps), tips (rule tips), title / title_load (title screen),
 ## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
 
@@ -201,6 +201,18 @@ func _run() -> void:
 	await _frames(4)
 	await _shot(out, "banner")
 	main.queue_free()
+	await _frames(2)
+
+	# Title screen (M15): the menu over the demo hamlet, then the Load list.
+	var title: Node = load("res://scenes/title.tscn").instantiate()
+	root.add_child(title)
+	(title.get_node("Settings") as GameSettings).path = "user://settings_snapshot.cfg"
+	await _frames(40)
+	await _shot(out, "title")
+	(title.get_node("UI/TitleMenu") as TitleMenu).show_slots()
+	await _frames(4)
+	await _shot(out, "title_load")
+	title.queue_free()
 	await _frames(2)
 
 	if ResourceLoader.exists("res://scenes/dev/ui_gallery_dev.tscn"):

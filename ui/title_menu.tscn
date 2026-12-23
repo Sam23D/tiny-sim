@@ -1,0 +1,142 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/title_menu.gd" id="1_title"]
+[ext_resource type="FontFile" path="res://assets/kenney/fonts/kenney_pixel.ttf" id="2_pixel"]
+
+[node name="TitleMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_title")
+
+[node name="Column" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 16.0
+offset_top = 28.0
+offset_right = 188.0
+offset_bottom = 28.0
+theme_override_constants/separation = 6
+
+[node name="Ribbon" type="Control" parent="Column"]
+custom_minimum_size = Vector2(172, 34)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Column/Ribbon"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_right = 172.0
+offset_bottom = 34.0
+theme_type_variation = &"TitleBanner"
+theme_override_fonts/font = ExtResource("2_pixel")
+theme_override_font_sizes/font_size = 16
+text = "Tiny Hamlet"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Panel" type="PanelContainer" parent="Column"]
+layout_mode = 2
+
+[node name="Main" type="VBoxContainer" parent="Column/Panel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Continue" type="Button" parent="Column/Panel/Main"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Continue"
+
+[node name="NewGame" type="Button" parent="Column/Panel/Main"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "New game"
+
+[node name="LoadGame" type="Button" parent="Column/Panel/Main"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Load game"
+
+[node name="Settings" type="Button" parent="Column/Panel/Main"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Settings"
+
+[node name="Support" type="Button" parent="Column/Panel/Main"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Support the developer"
+
+[node name="Quit" type="Button" parent="Column/Panel/Main"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Quit"
+
+[node name="Slots" type="VBoxContainer" parent="Column/Panel"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="SlotsTitle" type="Label" parent="Column/Panel/Slots"]
+layout_mode = 2
+text = "Load game"
+horizontal_alignment = 1
+
+[node name="Quick" type="Button" parent="Column/Panel/Slots"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Quick save"
+
+[node name="Auto" type="Button" parent="Column/Panel/Slots"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Autosave"
+
+[node name="Back" type="Button" parent="Column/Panel/Slots"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Back"
+
+[node name="Version" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = -20.0
+offset_right = 60.0
+offset_bottom = -4.0
+grow_vertical = 0
+theme_type_variation = &"ToastPanel"
+
+[node name="VersionLabel" type="Label" parent="Version"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HudLabel"
+text = "v0.0.0"
+
+[node name="Credits" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -100.0
+offset_top = -20.0
+offset_right = -4.0
+offset_bottom = -4.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_type_variation = &"ToastPanel"
+
+[node name="CreditsLabel" type="Label" parent="Credits"]
+layout_mode = 2
+theme_type_variation = &"HudLabel"
+text = "Art: Kenney (CC0)"

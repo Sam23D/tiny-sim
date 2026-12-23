@@ -60,6 +60,37 @@ unique_name_in_owner = true
 focus_mode = 0
 text = "Restart"
 
+[node name="MainMenu" type="Button" parent="Box"]
+unique_name_in_owner = true
+focus_mode = 0
+text = "Main menu"
+
+[node name="Confirm" type="VBoxContainer" parent="Box"]
+unique_name_in_owner = true
+visible = false
+theme_override_constants/separation = 2
+
+[node name="ConfirmText" type="Label" parent="Box/Confirm"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(112, 0)
+theme_type_variation = &"LabelWarn"
+text = "Leave? Progress since the last save is lost."
+autowrap_mode = 3
+
+[node name="ConfirmRow" type="HBoxContainer" parent="Box/Confirm"]
+
+[node name="Leave" type="Button" parent="Box/Confirm/ConfirmRow"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Leave"
+
+[node name="Stay" type="Button" parent="Box/Confirm/ConfirmRow"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Stay"
+
 [node name="Quit" type="Button" parent="Box"]
 unique_name_in_owner = true
 focus_mode = 0

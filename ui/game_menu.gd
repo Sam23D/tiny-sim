@@ -1,7 +1,8 @@
 class_name GameMenu
 extends PanelContainer
-## Pause menu (F10 or the = button): resume, save, load, settings, restart, quit. ×, Esc or a
-## click outside resumes.
+## Pause menu (F10 or the = button): resume, save, load, settings, restart, main menu, quit.
+## ×, Esc or a click outside resumes. Main menu asks first when the newest save is older than
+## today in this game (progress would be lost), then calls `to_title` (main.gd's by default).
 ## Opening pauses the sim with SetSpeed and closing restores the previous speed.
 
 @export var host: LocalHost
@@ -17,6 +18,14 @@ var _resume_speed := 1
 @onready var _settings: Button = %Settings
 @onready var _restart: Button = %Restart
 @onready var _quit: Button = %Quit
+@onready var _main_menu: Button = %MainMenu
+@onready var _confirm: Control = %Confirm
+
+## Called to leave for the title screen. Tests replace it.
+var to_title: Callable = func() -> void:
+	var main := get_tree().current_scene
+	if main != null and main.has_method(&"to_title"):
+		main.to_title()
 
 
 func _ready() -> void:
@@ -40,7 +49,24 @@ func _ready() -> void:
 		host.new_game(host.world.map_seed)
 		_close_keep_speed())
 	_quit.pressed.connect(func() -> void: get_tree().quit())
+	_main_menu.pressed.connect(func() -> void:
+		if unsaved():
+			_confirm.visible = true
+		else:
+			_leave())
+	(%Leave as Button).pressed.connect(_leave)
+	(%Stay as Button).pressed.connect(func() -> void: _confirm.visible = false)
 	MenuChrome.add_close_button($Box/Title, close)
+
+
+## True when this game hasn't been saved (or loaded) today. Saves from other games don't count.
+func unsaved() -> bool:
+	return saves.last_saved_day < host.world.day
+
+
+func _leave() -> void:
+	_confirm.visible = false
+	to_title.call()
 
 
 func toggle() -> void:
@@ -54,6 +80,7 @@ func open() -> void:
 	if not visible and not settings_panel.visible:
 		_resume_speed = host.world.speed if host.world.speed > 0 else _resume_speed
 		host.submit({type = &"SetSpeed", multiplier = 0})
+	_confirm.visible = false
 	_refresh()
 	visible = true
 
@@ -69,6 +96,7 @@ func _close_keep_speed() -> void:
 
 
 func _refresh() -> void:
+	%Version.text = "Tiny Hamlet v%s, map %d" % [ProjectSettings.get_setting("application/config/version", "dev"), host.world.map_seed]
 	_load.text = "Load save (%s)" % SaveService.describe(SaveService.QUICK)
 	_load_auto.text = "Load autosave (%s)" % SaveService.describe(SaveService.AUTOSAVE)
 	_load.disabled = _load.text.ends_with("(empty)")
