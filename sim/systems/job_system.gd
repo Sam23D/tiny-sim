@@ -1,5 +1,6 @@
 class_name JobSystem
-## Idle workers pick their next job: deliver (or drop) what they carry -> sleep at night ->
+## Idle workers pick their next job: deliver (or drop) what they carry -> at night fetch food or
+## wood for home (M18), then sleep ->
 ## work their slot (gather / farm / craft) -> if unassigned: build, lay walkways, haul piles -> wander.
 ## Also runs the wander job. Leavers are DaySystem's.
 
@@ -21,6 +22,8 @@ static func tick(world: WorldState, emit: Callable) -> void:
 			HaulSystem.deliver_or_drop(world, w, emit)
 			continue
 		if world.is_night():
+			if HouseNeeds.try_shop(world, w, emit):  # M18: one load home for the pantry first
+				continue
 			if SleepSystem.bedtime(world, w):
 				SleepSystem.start(world, w, emit)
 			continue

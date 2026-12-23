@@ -78,6 +78,9 @@ static func demolish(world: WorldState, _actor_id: int, cmd: Dictionary) -> Dict
 	if pen != null and b.produce > 0:  # the nest's eggs/milk aren't lost with the pen
 		var product := Defs.animal(pen.animal).product
 		dropped[product] = int(dropped.get(product, 0)) + b.produce
+	for item: StringName in b.pantry:  # a house's food and wood (M18)
+		if int(b.pantry[item]) > 0:
+			dropped[item] = int(dropped.get(item, 0)) + int(b.pantry[item])
 	if not dropped.is_empty():
 		events.append([&"PileDropped", {cell = b.door_cell(), items = dropped}])
 	events.append([&"BuildingDemolished", {building_id = b.id}])

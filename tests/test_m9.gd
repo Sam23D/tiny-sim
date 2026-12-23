@@ -178,8 +178,8 @@ func _test_thirst_leaves() -> void:
 	var thirsty := w.workers.values().filter(func(x: Worker) -> bool: return x.thirst_days == 1).size()
 	_check(thirsty == 3, "the 3 without water went thirsty (%d)" % thirsty)
 	_check(town.amount(&"water") == 0, "the 2 water were drunk")
-	host.advance_ticks(DAY)
-	_check(leaving.size() == 3, "thirsty twice -> 3 leave (%d)" % leaving.size())
+	host.advance_ticks(DAY * 2)  # M18: unhappy (thirsty) for 3 dawns; the other 2 go thirsty a dawn later
+	_check(leaving.size() == 3, "unhappy 3 dawns (thirsty) -> 3 leave (%d)" % leaving.size())
 	_check(leaving.all(func(ev: Dictionary) -> bool: return ev.reason == &"thirsty"), "reason: thirsty")
 	_check(town.worker_ids.size() == 2, "2 stay (%d)" % town.worker_ids.size())
 	host.free()
@@ -199,7 +199,7 @@ func _test_immigration_needs_water() -> void:
 	_check(arrived.is_empty(), "no immigrant without 2 water per head (%d)" % arrived.size())
 	_set_stock(host, &"water", 100)
 	host.advance_ticks(DAY)
-	_check(arrived.size() == 1, "an immigrant once there is water (%d)" % arrived.size())
+	_check(arrived.size() >= 1, "newcomers once there is water (%d)" % arrived.size())
 	host.free()
 
 

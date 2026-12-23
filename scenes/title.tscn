@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" path="res://ui/title_menu.tscn" id="31_menu"]
 
 [ext_resource type="Script" path="res://view/storage_view.gd" id="40_storage"]
+[ext_resource type="Script" path="res://view/house_view.gd" id="41_house"]
 [node name="Title" type="Node2D"]
 script = ExtResource("1_title")
 
@@ -84,6 +85,10 @@ tile_set = ExtResource("4_tiles")
 
 [node name="Canopy" type="TileMapLayer" parent="WorldView"]
 tile_set = ExtResource("4_tiles")
+
+[node name="Houses" type="Node2D" parent="WorldView" node_paths=PackedStringArray("host")]
+script = ExtResource("41_house")
+host = NodePath("../../LocalHost")
 
 [node name="DayNight" type="CanvasModulate" parent="." node_paths=PackedStringArray("host")]
 script = ExtResource("15_daynight")

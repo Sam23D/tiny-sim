@@ -73,7 +73,7 @@ func _step_id(town: Town) -> StringName:
 func _test_steps_data() -> void:
 	Defs.ensure_loaded()
 	var steps: Array = GoalSystem.STEPS
-	_check(steps.size() == 12, "12 steps (%d)" % steps.size())
+	_check(steps.size() == 13, "13 steps (%d)" % steps.size())
 	var ids := {}
 	for s: Dictionary in steps:
 		ids[s.id] = true
@@ -83,10 +83,10 @@ func _test_steps_data() -> void:
 	_check(ids.size() == steps.size(), "step ids unique")
 	var order: Array = steps.map(func(s: Dictionary) -> StringName: return s.get("def", s.kind))
 	_check(order == [&"woodcutter", &"well", &"house", &"forager", &"house", &"quarry", &"storage_squares", &"farmhouse",
-		&"harvested", &"chicken_coop", &"house", &"population"], "step order (%s)" % [order])
+		&"house_mood", &"harvested", &"chicken_coop", &"house", &"population"], "step order (%s)" % [order])
 	var last: Dictionary = steps.back()
 	_check(last.kind == &"population" and last.target == 20, "last step: 20 villagers")
-	_check(steps[4].target == 3 and steps[10].target == 6, "house steps count 3 then 6 houses in total")
+	_check(steps[4].target == 3 and steps[GoalSystem.index_of(&"S_houses6")].target == 6, "house steps count 3 then 6 houses in total")
 
 
 # --- sim ---
@@ -140,20 +140,20 @@ func _test_harvest_and_population() -> void:
 	var w := host.world
 	var town := w.first_town()
 	var founded := _count(host, &"TownFounded")
-	town.goal_step = 8  # fixture: at "Harvest 6 fields"
-	_check(_step_id(town) == &"S_harvest", "step 9 is the harvest")
+	town.goal_step = GoalSystem.index_of(&"S_harvest")  # fixture: at "Harvest 6 fields"
+	_check(_step_id(town) == &"S_harvest", "the harvest step")
 	for i in 6:
 		town.harvested_cells[Vector2i(i, 0)] = true  # fixture
 	host.advance_ticks(1)
-	_check(town.goal_step == 9, "6 harvested fields complete it")
-	town.goal_step = 11  # fixture: final step
+	_check(town.goal_step == GoalSystem.index_of(&"S_harvest") + 1, "6 harvested fields complete it")
+	town.goal_step = GoalSystem.index_of(&"S_pop20")  # fixture: final step
 	_check(GoalSystem.progress(w, town, GoalSystem.current(town)) == 5, "population progress 5/20")
 	_cmd(host, {type = &"DebugSpawnWorkers", count = 14})
 	host.advance_ticks(1)
 	_check(not town.founded and founded.is_empty(), "19 villagers: not yet")
 	_cmd(host, {type = &"DebugSpawnWorkers", count = 1})
 	host.advance_ticks(1)
-	_check(town.founded and founded.size() == 1 and town.goal_step == 12, "20 villagers found the hamlet")
+	_check(town.founded and founded.size() == 1 and town.goal_step == GoalSystem.STEPS.size(), "20 villagers found the hamlet")
 	_check(GoalSystem.current(town).is_empty(), "no current step once founded")
 	host.advance_ticks(5)
 	_check(founded.size() == 1, "TownFounded only once")
@@ -214,7 +214,7 @@ func _test_panel() -> void:
 	var worker: Label = panel.get_node("%Worker")
 	var base: TileMapLayer = panel.get_node("%PreviewBase")
 	_check(panel.find_children("*", "Button", true, false).is_empty(), "no Build button")
-	_check(title.text == "Build a Woodcutter" and count.text == "Step 1 of 12", "step 1 shown (%s, %s)" % [title.text, count.text])
+	_check(title.text == "Build a Woodcutter" and count.text == "Step 1 of %d" % GoalSystem.STEPS.size(), "step 1 shown (%s, %s)" % [title.text, count.text])
 	_check(where.text == "Press B, Gathering tab, Woodcutter's Lodge.", "says where to find it (%s)" % where.text)
 	_check(built.text == "Built 0/1" and worker.text == "Worker 0/1", "checklist (%s / %s)" % [built.text, worker.text])
 	_check(base.get_used_cells().size() == 9, "the woodcutter's 3x3 stamp is drawn (%d cells)" % base.get_used_cells().size())
@@ -241,7 +241,7 @@ func _test_panel() -> void:
 	host.advance_ticks(1)
 	await _frames(2)
 	_check(panel.flashing() and title.theme_type_variation == &"LabelGood", "a finished step flashes green")
-	_check(title.text == "Dig a Well" and count.text == "Step 2 of 12", "step 2 slides in (%s)" % title.text)
+	_check(title.text == "Dig a Well" and count.text == "Step 2 of %d" % GoalSystem.STEPS.size(), "step 2 slides in (%s)" % title.text)
 	_check(where.text == "Press B, Water tab, Well.", "well: Water tab (%s)" % where.text)
 	history = panel.get_node("%History").get_children().filter(func(l: Label) -> bool: return l.text != "")
 	_check(history.size() == 1 and (history[0] as Label).text == "Build a Woodcutter", "step 1 ticked above")
@@ -254,7 +254,7 @@ func _test_panel() -> void:
 	host.advance_ticks(0)
 	await _frames(2)
 	_check(worker.text == "" and where.text == "Press B, Housing tab, House.", "houses: no worker line (%s)" % where.text)
-	town.goal_step = 8
+	town.goal_step = GoalSystem.index_of(&"S_harvest")
 	host.submit({type = &"DebugGrant", items = {&"berries": 1}})
 	host.advance_ticks(0)
 	await _frames(2)
@@ -279,7 +279,7 @@ func _test_panel() -> void:
 			drift.append("%d no picture" % i)
 	_check(panel.size.y <= 132, "short enough to clear the storage list (%d)" % panel.size.y)
 	_check(drift.is_empty(), "panel keeps its size and place through all steps (%s, %s)" % [size0, drift])
-	_check(title.text == "Hamlet founded" and count.text == "All 12 steps done", "founded state (%s)" % title.text)
+	_check(title.text == "Hamlet founded" and count.text == "All %d steps done" % GoalSystem.STEPS.size(), "founded state (%s)" % title.text)
 	var bpanel: Control = ui.get_node("BuildingPanel")
 	tools.select(town.hub_id)
 	await _frames(3)

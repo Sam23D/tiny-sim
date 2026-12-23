@@ -19,6 +19,7 @@ var _dirty := false
 @onready var _goods: Label = %Goods
 @onready var _storage_list: StorageList = %StorageList
 @onready var _crops: HBoxContainer = %Crops
+@onready var _needs: GridContainer = %Needs  # house needs (M18), 2 columns: icon tinted green/red per need
 var _crop_buttons := {}  # crop id -> Button (M17)
 @onready var _remove: Button = %Remove
 
@@ -32,6 +33,68 @@ func _ready() -> void:
 	_remove.pressed.connect(_on_remove)
 	MenuChrome.add_close_button(_title, func() -> void: tools.select(-1))
 	_build_crop_buttons()
+	_build_need_chips()
+
+
+## Icon tints for the house needs row: met (green) or missing (red).
+const NEED_MET := Color(0.55, 1.0, 0.45)
+const NEED_MISSING := Color(1.0, 0.4, 0.35)
+
+
+## One chip per house need: Water, Food, Heat, Variety ([icon] label). Children: Icon, Label.
+func _build_need_chips() -> void:
+	for n: Dictionary in need_states(null):
+		var box := HBoxContainer.new()
+		box.name = "Need_" + String(n.id)
+		box.add_theme_constant_override(&"separation", 1)
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.mouse_filter = Control.MOUSE_FILTER_PASS
+		var icon := TextureRect.new()
+		icon.name = "Icon"
+		icon.texture = ItemIcons.texture(n.icon)
+		icon.custom_minimum_size = Vector2(ItemIcons.TILE, ItemIcons.TILE)
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(icon)
+		var label := Label.new()
+		label.name = "Label"
+		label.text = n.label
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(label)
+		_needs.add_child(box)
+
+
+## A house's needs (M18), in row order: {id, icon, label, met, tip}. `b` null gives the layout.
+static func need_states(b: Building) -> Array[Dictionary]:
+	var pantry: Dictionary = b.pantry if b != null else {}
+	var wood := int(pantry.get(HouseNeeds.FUEL, 0))
+	var heat := b != null and (b.heat_nights > 0 or wood > 0)
+	var kinds := HouseNeeds.kinds(pantry).size()
+	var out: Array[Dictionary] = [
+		{id = &"water", icon = HouseNeeds.WATER, label = "Water", met = int(pantry.get(HouseNeeds.WATER, 0)) > 0,
+			tip = "Water at home: residents drink from the pantry first (thirsty -50)"},
+		{id = &"food", icon = &"carrot", label = "Food", met = HouseNeeds.food_in(pantry) > 0,
+			tip = "Food at home: residents eat from the pantry first"},
+		{id = &"heat", icon = HouseNeeds.FUEL, label = "Heat", met = heat,
+			tip = "Wood at home: 1 wood heats the house 2 nights (warm +10, cold -10)"},
+		{id = &"variety", icon = &"corn", label = "Variety", met = kinds >= 2,
+			tip = "2+ food kinds at home: +10 mood per extra kind, up to +30"},
+	]
+	return out
+
+
+## Tints the needs row for `b`; the heat and variety lines ride in their tooltips.
+func _show_needs(b: Building) -> void:
+	var lines := house_lines(b).split("\n")
+	var extra := {&"water": "Water %d/%d" % [int(b.pantry.get(HouseNeeds.WATER, 0)), HouseNeeds.WATER_CAP],
+		&"heat": lines[0], &"variety": lines[1]}
+	for n: Dictionary in need_states(b):
+		var box := _needs.get_node("Need_" + String(n.id)) as HBoxContainer
+		(box.get_node("Icon") as TextureRect).modulate = NEED_MET if n.met else NEED_MISSING  # icon tint
+		(box.get_node("Label") as Label).theme_type_variation = &"LabelGood" if n.met else &"LabelWarn"
+		box.tooltip_text = ("Has: " if n.met else "Missing: ") + String(n.tip)
+		if extra.has(n.id):
+			box.tooltip_text = String(extra[n.id]) + "\n" + box.tooltip_text
 
 
 ## One toggle button per crop (its harvested icon); pressing one sets the Farmhouse's crop.
@@ -79,6 +142,9 @@ func _refresh() -> void:
 		_status.text = RanchSystem.status(world, b)
 	elif workplace != null:
 		_status.text = "Working" if JobSystem.has_work(world, b) else "Nothing to do"
+	elif HouseNeeds.is_house(b):
+		var mood := HouseNeeds.house_mood(world, b)
+		_status.text = "Empty house" if mood < 0 else "Mood %d" % mood
 	elif b.id == (world.towns[b.town_id] as Town).hub_id:
 		_status.text = "Night shelter for the homeless (%d tonight)" % (world.towns[b.town_id] as Town).homeless_count(world)
 	else:
@@ -116,6 +182,13 @@ func _refresh() -> void:
 		goods = pen_lines(b)
 		if b.animals > 0 and b.trough < RanchSystem.daily_need(b):
 			_goods.theme_type_variation = &"LabelWarn"  # tomorrow's dawn falls short
+	_needs.visible = HouseNeeds.is_house(b) and not b.residents.is_empty()
+	if _needs.visible:
+		_show_needs(b)
+	if HouseNeeds.is_house(b):
+		goods = "" if _needs.visible else house_lines(b)  # with residents, the needs row says it
+		_storage_list.visible = true
+		_storage_list.show_goods(world, b.town_id, b.pantry, HouseNeeds.FOOD_CAP + HouseNeeds.WOOD_CAP + HouseNeeds.WATER_CAP)
 	_goods.text = goods
 	_goods.visible = goods != ""
 
@@ -129,6 +202,7 @@ func _show_square(world: WorldState, sq: StorageSquare) -> void:
 	_status.text = square_line(sq)
 	_status.visible = true
 	_slots.visible = false
+	_needs.visible = false
 	_people.visible = false
 	_goods.visible = false
 	_crops.visible = false
@@ -148,6 +222,21 @@ static func square_line(sq: StorageSquare) -> String:
 	if sq.qty == 0:
 		return "This square: empty"
 	return "This square: %s %d/%d" % [Defs.item(sq.item).display_name, sq.qty, StorageSquare.CAP]
+
+
+## A house's heat and variety (M18): "Warm: wood for 1 more night\nFood kinds 3: carrot, corn, egg".
+static func house_lines(b: Building) -> String:
+	var wood := int(b.pantry.get(HouseNeeds.FUEL, 0))
+	var nights := b.heat_nights + wood * HouseNeeds.NIGHTS_PER_WOOD
+	var heat := "Cold: no wood" if nights == 0 else "Wood for %d night%s" % [nights, "" if nights == 1 else "s"]
+	if not b.warm:
+		heat = "Cold last night" + ("" if nights == 0 else ", wood now")
+	var kinds := HouseNeeds.kinds(b.pantry)
+	var names := PackedStringArray()
+	for item in kinds:
+		names.append(Defs.item(item).display_name.to_lower())
+	var variety := "No food at home" if kinds.is_empty() else "Food kinds %d: %s" % [kinds.size(), ", ".join(names)]
+	return heat + "\n" + variety
 
 
 ## "Chickens 4/6 (next in 1 day)\nTrough 7/12 water\nEggs waiting 3/12".

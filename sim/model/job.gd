@@ -16,8 +16,9 @@ extends RefCounted
 ## PAVE:    [TO_PICKUP (storage, stone roads)] -> TO_TARGET (the walkway cell) -> WORKING -> (laid)
 ## TEND:    fill (item water): TO_PICKUP (storage) -> TO_TARGET (pen gate front) -> (trough filled)
 ##          collect (item = product): TO_TARGET (gate front) -> WORKING -> (collected) -> TO_STORAGE
+## SHOP:    TO_PICKUP (storage) -> (withdraw) -> TO_TARGET (home door) -> (pantry stocked)   (M18)
 
-enum Kind { GATHER, DELIVER, WANDER, CLEAR, SUPPLY, BUILD, FARM, HAUL, SLEEP, LEAVE, CRAFT, PAVE, TEND }
+enum Kind { GATHER, DELIVER, WANDER, CLEAR, SUPPLY, BUILD, FARM, HAUL, SLEEP, LEAVE, CRAFT, PAVE, TEND, SHOP }
 enum Phase { TO_TARGET, WORKING, TO_STORAGE, TO_PICKUP }
 const NO_CELL := Vector2i(-1, -1)
 

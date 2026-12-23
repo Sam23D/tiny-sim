@@ -109,6 +109,8 @@ func apply(ev: Dictionary) -> void:
 			w.job = Job.from_event(ev)
 			_set_path(w, ev.path)
 			_reserve(w)
+			if w.job.kind == Job.Kind.SHOP:
+				w.shop_day = day
 		&"JobPhaseChanged":
 			var w: Worker = workers[ev.worker_id]
 			w.job.phase = ev.phase
@@ -294,7 +296,10 @@ func apply(ev: Dictionary) -> void:
 		# Day loop. WorkerAte/WorkerHungry are the daily tally: they also count homeless days.
 		&"WorkerAte":
 			var w: Worker = workers[ev.worker_id]
-			_square_add(ev.cell, ev.item, -1)
+			if ev.has("building_id"):  # M18: from the home pantry
+				_add_to((buildings[ev.building_id] as Building).pantry, ev.item, -1)
+			else:
+				_square_add(ev.cell, ev.item, -1)
 			w.hunger_days = 0
 			_tally_home(w)
 			towns[w.town_id].recompute(self)
@@ -304,11 +309,34 @@ func apply(ev: Dictionary) -> void:
 			_tally_home(w)
 		&"WorkerDrank":
 			var w: Worker = workers[ev.worker_id]
-			_square_add(ev.cell, ev.item, -1)
+			if ev.has("building_id"):  # M18: from the home pantry
+				_add_to((buildings[ev.building_id] as Building).pantry, ev.item, -1)
+			else:
+				_square_add(ev.cell, ev.item, -1)
 			w.thirst_days = 0
 			towns[w.town_id].recompute(self)
 		&"WorkerThirsty":
 			(workers[ev.worker_id] as Worker).thirst_days += 1
+		# House needs (M18)
+		&"PantryStocked":
+			var w: Worker = workers[ev.worker_id]
+			_add_to((buildings[ev.building_id] as Building).pantry, ev.item, ev.qty)
+			_take_carry(w, ev.qty)
+		&"HouseHeated":
+			var b: Building = buildings[ev.building_id]
+			if ev.burned > 0:
+				_add_to(b.pantry, HouseNeeds.FUEL, -ev.burned)
+				b.heat_nights = HouseNeeds.NIGHTS_PER_WOOD * ev.burned - 1
+			else:
+				b.heat_nights -= 1
+			b.warm = true
+		&"HouseCold":
+			(buildings[ev.building_id] as Building).warm = false
+		&"WorkerMood":
+			var w: Worker = workers[ev.worker_id]
+			w.mood = ev.mood
+			w.mood_parts = ev.parts
+			w.low_mood_days = ev.low_days
 		&"WorkerLeaving":
 			var w: Worker = workers[ev.worker_id]
 			w.leaving = true

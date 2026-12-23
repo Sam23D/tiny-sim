@@ -63,6 +63,7 @@ func _count(host: LocalHost, type: StringName) -> Array:
 
 
 func _test_night() -> void:
+	HouseNeeds.enabled = false  # sleeping only: no trips home for food or wood (M18)
 	var host := _host(1)
 	var w := host.world
 	var reserved := {}
@@ -86,6 +87,7 @@ func _test_night() -> void:
 	host.advance_ticks(DAY - w.time_of_day() + SleepSystem.WAKE_SPREAD + 1)
 	var sleeping := w.workers.values().filter(func(x: Worker) -> bool: return x.job != null and x.job.kind == Job.Kind.SLEEP).size()
 	_check(sleeping == 0, "everyone up after dawn (%d)" % sleeping)
+	HouseNeeds.enabled = true
 	host.free()
 
 
@@ -104,7 +106,9 @@ func _test_eating() -> void:
 	host.free()
 
 
+## M18: hunger makes a villager unhappy (mood 20 in a house); 3 unhappy dawns and they leave.
 func _test_hunger_leaves() -> void:
+	HouseNeeds.enabled = false  # the yard feeds everyone; no pantry keeps carrots back
 	var host := _host(3)
 	var w := host.world
 	var town := w.first_town()
@@ -129,7 +133,9 @@ func _test_hunger_leaves() -> void:
 	var hungry := w.workers.values().filter(func(x: Worker) -> bool: return x.hunger_days == 1).size()
 	_check(hungry == 2, "the 2 workers without food went hungry (%d)" % hungry)
 	host.advance_ticks(DAY)
-	_check(leaving.size() >= 2, "hungry twice -> leaving (%d)" % leaving.size())
+	_check(leaving.is_empty(), "hungry twice: unhappy but still here (%d)" % leaving.size())
+	host.advance_ticks(DAY)
+	_check(leaving.size() >= 2, "unhappy 3 dawns (hungry) -> leaving (%d)" % leaving.size())
 	_check(leaving.all(func(ev: Dictionary) -> bool: return ev.reason == &"hungry"), "reason: hungry")
 	_check(town.worker_ids.size() == 5 - leaving.size(), "leavers are out of the town at once")
 	host.advance_ticks(DAY / 2)
@@ -137,6 +143,7 @@ func _test_hunger_leaves() -> void:
 	for b: Building in w.buildings.values():
 		for wid in b.residents + b.workers:
 			_check(w.workers.has(wid), "no building keeps a departed worker")
+	HouseNeeds.enabled = true
 	host.free()
 
 
@@ -171,9 +178,10 @@ func _test_immigration() -> void:
 	_set_stock(host, &"water", 60)  # immigrants also need 2 water per head (M9)
 	var arrived := _count(host, &"WorkerArrived")
 	host.advance_ticks(DAY)
-	_check(arrived.size() == 1, "one immigrant per day (%d)" % arrived.size())
+	var band := HouseNeeds.arrivals_today(w, town)  # by the town mood at dawn (M18)
+	_check(arrived.size() == band and band >= 1, "newcomers by mood band: %d (band %d, mood %.0f)" % [arrived.size(), band, HouseNeeds.town_mood(w, town)])
 	host.advance_ticks(1)
-	_check(town.homeless_count(w) == 0, "the immigrant got a bed")
+	_check(town.homeless_count(w) == 0, "the newcomers got beds")
 	host.advance_ticks(DAY * 3)
 	_check(town.worker_ids.size() == 8, "fills the 8 beds, then stops (%d)" % town.worker_ids.size())
 	_set_stock(host, &"berries", 3)
@@ -183,7 +191,8 @@ func _test_immigration() -> void:
 	host.free()
 
 
-## Exit criterion: a reasonable player reaches 20 villagers (the last goal step) on day 16-24.
+## Exit criterion: a reasonable player reaches 20 villagers (the last goal step) on day 12-24
+## (16-24 before M18; happy towns now get up to 3 newcomers a day).
 func _test_scripted_win() -> void:
 	# SEEDS=1,2,3 TRACE=1 runs more maps with the per-day and per-step log (the goal-steps probe).
 	var seeds: Array = Array(OS.get_environment("SEEDS").split(",")).map(func(s: String) -> int: return int(s)) \
@@ -192,7 +201,7 @@ func _test_scripted_win() -> void:
 		var result := _play_to_win(map_seed, 30)
 		var day: int = result.day
 		_check(result.founded, "seed %d: town founded (day %d, step %s)" % [map_seed, day, result.goals])
-		_check(day >= 16 and day <= 24, "seed %d: win on day %d, target 16-24 (20 villagers, M13)" % [map_seed, day])
+		_check(day >= 12 and day <= 24, "seed %d: win on day %d, target 12-24 (20 villagers; 1-3 newcomers a day since M18)" % [map_seed, day])
 		print("  scripted win seed %d: day %d (%s)" % [map_seed, day, result.log])
 
 

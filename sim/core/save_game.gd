@@ -6,7 +6,7 @@ class_name SaveGame
 ## 2 (M10) adds walkways; 3 (M11) adds pen state on buildings; 4 (M13) replaces the goal
 ## set with goal_step; 5 (M14) adds idle_reported on buildings; 6 (M16) moves goods from
 ## buildings to storage squares. Older saves still load (see _migrate_storage).
-const VERSION := 7
+const VERSION := 8
 const OLDEST := 1
 ## Door of the retired 3x6 storehouse, for its refund pile when migrating pre-M16 saves.
 const STOREHOUSE_DOOR := Vector2i(1, 5)
@@ -23,12 +23,14 @@ static func capture(world: WorldState, last_event_id: int) -> Dictionary:
 		buildings.append({id = b.id, def = b.def_id, town_id = b.town_id, cell = _v(b.cell),
 			complete = b.is_complete(), workers = b.workers, residents = b.residents,
 			delivered = _bag(b.delivered), work_done = b.work_done,
-			animals = b.animals, trough = b.trough, produce = b.produce, dry_days = b.dry_days, breed_days = b.breed_days, idle_reported = b.idle_reported, crop = b.crop})
+			animals = b.animals, trough = b.trough, produce = b.produce, dry_days = b.dry_days, breed_days = b.breed_days, idle_reported = b.idle_reported, crop = b.crop,
+			pantry = _bag(b.pantry), heat_nights = b.heat_nights, warm = b.warm})
 	var workers := []
 	for w: Worker in world.workers.values():
 		workers.append({id = w.id, town_id = w.town_id, name = w.name, tint = w.tint.to_html(), cell = _v(w.cell),
 			assignment = w.assignment, home = w.home, carry_item = w.carry_item, carry_qty = w.carry_qty,
-			hunger_days = w.hunger_days, thirst_days = w.thirst_days, homeless_days = w.homeless_days, leaving = w.leaving})
+			hunger_days = w.hunger_days, thirst_days = w.thirst_days, homeless_days = w.homeless_days, leaving = w.leaving,
+			mood = w.mood, mood_parts = w.mood_parts, low_mood_days = w.low_mood_days, shop_day = w.shop_day})
 	var nodes := []
 	for n: ResourceNode in world.nodes.values():
 		nodes.append({id = n.id, def = n.def_id, cell = _v(n.cell), stage = n.stage, stage_day = n.stage_day})
@@ -99,6 +101,9 @@ static func restore(data: Dictionary) -> WorldState:
 		b.breed_days = int(d.get("breed_days", 0))
 		b.idle_reported = bool(d.get("idle_reported", false))
 		b.crop = StringName(d.get("crop", ""))  # v7 (M17)
+		b.pantry = _unbag(d.get("pantry", {}))  # v8 (M18): older houses start empty and warm
+		b.heat_nights = int(d.get("heat_nights", 0))
+		b.warm = bool(d.get("warm", true))
 		world.buildings[b.id] = b
 	for d: Dictionary in data.workers:
 		var w := Worker.new(int(d.id), int(d.town_id), d.name, Color.html(d.tint), _cell(d.cell))
@@ -110,6 +115,14 @@ static func restore(data: Dictionary) -> WorldState:
 		w.thirst_days = int(d.get("thirst_days", 0))  # saves before M9 have no thirst
 		w.homeless_days = int(d.homeless_days)
 		w.leaving = d.leaving
+		# v8 (M18): mood. Older saves keep each villager's countdown: the longest of the old
+		# hungry/thirsty/homeless streaks becomes the low-mood streak.
+		w.mood = int(d.get("mood", HouseNeeds.START_MOOD))
+		w.mood_parts = []
+		for p in d.get("mood_parts", []):
+			w.mood_parts.append([StringName(p[0]), int(p[1])])
+		w.low_mood_days = int(d.get("low_mood_days", maxi(w.hunger_days, maxi(w.thirst_days, w.homeless_days))))
+		w.shop_day = int(d.get("shop_day", -1))
 		world.workers[w.id] = w
 	for d: Dictionary in data.nodes:
 		var n := ResourceNode.new(int(d.id), StringName(d.def), _cell(d.cell), int(d.stage), int(d.stage_day))
@@ -134,6 +147,8 @@ static func restore(data: Dictionary) -> WorldState:
 	if version < 6 and not data.has("storage"):
 		_migrate_storage(world, data, retired)
 	for t: Town in world.towns.values():
+		if version < 8 and t.goal_step > GoalSystem.index_of(&"S_farmhouse"):  # M18 added S_happy after it
+			t.goal_step += 1
 		if t.goal_step < 0:  # pre-M13: founded stays founded, else the first step not met yet
 			t.goal_step = GoalSystem.STEPS.size() if t.founded else GoalSystem.first_unmet(world, t)
 	return world

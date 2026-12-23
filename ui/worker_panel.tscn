@@ -38,3 +38,7 @@ unique_name_in_owner = true
 
 [node name="Needs" type="Label" parent="Box"]
 unique_name_in_owner = true
+
+[node name="Mood" type="Label" parent="Box"]
+unique_name_in_owner = true
+autowrap_mode = 3

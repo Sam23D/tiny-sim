@@ -23,6 +23,13 @@ var hunger_days: int = 0
 ## Dawns in a row without water.
 var thirst_days: int = 0
 var homeless_days: int = 0
+## Mood (M18, set at dawn): 0-100, the parts behind it ([[part, points]]) and dawns in a row
+## below HouseNeeds.LEAVE_BELOW. Saved.
+var mood: int = HouseNeeds.START_MOOD
+var mood_parts: Array = []
+var low_mood_days: int = 0
+## Day of the last trip to fetch food or wood for home (one a night). Saved.
+var shop_day: int = -1
 ## Set by WorkerLeaving: no longer in the town, walking off the map.
 var leaving: bool = false
 ## Movement (M10): points left after the last step, and the tick of that step. A new path
@@ -42,7 +49,8 @@ func _init(worker_id: int, owner_town: int, worker_name: String, worker_tint: Co
 
 ## Ticks this worker needs for `base` work ticks at a workplace of `speed`.
 func work_ticks(base: int, speed: float) -> int:
-	return ceili(base / speed * (HOMELESS_SLOWDOWN if home < 0 else 1.0))
+	return ceili(base / speed * (HOMELESS_SLOWDOWN if home < 0 else 1.0) \
+		* (HouseNeeds.BONUS_SPEED if mood >= HouseNeeds.BONUS_AT else 1.0))
 
 
 func is_idle() -> bool:

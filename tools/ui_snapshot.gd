@@ -3,7 +3,7 @@ extends SceneTree
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
 ## toasts), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
-## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage + storage_tool (yard panel, Y tool), goals / goals_coop / goals_founded (goal steps), tips (rule tips), title / title_load (title screen),
+## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage + storage_tool (yard panel, Y tool), crops (farmhouse panel, M17), houses + houses_bare (night smoke, house panel needs row green/red, M18), goals / goals_coop / goals_founded (goal steps), tips (rule tips), title / title_load (title screen),
 ## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
 
@@ -186,6 +186,45 @@ func _run() -> void:
 		await _frames(4)
 		await _shot(out, "crops")
 		cam2.position = keep2
+		tools.select(-1)
+
+	# House needs (M18): a stocked, warm house at night (smoke) beside a bare one, each one's panel.
+	host.submit({type = &"DebugSpawnWorkers", count = 6})  # residents for both houses
+	host.advance_ticks(0)
+	var hid := w.peek_id()
+	host.submit({type = &"DebugPlaceBuilding", def_id = &"house", cell = DevSpawner.best_spot(w, &"house", {})})
+	host.advance_ticks(0)
+	var bare_id := w.peek_id()
+	host.submit({type = &"DebugPlaceBuilding", def_id = &"house", cell = DevSpawner.best_spot(w, &"house", {})})
+	host.advance_ticks(1)
+	var home: Building = w.buildings.get(hid)
+	var bare: Building = w.buildings.get(bare_id)
+	if home != null and bare != null:
+		var keep_speed := w.speed
+		HouseNeeds.enabled = false  # keep the fixture pantries as set while time passes
+		host.advance_ticks((w.night_start() - w.time_of_day() + w.ticks_per_day) % w.ticks_per_day + 20)
+		HouseNeeds.enabled = true
+		w.speed = keep_speed
+		home.pantry = {&"carrot": 3, &"corn": 2, &"egg": 2, &"wood": 2, &"water": 3}
+		home.heat_nights = 1
+		bare.pantry = {}
+		bare.heat_nights = 0
+		for wid in home.residents:
+			var r: Worker = w.workers[wid]
+			r.mood = 90
+			r.mood_parts = [[&"fed", 10], [&"home", 10], [&"warm", 10], [&"variety", 20]]
+		host.submit({type = &"DebugGrant", items = {&"wood": 1}})
+		host.advance_ticks(0)
+		tools.select(hid)
+		var cam3: Camera2D = main.get_node("Camera")
+		var keep3 := cam3.position
+		cam3.position = Vector2((home.cell + bare.cell) * 8) + Vector2(24, 24)
+		await _frames(20)
+		await _shot(out, "houses")
+		tools.select(bare_id)  # the bare house: needs row all red
+		await _frames(4)
+		await _shot(out, "houses_bare")
+		cam3.position = keep3
 		tools.select(-1)
 
 	# Rule tips (M14): two first-time tips and a short line.

@@ -75,6 +75,11 @@ func _place(host: LocalHost, def_id: StringName) -> Building:
 ## cleared just before it completes, so only its own line remains.
 func _build(host: LocalHost, def_id: StringName, toasts: Toasts = null) -> void:
 	var w := host.world
+	var town := w.first_town()
+	for ring in range(1, 4):  # room for the grant even when the fixtures filled the yard
+		if Storage.room_for(w, town.id, &"wood") >= 40 and Storage.room_for(w, town.id, &"stone") >= 20:
+			break
+		_cmd(host, {type = &"PaintStorage", cells = SaveGame._ring_around_yard(w, town.id, ring)})
 	host.submit({type = &"DebugGrant", items = {&"wood": 40, &"stone": 20}})
 	var spot: Variant = DevSpawner.best_spot(w, def_id, {})
 	var id := _cmd(host, {type = &"PlaceBuilding", def_id = def_id, cell = spot})
@@ -120,7 +125,7 @@ func _test_arrival_reports() -> void:
 	_check(skipped.size() == 3 and skipped[2].reason == &"water" and skipped[2].have == 0, "no water: reason water (%s)" % [skipped[2] if skipped.size() > 2 else null])
 	_set_stock(host, &"water", 100)
 	_to_dawn(host)
-	_check(arrived.size() == 1 and skipped.size() == 3, "all met: an arrival, no report")
+	_check(arrived.size() >= 1 and skipped.size() == 3, "all met: newcomers (1-3 by mood, M18), no report")
 	_check(DaySystem.arrival_block(w, town).is_empty() or DaySystem.arrival_block(w, town).reason == &"no_bed", "arrival_block matches the dawn check")
 	host.free()
 
@@ -201,7 +206,7 @@ func _test_tips() -> void:
 	_to_dawn(host)
 	await _frames(2)
 	_check(toasts.texts().has("Nobody moved in: no free bed"), "dawn: nobody moved in (%s)" % [toasts.texts()])
-	var camp_line := "%d slept in the camp: no bed" % pop
+	var camp_line := "%d slept in the cold camp: no bed" % pop
 	_check(toasts.texts().has(camp_line), "dawn: %s (%s)" % [camp_line, toasts.texts()])
 	var tips := toasts.texts().filter(func(t: String) -> bool: return toasts.tip_of(t) != "")
 	_check(tips.size() <= Toasts.MAX_TIPS, "at most %d tips at once (%s)" % [Toasts.MAX_TIPS, tips])
@@ -218,6 +223,8 @@ func _test_tips() -> void:
 	_place(host, &"house")
 	_place(host, &"house")
 	host.advance_ticks(1)
+	for wid in town.worker_ids:
+		(w.workers[wid] as Worker).low_mood_days = 0  # fixture: the camp nights are behind them (M18)
 	_set_stock(host, &"water", 0)
 	toasts.clear()
 	_to_dawn(host)
@@ -230,6 +237,8 @@ func _test_tips() -> void:
 	# No message before the event: no food all day, nothing until dawn.
 	_set_stock(host, &"water", 200)
 	_set_stock(host, &"berries", 0)
+	for b: Building in w.buildings.values():
+		b.pantry.clear()  # fixture: no food at home either (M18)
 	toasts.clear()
 	host.advance_ticks(w.ticks_per_day - w.time_of_day() - 1)
 	await _frames(2)
@@ -238,12 +247,12 @@ func _test_tips() -> void:
 	await _frames(2)
 	var hungry := "%d went hungry: no food left" % town.worker_ids.size()
 	_check(toasts.texts().has(hungry) and toasts.tip_of(hungry) == RuleTips.TIPS[&"food"], "dawn: %s with the food tip (%s)" % [hungry, toasts.texts()])
-	# Next dawn: they leave hungry; the food tip was seen, so short.
+	# Next dawn: the third unhappy one (thirsty, hungry, hungry): they leave; the food tip was seen, so short.
 	toasts.clear()
 	_to_dawn(host)
 	await _frames(2)
-	var left := toasts.texts().filter(func(t: String) -> bool: return t.ends_with("left: hungry 2 days"))
-	_check(left.size() == 1 and toasts.tip_of(left[0]) == "", "second hungry dawn: they leave, short line (%s)" % [toasts.texts()])
+	var left := toasts.texts().filter(func(t: String) -> bool: return t.ends_with("left: unhappy, hungry"))
+	_check(left.size() == 1 and toasts.tip_of(left[0]) == "", "third unhappy dawn: they leave hungry, short line (%s)" % [toasts.texts()])
 
 	# Buildings: a workplace without a worker (auto-fill off) says so.
 	_set_stock(host, &"berries", 200)

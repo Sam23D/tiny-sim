@@ -29,6 +29,13 @@ unique_name_in_owner = true
 theme_type_variation = &"LabelMuted"
 autowrap_mode = 3
 
+[node name="Needs" type="GridContainer" parent="Box"]
+unique_name_in_owner = true
+visible = false
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 0
+columns = 2
+
 [node name="Slots" type="HBoxContainer" parent="Box"]
 unique_name_in_owner = true
 

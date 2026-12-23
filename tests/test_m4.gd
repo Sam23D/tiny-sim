@@ -240,7 +240,7 @@ func _test_paced_departures() -> void:
 	host.event_emitted.connect(func(ev: Dictionary) -> void:
 		if ev.type == &"JobTaken" and ev.kind == Job.Kind.LEAVE:
 			per_tick[ev.tick] = per_tick.get(ev.tick, 0) + 1)
-	host.advance_ticks(DAY * 2 + 20)
+	host.advance_ticks(DAY * 3 + 20)  # M18: unhappy (hungry, thirsty, homeless) for 3 dawns
 	var total := 0
 	var peak := 0
 	for n: int in per_tick.values():

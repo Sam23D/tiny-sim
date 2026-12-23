@@ -108,16 +108,18 @@ func _test_layout() -> void:
 
 
 ## Colour modulate can't recolour dark text on cream panels, so warnings would vanish.
-## Only the alpha fade (`.modulate.a`) and plain white are allowed in ui/.
+## Only the alpha fade (`.modulate.a`) and plain white are allowed in ui/, plus icon tints on a
+## TextureRect marked `# icon tint` (M18 house needs row; its labels keep theme colours).
 func _test_no_colour_modulate() -> void:
-	var gd := RegEx.create_from_string("\\.?\\bmodulate\\s*=")
+	var gd := RegEx.create_from_string("\\.?\\b(self_)?modulate\\s*=")
 	var tscn := RegEx.create_from_string("^modulate = Color\\((?!1, 1, 1,)")
 	var hits: Array[String] = []
 	for file in _files("res://ui"):
 		var lines := FileAccess.get_file_as_string(file).split("\n")
 		for i in lines.size():
 			var line := lines[i]
-			if file.ends_with(".gd") and gd.search(line) != null and not line.contains(".modulate.a"):
+			if file.ends_with(".gd") and gd.search(line) != null and not line.contains(".modulate.a") \
+					and not (line.contains("TextureRect") and line.contains("# icon tint")):
 				hits.append("%s:%d" % [file, i + 1])
 			elif file.ends_with(".tscn") and tscn.search(line) != null:
 				hits.append("%s:%d" % [file, i + 1])

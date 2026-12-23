@@ -129,6 +129,10 @@ func _refresh() -> void:
 			_where.text = yard_where_text()
 			_set_check(_built, "Squares %d/%d" % [have, target], have >= target)
 			_set_check(_worker, "", false)
+		&"house_mood":
+			_where.text = step.hint
+			_set_check(_built, "Mood %d/%d" % [have, target], have >= target)
+			_set_check(_worker, "", false)
 		_:
 			_where.text = step.hint
 			_set_check(_built, "Villagers %d/%d" % [have, target], have >= target)
@@ -141,6 +145,8 @@ func _refresh() -> void:
 			_show_villagers()
 		elif step.kind == &"storage_squares":
 			_show_yard()
+		elif step.kind == &"house_mood":
+			_show_building(Defs.building(&"house"))
 		else:
 			_show_fields()
 

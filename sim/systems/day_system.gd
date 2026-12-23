@@ -1,12 +1,12 @@
 class_name DaySystem
-## Day rollover (spec §10): drink, pens (drink/produce/breed), eat, emigrate, immigrate,
-## growth, goals. Also walks leavers off.
+## Day rollover (spec §10): drink, pens (drink/produce/breed), eat (home pantry first), heat,
+## mood, emigrate (mood only, M18), immigrate (1-3 by town mood), growth, goals. Also walks
+## leavers off.
 
 ## Leavers given a path per tick, so a mass departure doesn't spike one tick.
 const DEPARTURES_PER_TICK := 3
-const HUNGER_LIMIT := 2
+## Dry dawns before a pen's animals start dying (M11). Villagers leave by mood since M18.
 const THIRST_LIMIT := 2
-const HOMELESS_LIMIT := 3
 const FOOD_PER_HEAD := 2
 const WATER_PER_HEAD := 2
 
@@ -17,7 +17,10 @@ static func rollover(world: WorldState, emit: Callable) -> void:
 	# Villagers drink first; pens drink only from their own troughs (M11).
 	RanchSystem.on_day(world, emit)
 	for town: Town in world.towns.values():
+		var variety := HouseNeeds.variety_snapshot(world, town)  # before anyone eats
 		_eat(world, town, emit)
+		HouseNeeds.heat(world, town, emit)
+		HouseNeeds.moods(world, town, variety, emit)
 		_emigrate(world, town, emit)
 		_immigrate(world, town, emit)
 	GrowthSystem.on_day(world, emit)
@@ -47,18 +50,32 @@ static func tick(world: WorldState, emit: Callable) -> void:
 			emit.call(&"JobTaken", {worker_id = w.id, kind = Job.Kind.LEAVE, phase = Job.Phase.TO_TARGET, path = path})
 
 
-## Each worker (id order) drinks 1 water from the smallest water stack, or goes thirsty.
+## Each worker (id order) drinks 1 water: from its home pantry (M18), else the smallest water
+## stack, or goes thirsty.
 static func _drink(world: WorldState, town: Town, emit: Callable) -> void:
 	for wid in town.worker_ids.duplicate():
+		var w: Worker = world.workers[wid]
+		var home: Building = world.buildings.get(w.home) if w.home >= 0 else null
+		if HouseNeeds.enabled and HouseNeeds.is_house(home) and int(home.pantry.get(HouseNeeds.WATER, 0)) > 0:
+			emit.call(&"WorkerDrank", {worker_id = wid, building_id = home.id, item = &"water"})
+			continue
 		if town.amount(&"water") <= 0:
 			emit.call(&"WorkerThirsty", {worker_id = wid})
 			continue
 		emit.call(&"WorkerDrank", {worker_id = wid, cell = Storage.smallest_stack(world, town.id, &"water"), item = &"water"})
 
 
-## Each worker (id order) eats 1 of the most plentiful food, from its smallest stack.
+## Each worker (id order) eats 1 food: from its home pantry (the kind it holds most, M18), else
+## the town's most plentiful food from its smallest stack.
 static func _eat(world: WorldState, town: Town, emit: Callable) -> void:
 	for wid in town.worker_ids.duplicate():
+		var w: Worker = world.workers[wid]
+		var home: Building = world.buildings.get(w.home) if w.home >= 0 else null
+		if HouseNeeds.enabled and HouseNeeds.is_house(home):
+			var meal := HouseNeeds.meal(home)
+			if meal != &"":
+				emit.call(&"WorkerAte", {worker_id = wid, building_id = home.id, item = meal})
+				continue
 		var item := _most_plentiful_food(town)
 		if item == &"":
 			emit.call(&"WorkerHungry", {worker_id = wid})
@@ -69,15 +86,9 @@ static func _eat(world: WorldState, town: Town, emit: Callable) -> void:
 static func _emigrate(world: WorldState, town: Town, emit: Callable) -> void:
 	for wid in town.worker_ids.duplicate():
 		var w: Worker = world.workers[wid]
-		var reason := &""
-		if w.hunger_days >= HUNGER_LIMIT:
-			reason = &"hungry"
-		elif w.thirst_days >= THIRST_LIMIT:
-			reason = &"thirsty"
-		elif w.homeless_days >= HOMELESS_LIMIT:
-			reason = &"homeless"
-		if reason == &"":
+		if w.low_mood_days < HouseNeeds.LEAVE_DAYS:
 			continue
+		var reason := HouseNeeds.leave_reason(w)
 		if w.job != null:
 			emit.call(&"JobEnded", {worker_id = w.id, reason = &"leaving"})
 		if w.assignment >= 0:
@@ -87,28 +98,34 @@ static func _emigrate(world: WorldState, town: Town, emit: Callable) -> void:
 		emit.call(&"WorkerLeaving", {worker_id = w.id, name = w.name, reason = reason})
 
 
-## At most one immigrant a day, when there is a free bed and food and water for two days per head.
-## When nobody comes, ArrivalSkipped says why (M14: the UI explains the rule; apply is a no-op).
+## 1-3 immigrants a day by the town's average mood (M18), each needing a free bed and food and
+## water for two days per head (newcomers included). When nobody comes, ArrivalSkipped says why
+## (M14: the UI explains the rule; apply is a no-op).
 static func _immigrate(world: WorldState, town: Town, emit: Callable) -> void:
 	if town.lost:
 		return
-	var block := arrival_block(world, town)
-	if not block.is_empty():
-		block.town_id = town.id
-		emit.call(&"ArrivalSkipped", block)
-		return
-	Population.arrive_at_camp(world, town, emit)
+	var count := HouseNeeds.arrivals_today(world, town)
+	for i in count:
+		var block := arrival_block(world, town)
+		if not block.is_empty():
+			if i == 0:
+				block.town_id = town.id
+				emit.call(&"ArrivalSkipped", block)
+			return
+		Population.arrive_at_camp(world, town, emit)
 
 
 ## What stops a newcomer right now: {reason = no_bed|food|water, have, need}, or {} if nothing.
 static func arrival_block(world: WorldState, town: Town) -> Dictionary:
 	var pop := town.worker_ids.size()
-	if town.free_beds(world) <= 0:
+	if town.free_beds(world) - town.homeless_count(world) <= 0:  # newcomers today take beds next tick
 		return {reason = &"no_bed", have = 0, need = 1}
-	if town.food() < FOOD_PER_HEAD * pop:
-		return {reason = &"food", have = town.food(), need = FOOD_PER_HEAD * pop}
-	if town.amount(&"water") < WATER_PER_HEAD * pop:
-		return {reason = &"water", have = town.amount(&"water"), need = WATER_PER_HEAD * pop}
+	var food := town.food() + HouseNeeds.pantry_food(world, town)
+	if food < FOOD_PER_HEAD * pop:
+		return {reason = &"food", have = food, need = FOOD_PER_HEAD * pop}
+	var water := HouseNeeds.town_water(world, town)
+	if water < WATER_PER_HEAD * pop:
+		return {reason = &"water", have = water, need = WATER_PER_HEAD * pop}
 	return {}
 
 

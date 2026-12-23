@@ -25,7 +25,12 @@ var dry_days: int = 0      # consecutive dawns the trough fell short
 var breed_days: int = 0    # watered dawns since the last birth
 ## Farmhouses (M17): the crop sown from now on; "" = the def's FarmComponent.crop. Saved.
 var crop: StringName = &""
-var idle_reported := false  # a gatherer with nothing in reach was reported (WorkplaceIdle, M14)
+var idle_reported := false
+## Houses (M18): food and wood kept at home, nights of heat left from the last log burned,
+## and whether last night was warm. Saved.
+var pantry: Dictionary = {}
+var heat_nights: int = 0
+var warm := true  # a gatherer with nothing in reach was reported (WorkplaceIdle, M14)
 
 
 func _init(building_id: int, building_def: StringName, owner_town: int, top_left: Vector2i, initial: State) -> void:

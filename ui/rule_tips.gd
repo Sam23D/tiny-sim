@@ -15,13 +15,16 @@ const RULES := {
 	&"arrival_no_bed": {kind = K.INFO, text = "Nobody moved in: no free bed", tip = &"arrival_bed"},
 	&"arrival_food": {kind = K.INFO, text = "Nobody moved in: food {have}/{need}", tip = &"arrival_food"},
 	&"arrival_water": {kind = K.INFO, text = "Nobody moved in: water {have}/{need}", tip = &"arrival_water"},
-	&"homeless_night": {kind = K.WARN, text = "{name} slept in the camp (night {n} of 3)",
-		many = "{n} slept in the camp: no bed", tip = &"beds"},
-	&"left_homeless": {kind = K.WARN, text = "{name} left: no bed for 3 nights", many = "{n} left: no bed for 3 nights", tip = &"beds"},
+	&"homeless_night": {kind = K.WARN, text = "{name} slept in the cold camp (night {n} of 3)",
+		many = "{n} slept in the cold camp: no bed", tip = &"beds"},
+	&"left_homeless": {kind = K.WARN, text = "{name} left: unhappy, no bed", many = "{n} left: unhappy, no bed", tip = &"beds"},
+	&"left_cold": {kind = K.WARN, text = "{name} left: unhappy, cold house", many = "{n} left: unhappy, cold houses", tip = &"heat"},
+	&"left_unhappy": {kind = K.WARN, text = "{name} left: unhappy", many = "{n} left: unhappy", tip = &"mood"},
+	&"house_cold": {kind = K.WARN, text = "A house was cold last night: no wood", many = "{n} houses were cold last night: no wood", tip = &"heat"},
 	&"hungry": {kind = K.WARN, text = "{name} went hungry: no food left", many = "{n} went hungry: no food left", tip = &"food"},
 	&"thirsty": {kind = K.WARN, text = "{name} went thirsty: no water left", many = "{n} went thirsty: no water left", tip = &"water"},
-	&"left_hungry": {kind = K.WARN, text = "{name} left: hungry 2 days", many = "{n} left: hungry 2 days", tip = &"food"},
-	&"left_thirsty": {kind = K.WARN, text = "{name} left: thirsty 2 days", many = "{n} left: thirsty 2 days", tip = &"water"},
+	&"left_hungry": {kind = K.WARN, text = "{name} left: unhappy, hungry", many = "{n} left: unhappy, hungry", tip = &"food"},
+	&"left_thirsty": {kind = K.WARN, text = "{name} left: unhappy, thirsty", many = "{n} left: unhappy, thirsty", tip = &"water"},
 	&"storage_full": {kind = K.WARN, text = "Storage full: goods dropped", tip = &"storage"},
 	&"built": {kind = K.INFO, text = "{building} built"},
 	&"needs_worker": {kind = K.INFO, text = "{building} built: it needs a worker", tip = &"jobs"},
@@ -35,13 +38,15 @@ const RULES := {
 	&"goal": {kind = K.GOOD, text = "Goal done: {name}"},
 }
 const TIPS := {
-	&"arrivals": "A newcomer comes each dawn while there's a free bed and food and water for 2 days per villager.",
+	&"arrivals": "Newcomers come each dawn: 1, or 2 at an average mood of 75, 3 at 90 (food variety at home lifts mood). Each needs a free bed and food and water for 2 days per villager.",
 	&"arrival_bed": "A newcomer comes each dawn only if there's a free bed. A House has 2 beds.",
 	&"arrival_food": "Newcomers want 2 days of food for everyone: 2 per villager.",
 	&"arrival_water": "Newcomers want 2 days of water for everyone: 2 per villager.",
-	&"beds": "Villagers without a bed sleep in the camp and leave after their 3rd night. A House has 2 beds.",
-	&"food": "Everyone eats 1 food at dawn. After 2 hungry days a villager leaves. Foragers and farms make food.",
-	&"water": "Everyone drinks 1 water at dawn. After 2 thirsty days a villager leaves. Staff a Well.",
+	&"beds": "Villagers without a bed sleep in the cold camp. That makes them unhappy, and after 3 unhappy dawns they leave. A House has 2 beds.",
+	&"food": "Everyone eats 1 food at dawn, from home first. Hungry villagers are unhappy, and after 3 unhappy dawns they leave. More kinds of food at home make them happier.",
+	&"water": "Everyone drinks 1 water at dawn. Thirsty villagers are unhappy, and after 3 unhappy dawns they leave. Staff a Well.",
+	&"heat": "A house burns 1 wood every 2 nights. Its residents fetch wood and food from the yard at nightfall. A cold house makes them unhappy.",
+	&"mood": "Mood comes from food, water, a bed, heat and food variety at home. Below 30 for 3 dawns, a villager leaves.",
 	&"storage": "Each storage square holds 10 of one good. When no square has room for a good, it's dropped and its makers stop. Paint more squares: B, Storage tab.",
 	&"jobs": "Click a building and press +, or open Jobs (J). Auto-fill in Jobs gives idle villagers work.",
 	&"builders": "Only villagers without a job build. Press - on a building, or turn on Auto-fill, which keeps one free.",
@@ -52,7 +57,8 @@ const TIPS := {
 }
 ## "Nobody moved in" for the same reason repeats every this many dawns (P4).
 const SKIP_REPEAT_DAYS := 2
-const LEAVE_RULE := {&"hungry": &"left_hungry", &"thirsty": &"left_thirsty", &"homeless": &"left_homeless"}
+const LEAVE_RULE := {&"hungry": &"left_hungry", &"thirsty": &"left_thirsty", &"homeless": &"left_homeless",
+	&"cold": &"left_cold", &"unhappy": &"left_unhappy"}
 
 @export var host: LocalHost
 @export var toasts: Toasts
@@ -88,10 +94,12 @@ func _on_event(ev: Dictionary) -> void:
 				fire(StringName("arrival_" + String(ev.reason)), {have = ev.have, need = ev.need})
 		&"WorkerAte", &"WorkerHungry":
 			var w: Worker = world.workers.get(ev.worker_id)
-			if w != null and w.homeless_days > 0 and w.homeless_days < DaySystem.HOMELESS_LIMIT:
+			if w != null and w.homeless_days > 0 and w.homeless_days < HouseNeeds.LEAVE_DAYS:
 				_batch(&"homeless_night", w.name, {n = w.homeless_days})
 			if ev.type == &"WorkerHungry" and w != null:
 				_batch(&"hungry", w.name)
+		&"HouseCold":
+			_batch(&"house_cold", "")
 		&"WorkerThirsty":
 			var w: Worker = world.workers.get(ev.worker_id)
 			if w != null:

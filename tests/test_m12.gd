@@ -90,7 +90,7 @@ func _test_chips() -> void:
 	_check(got == [[&"wood", "25"], [&"stone", "0"], [&"berries", "30"], [&"water", "20"]], "top bar chips (%s)" % [got])
 	for c in chips.get_children():
 		_check((c.get_node("Icon") as TextureRect).texture == ItemIcons.texture(c.get_meta(&"item")), "%s chip uses the storage icon" % c.name)
-	_check((bar.get_node("%Stock") as Label).text == "Pop 5", "Pop stays text (%s)" % (bar.get_node("%Stock") as Label).text)
+	_check((bar.get_node("%Stock") as Label).text == "Pop 5, mood 50", "Pop stays text, with the town mood (M18) (%s)" % (bar.get_node("%Stock") as Label).text)
 	_check((bar.get_node("%Cap") as Label).text == "75/160", "used/capacity (%s)" % (bar.get_node("%Cap") as Label).text)
 	_check((bar.get_node("%Cap") as Label).tooltip_text == "Storage 75/160: 16 squares, 8 empty (10 of one good each)",
 		"capacity tooltip counts squares (%s)" % (bar.get_node("%Cap") as Label).tooltip_text)
@@ -248,6 +248,6 @@ func _test_panel() -> void:
 	var house: Building = w.buildings[_cmd(host, {type = &"DebugPlaceBuilding", def_id = &"house", cell = DevSpawner.best_spot(w, &"house", {})})]
 	tools.select(house.id)
 	await _frames(2)
-	_check(not list.visible, "a house shows no list")
+	_check(list.visible and list.rows().is_empty(), "a house lists its pantry (M18; empty when new)")
 	main.queue_free()
 	await _frames(1)
