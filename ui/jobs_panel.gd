@@ -2,7 +2,9 @@ class_name JobsPanel
 extends PanelContainer
 ## Workplaces in fill priority with [^] and their worker slot circles (M20: click one to open or
 ## close it; open slots take idle villagers in this order), the idle count and a warning when
-## blueprints wait with nobody free to build. J toggles. Sends commands.
+## blueprints wait with nobody free to build. J (or the -/+ button, or a click on the collapsed
+## panel) collapses it to its title row "Jobs (J)" and the idle count, and expands it again.
+## Sends commands.
 
 @export var host: LocalHost
 
@@ -10,6 +12,8 @@ var _structure_dirty := true
 var _text_dirty := true
 var _order: Array[int] = []
 var _rows: Dictionary = {}  # building id -> {name, slots: SlotRow}
+var collapsed := false
+var _collapse: Button
 
 @onready var _list: VBoxContainer = %Rows
 @onready var _idle: Label = %Idle
@@ -18,12 +22,28 @@ var _rows: Dictionary = {}  # building id -> {name, slots: SlotRow}
 
 func _ready() -> void:
 	host.event_emitted.connect(_on_event)
-	MenuChrome.add_close_button($Box/Header/Title, func() -> void: visible = false)
+	_collapse = MenuChrome.add_collapse_button($Box/Header/Title, func() -> void: set_collapsed(not collapsed))
+	gui_input.connect(func(event: InputEvent) -> void:
+		var mb := event as InputEventMouseButton
+		if collapsed and mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			set_collapsed(false)
+			accept_event())
+
+
+## Shrinks to the title row (bottom left stays put) or shows the rows again.
+func set_collapsed(on: bool) -> void:
+	collapsed = on
+	_list.visible = not on
+	_collapse.text = "+" if on else "-"
+	_collapse.tooltip_text = "Show jobs (J)" if on else "Collapse (J)"
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if on else Control.CURSOR_ARROW
+	MenuChrome.fit_collapsible.call_deferred(self, on, false, true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"toggle_jobs"):
-		visible = not visible
+		visible = true
+		set_collapsed(not collapsed)
 		get_viewport().set_input_as_handled()
 
 
@@ -79,7 +99,11 @@ func _update_texts() -> void:
 	var town := world.first_town()
 	var idle := town.idle_count(world)
 	_idle.text = "Idle %d" % idle
-	_warning.visible = idle == 0 and town.blueprint_count(world) > 0
+	var warn := idle == 0 and town.blueprint_count(world) > 0
+	if warn != _warning.visible:
+		_warning.visible = warn
+		if collapsed:  # the warning shows on the collapsed panel too; refit around it
+			MenuChrome.fit_collapsible.call_deferred(self, true, false, true)
 	for bid: int in _rows:
 		var b: Building = world.buildings.get(bid)
 		if b == null:

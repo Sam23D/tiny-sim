@@ -2,7 +2,7 @@ extends SceneTree
 ## UI snapshots for visual checks (local only: needs a GPU window, not run in CI).
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
-## toasts), slots (slot circles: filled / open / closed, M20), blueprints_storage + storage_buildings + demolish_square (M21), emotes (villager bubbles, M22), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
+## toasts), slots (slot circles: filled / open / closed, M20), panels_collapsed (Jobs + Goals collapsed), blueprints_storage + storage_buildings + demolish_square (M21), emotes (villager bubbles, M22), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
 ## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage + storage_tool (yard panel, Y tool), crops (farmhouse panel, M17), move + move_blocked (hut Move mode, M19), houses + houses_bare (night smoke, house panel needs row green/red, M18), goals / goals_coop / goals_founded (goal steps), tips (rule tips), title / title_load (title screen),
 ## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
@@ -72,6 +72,19 @@ func _run() -> void:
 	tools.select(forager_id)
 	await _frames(6)
 	await _shot(out, "slots")
+	# Jobs and Goals collapsed to their title rows ("Jobs (J)" + idle, "Goals (G) n/12").
+	var jobs_panel: JobsPanel = ui.get_node("JobsPanel")
+	var goals_panel: GoalsPanel = ui.get_node("GoalsPanel")
+	tools.select(-1)
+	jobs_panel.set_collapsed(true)
+	goals_panel.set_collapsed(true)
+	(main.get_node("WorldView/Emotes") as EmoteLayer).clear()  # fresh-town "..." left from frame 1
+	await _frames(6)
+	await _shot(out, "panels_collapsed")
+	jobs_panel.set_collapsed(false)
+	goals_panel.set_collapsed(false)
+	tools.select(forager_id)
+	await _frames(4)
 
 	tools.select(-1)
 	tools.select_worker(host.world.workers.keys()[0])

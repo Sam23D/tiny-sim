@@ -212,7 +212,8 @@ func _test_panel() -> void:
 	var built: Label = panel.get_node("%Built")
 	var worker: Label = panel.get_node("%Worker")
 	var base: TileMapLayer = panel.get_node("%PreviewBase")
-	_check(panel.find_children("*", "Button", true, false).is_empty(), "no Build button")
+	var buttons := panel.find_children("*", "Button", true, false)
+	_check(buttons.size() == 1 and buttons[0].name == "Collapse", "no Build button (only the collapse -/+)")
 	_check(title.text == "Build a Woodcutter" and count.text == "Step 1 of %d" % GoalSystem.STEPS.size(), "step 1 shown (%s, %s)" % [title.text, count.text])
 	_check(where.text == "Press B, Gathering tab, Woodcutter's Lodge.", "says where to find it (%s)" % where.text)
 	_check(built.text == "Built 0/1" and worker.text == "Worker 0/1", "checklist (%s / %s)" % [built.text, worker.text])
@@ -277,7 +278,8 @@ func _test_panel() -> void:
 			drift.append("%d off screen" % i)
 		if base.get_used_cells().is_empty():
 			drift.append("%d no picture" % i)
-	_check(panel.size.y <= 132, "short enough to clear the storage list (%d)" % panel.size.y)
+	# 138 since the title row holds the -/+ button; test_m12 checks the fullest storage panel clears it.
+	_check(panel.size.y <= 138, "short enough to clear the storage list (%d)" % panel.size.y)
 	_check(drift.is_empty(), "panel keeps its size and place through all steps (%s, %s)" % [size0, drift])
 	_check(title.text == "Hamlet founded" and count.text == "All %d steps done" % GoalSystem.STEPS.size(), "founded state (%s)" % title.text)
 	var bpanel: Control = ui.get_node("BuildingPanel")

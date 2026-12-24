@@ -2,7 +2,9 @@ extends SceneTree
 ## M8 checks: every buildable def carries blueprint-menu data (category, order, description), and
 ## the blueprint menu lists them, starts placement, greys out what the town can't afford, fits
 ## the 640x360 layout without covering the panels, scrolls with the wheel and previews stamps.
-## Panels close with a × button, and pop-up menus close on a click outside.
+## Panels close with a × button, and pop-up menus close on a click outside. Jobs and Goals
+## collapse to their title row instead ("Jobs (J)", "Goals (G) n/12"): - / + button, J / G, or a
+## click on the collapsed panel; each keeps its corner.
 ## Run: godot --headless --path . -s tests/test_m8.gd
 
 const MENU_ORDER: Array[StringName] = [&"house", &"well", &"woodcutter", &"forager", &"quarry", &"farmhouse",
@@ -333,9 +335,12 @@ func _test_close() -> void:
 	var map_spot := Vector2(40, 60)
 
 	# Every closable panel has a × in its title row.
-	for p: Control in [menu, game, settings, ui.get_node("BuildingPanel"), ui.get_node("WorkerPanel"), ui.get_node("JobsPanel")]:
+	for p: Control in [menu, game, settings, ui.get_node("BuildingPanel"), ui.get_node("WorkerPanel")]:
 		var x := p.find_child("Close", true, false) as Button
 		_check(x != null and x.text == "×", "%s has a × button" % p.name)
+	for p: Control in [ui.get_node("JobsPanel"), ui.get_node("GoalsPanel")]:
+		var c := p.find_child("Collapse", true, false) as Button
+		_check(c != null and c.text == "-" and p.find_child("Close", true, false) == null, "%s collapses (-) instead of closing" % p.name)
 
 	# Blueprints: × closes.
 	menu.open()
@@ -418,13 +423,56 @@ func _test_close() -> void:
 	var wp: Control = ui.get_node("WorkerPanel")
 	await _click(_center(wp.find_child("Close", true, false)))
 	_check(not wp.visible and tools.selected_worker_id == -1, "× closes the worker panel and deselects")
-	var jobs: Control = ui.get_node("JobsPanel")
-	jobs.visible = true
-	await _frames(1)
-	await _click(_center(jobs.find_child("Close", true, false)))
-	_check(not jobs.visible, "× hides the jobs panel")
+	await _test_collapse(host, ui)
 	main.queue_free()
 	await _frames(1)
+
+
+func _action(action: StringName) -> void:
+	for pressed in [true, false]:
+		var e := InputEventAction.new()
+		e.action = action
+		e.pressed = pressed
+		root.push_input(e)
+	await _frames(2)
+
+
+## Jobs (bottom left) and Goals (top right) collapse to their title row and keep their corner.
+func _test_collapse(host: LocalHost, ui: Node) -> void:
+	var jobs: JobsPanel = ui.get_node("JobsPanel")
+	var goals: GoalsPanel = ui.get_node("GoalsPanel")
+	for pair: Array in [[jobs, &"toggle_jobs", "Jobs (J)"], [goals, &"toggle_goals", "Goals (G)"]]:
+		var p: Control = pair[0]
+		p.visible = true
+		await _frames(2)
+		var open_rect := p.get_global_rect()
+		var button := p.find_child("Collapse", true, false) as Button
+		await _click(_center(button))
+		await _frames(1)
+		var small := p.get_global_rect()
+		_check(p.visible and p.get("collapsed") == true, "%s: - collapses it (still shown)" % p.name)
+		_check(small.size.y <= 32.0 and small.size.y <= open_rect.size.y and small.size.x < open_rect.size.x, "%s: just the title row (%s, was %s)" % [p.name, small.size, open_rect.size])
+		_check(button.text == "+" and button.tooltip_text.contains(pair[2].right(3)), "%s: + with its key in the tooltip (%s)" % [p.name, button.tooltip_text])
+		var title := p.find_child("Title", true, false) as Label
+		_check(title.is_visible_in_tree() and title.text.begins_with(pair[2]), "%s: the title shows its key (%s)" % [p.name, title.text])
+		if p == jobs:
+			_check(is_equal_approx(small.end.y, open_rect.end.y) and is_equal_approx(small.position.x, open_rect.position.x), "Jobs keeps its bottom-left corner (%s vs %s)" % [small, open_rect])
+			_check((p.get_node("%Idle") as Label).is_visible_in_tree() and not (p.get_node("%Rows") as Control).is_visible_in_tree(), "collapsed Jobs: idle count shown, rows hidden")
+		else:
+			_check(is_equal_approx(small.position.y, open_rect.position.y) and is_equal_approx(small.end.x, open_rect.end.x), "Goals keeps its top-right corner (%s vs %s)" % [small, open_rect])
+			var town := host.world.first_town()
+			_check(title.text == "Goals (G) %d/%d" % [town.goal_step + 1, GoalSystem.STEPS.size()], "collapsed Goals shows the step (%s)" % title.text)
+		await _action(pair[1])
+		await _frames(1)
+		_check(p.get("collapsed") == false and p.get_global_rect().is_equal_approx(open_rect), "%s: its key expands it to where it was (%s vs %s)" % [p.name, p.get_global_rect(), open_rect])
+		if p == goals:
+			_check(title.text == "Goals (G)", "expanded Goals title (%s)" % title.text)
+		await _action(pair[1])
+		await _frames(1)
+		_check(p.get("collapsed") == true, "%s: its key collapses it" % p.name)
+		await _click(p.get_global_rect().position + Vector2(6, 6))
+		await _frames(1)
+		_check(p.get("collapsed") == false, "%s: a click on the collapsed panel expands it" % p.name)
 
 
 func _frames(n: int) -> void:

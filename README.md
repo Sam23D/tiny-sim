@@ -94,8 +94,8 @@ Game controls:
 | Build (bottom bar) or B | open the blueprint menu: pick a category tab (Tab / Shift+Tab cycle), hover a building to preview it, click to place it (Shift+click on the map keeps placing). Esc, right-click, its × or a click outside closes it |
 | F / Y / X | field tool / storage yard tool (Ctrl+drag erases either) / demolish tool (click a building, walkway or yard square) |
 | M | move the selected hut (same as its Move button): LMB places it, Esc / RMB cancel |
-| J | jobs panel: [^] priority and each workplace's slot circles (click one to open or close it) |
-| G | goals panel |
+| J | collapse / expand the jobs panel: [^] priority and each workplace's slot circles (click one to open or close it). Collapsed it keeps "Jobs (J)" and the idle count; click it or J to open |
+| G | collapse / expand the goals panel (collapsed: "Goals (G) 3/13"; click it or G to open) |
 | LMB on a worker | worker panel (job, carrying, home, hunger) |
 | F5 / F9 | quick save / quick load (autosave every dawn) |
 | F10, `=` button | pause menu: save, load, settings (window scale 1×–4×, default 2× = 1280×720; fullscreen, volume, key remap), restart, quit |

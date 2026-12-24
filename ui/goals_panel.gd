@@ -5,7 +5,8 @@ extends PanelContainer
 ## checklist ("Built 0/1", "Worker 0/1" for workplaces). The instruction follows the step:
 ## find it -> being built -> idle villagers take its open slots (M20 circles). "Step n of 12" below. A
 ## finished step flashes the title green for a second. After the last: "Hamlet founded".
-## G toggles. Read-only.
+## G (or the -/+ button, or a click on the collapsed panel) collapses it to its title row,
+## "Goals (G) 3/12", and expands it again. Read-only.
 
 const TILE := 16
 const PREVIEW := 48
@@ -19,6 +20,8 @@ const VILLAGERS: Array[Vector2i] = [Vector2i(0, 9), Vector2i(1, 9)]
 var _dirty := true
 var _flash := 0.0
 var _shown_step := -1
+var collapsed := false
+var _collapse: Button
 
 @onready var _history: VBoxContainer = %History
 @onready var _base: TileMapLayer = %PreviewBase
@@ -28,10 +31,17 @@ var _shown_step := -1
 @onready var _built: Label = %Built
 @onready var _worker: Label = %Worker
 @onready var _count: Label = %StepCount
+@onready var _title: Label = %Title
 
 
 func _ready() -> void:
 	host.event_emitted.connect(_on_event)
+	_collapse = MenuChrome.add_collapse_button(_title, func() -> void: set_collapsed(not collapsed))
+	gui_input.connect(func(event: InputEvent) -> void:
+		var mb := event as InputEventMouseButton
+		if collapsed and mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			set_collapsed(false)
+			accept_event())
 	for i in HISTORY:
 		var done := Label.new()
 		done.theme_type_variation = &"LabelGood"
@@ -48,7 +58,8 @@ func _on_event(ev: Dictionary) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"toggle_goals"):
-		visible = not visible
+		visible = true
+		set_collapsed(not collapsed)
 		get_viewport().set_input_as_handled()
 
 
@@ -60,6 +71,18 @@ func _process(delta: float) -> void:
 		return
 	_dirty = false
 	_refresh()
+
+
+## Shrinks to the title row (top right stays put) or shows the step again.
+func set_collapsed(on: bool) -> void:
+	collapsed = on
+	for child in $Box.get_children():
+		(child as Control).visible = on == false or child == _title.get_parent()
+	_collapse.text = "+" if on else "-"
+	_collapse.tooltip_text = "Show goals (G)" if on else "Collapse (G)"
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if on else Control.CURSOR_ARROW
+	_dirty = true
+	MenuChrome.fit_collapsible.call_deferred(self, on, true, false)
 
 
 ## True while the "step done" flash shows (tests).
@@ -89,6 +112,10 @@ func _refresh() -> void:
 	var world := host.world
 	var town := world.first_town()
 	var steps: Array = GoalSystem.STEPS
+	# Collapsed, the title keeps the progress: "Goals (G) 3/12" (or "Goals (G) done").
+	_title.text = "Goals (G)"
+	if collapsed:
+		_title.text += " done" if town.goal_step >= steps.size() else " %d/%d" % [town.goal_step + 1, steps.size()]
 	var labels := _history.get_children()
 	for i in HISTORY:
 		var idx := town.goal_step - HISTORY + i
