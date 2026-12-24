@@ -14,6 +14,8 @@ const WATER := &"water"
 ## Wood the yard must keep before houses top up past their first log (builders come first).
 const WOOD_SPARE := 10
 const NIGHTS_PER_WOOD := 2
+## In winter a log lasts one night (M26).
+const WINTER_NIGHTS_PER_WOOD := 1
 const FUEL := &"wood"
 
 ## Mood parts (spec §M18 P10).
@@ -24,6 +26,8 @@ const PARTS := {
 	&"home": 10, &"homeless": -20,
 	&"warm": 10, &"cold": -10,
 }
+## Winter (M26): a cold house, and the camp, cost this instead of PARTS.cold.
+const WINTER_COLD := -20
 const VARIETY_EACH := 10
 const VARIETY_MAX := 30
 const LABELS := {&"fed": "Fed", &"hungry": "Hungry", &"thirsty": "Thirsty", &"home": "Own bed",
@@ -216,7 +220,7 @@ static func heat(world: WorldState, town: Town, emit: Callable) -> void:
 		if b.heat_nights > 0:
 			emit.call(&"HouseHeated", {building_id = b.id, burned = 0})
 		elif int(b.pantry.get(FUEL, 0)) > 0:
-			emit.call(&"HouseHeated", {building_id = b.id, burned = 1})
+			emit.call(&"HouseHeated", {building_id = b.id, burned = 1, nights = nights_per_wood(world.day)})
 		else:
 			emit.call(&"HouseCold", {building_id = b.id})
 
@@ -228,13 +232,14 @@ static func parts_for(world: WorldState, w: Worker, variety: Dictionary) -> Arra
 	if w.thirst_days > 0:
 		out.append([&"thirsty", PARTS[&"thirsty"]])
 	var b: Building = world.buildings.get(w.home) if w.home >= 0 else null
+	var cold := cold_points(world.day)
 	if b == null:
 		out.append([&"homeless", PARTS[&"homeless"]])
-		out.append([&"cold", PARTS[&"cold"]])  # the camp is cold
+		out.append([&"cold", cold])  # the camp is cold (freezing in winter)
 		return out
 	out.append([&"home", PARTS[&"home"]])
 	var warm := b.warm or not enabled
-	out.append([&"warm", PARTS[&"warm"]] if warm else [&"cold", PARTS[&"cold"]])
+	out.append([&"warm", PARTS[&"warm"]] if warm else [&"cold", cold])
 	var n: int = variety.get(b.id, 0)
 	if n > 1:
 		out.append([&"variety", mini((n - 1) * VARIETY_EACH, VARIETY_MAX)])
@@ -294,8 +299,21 @@ static func next_band(mood: float) -> int:
 	return next
 
 
+## Newcomers at this dawn: none in winter (M26), else by the town's mood.
 static func arrivals_today(world: WorldState, town: Town) -> int:
+	if Calendar.is_winter(world.day):
+		return 0
 	return arrivals_for(town_mood(world, town))
+
+
+## Nights one log heats a house on `day` (M26: one in winter).
+static func nights_per_wood(day: int) -> int:
+	return WINTER_NIGHTS_PER_WOOD if Calendar.is_winter(day) else NIGHTS_PER_WOOD
+
+
+## A cold house's (or the camp's) mood part on `day` (M26: harsher in winter).
+static func cold_points(day: int) -> int:
+	return WINTER_COLD if Calendar.is_winter(day) else int(PARTS[&"cold"])
 
 
 ## Food held in the town's pantries (counts toward the newcomers' food check).

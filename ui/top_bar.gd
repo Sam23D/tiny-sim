@@ -39,8 +39,11 @@ func _on_event(_ev: Dictionary) -> void:
 	_dirty = true
 
 
-## Pop tooltip (M14): what a newcomer at dawn needs, checked against now.
+## Pop tooltip (M14): what a newcomer at dawn needs, checked against now. Nobody comes in winter.
 static func arrival_line(world: WorldState, town: Town) -> String:
+	if Calendar.is_winter(world.day + 1):
+		var n := Calendar.days_until(world.day, &"spring")
+		return "No newcomers in winter: spring in %d day%s" % [n, "" if n == 1 else "s"]
 	var pop := town.worker_ids.size()
 	var food_need := DaySystem.FOOD_PER_HEAD * pop
 	var water_need := DaySystem.WATER_PER_HEAD * pop
@@ -92,6 +95,28 @@ static func season_line(day: int) -> String:
 	return line + "\nA year: spring, summer, autumn and winter, %d days each" % Calendar.DAYS_PER_MONTH
 
 
+## Autumn and winter (M26): what the rest of winter takes against what the town holds, e.g.
+## "Winter needs: food 70/52 (1 a villager a day), firewood 28/30 (1 a house a night)". "" otherwise.
+static func winter_line(world: WorldState, town: Town) -> String:
+	var season := Calendar.season(world.day)
+	if season != &"autumn" and season != &"winter":
+		return ""
+	var nights := Calendar.DAYS_PER_MONTH
+	if season == &"winter":
+		nights = Calendar.days_until(world.day, &"spring")
+	var pop := town.worker_ids.size()
+	var houses := 0
+	var wood := town.amount(&"wood")
+	for bid in town.building_ids:
+		var b: Building = world.buildings[bid]
+		if HouseNeeds.is_house(b) and not b.residents.is_empty():
+			houses += 1
+			wood += int(b.pantry.get(HouseNeeds.FUEL, 0))
+	var food := town.food() + HouseNeeds.pantry_food(world, town)
+	return "Winter needs: food %d/%d (1 a villager a day), firewood %d/%d (1 a house a night)" % [
+		food, pop * nights, wood, houses * nights]
+
+
 func _process(_delta: float) -> void:
 	if _dirty and host.world != null:
 		_dirty = false
@@ -134,6 +159,9 @@ func _refresh() -> void:
 		pop - idle, idle, homeless, hungry, thirsty, town.amount(&"berries"), town.amount(&"carrot"), town.amount(&"egg"),
 		town.amount(&"milk"), water, pop, animals_line, town.free_beds(world), "\nNight: workers sleep" if world.is_night() else ""]
 	_stock.tooltip_text += "\n" + mood_line(world, town) + "\n" + arrival_line(world, town)
+	var winter := winter_line(world, town)
+	if winter != "":
+		_stock.tooltip_text += "\n" + winter
 	# Gold when someone already suffers, or when tomorrow's dawn won't have water for everyone
 	# (villagers from storage; animals from troughs, refilled from storage).
 	var warn := homeless > 0 or hungry > 0 or thirsty > 0 or water < pop or water + troughs < pop + animals_drink

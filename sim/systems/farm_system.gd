@@ -1,5 +1,6 @@
 class_name FarmSystem
-## Farmhouse workers tend their farm's fields: harvest > sow > till > clear withered.
+## Farmhouse workers tend their farm's fields: harvest > sow > till > clear withered. Nobody sows
+## in winter (M26); harvesting root crops, tilling and clearing go on.
 
 ## Work ticks per task, keyed by the field state the task starts from.
 const WORK := {
@@ -38,7 +39,7 @@ static func try_take(world: WorldState, w: Worker, emit: Callable) -> bool:
 	var farm: Building = world.buildings[w.assignment]
 	var best: FieldTile = null
 	for f: FieldTile in world.fields.values():
-		if f.farm_id != farm.id or f.reserved_by >= 0 or not WORK.has(f.state):
+		if f.farm_id != farm.id or f.reserved_by >= 0 or not workable(world, f):
 			continue
 		if best == null or _better(f, best, w.cell):
 			best = f
@@ -65,10 +66,17 @@ static func _better(a: FieldTile, b: FieldTile, from: Vector2i) -> bool:
 	return a.cell.y < b.cell.y or (a.cell.y == b.cell.y and a.cell.x < b.cell.x)
 
 
+## Read-only: can a farmer work this field today? Tilled soil waits for spring in winter (M26).
+static func workable(world: WorldState, f: FieldTile) -> bool:
+	if not WORK.has(f.state):
+		return false
+	return not (f.state == FieldTile.State.TILLED and Calendar.is_winter(world.day))
+
+
 ## Read-only: does this farm have any field that needs a hand?
 static func has_targets(world: WorldState, farm: Building) -> bool:
 	for f: FieldTile in world.fields.values():
-		if f.farm_id == farm.id and WORK.has(f.state):
+		if f.farm_id == farm.id and workable(world, f):
 			return true
 	return false
 
@@ -91,11 +99,12 @@ static func crops() -> Array[CropDef]:
 	return out
 
 
-## "Corn: ripe in 4 days, 5 a field, withers 2 days after".
+## "Corn: ripe in 4 days, 5 a field, withers 2 days after, dies at the first frost".
 static func crop_line(crop: CropDef) -> String:
 	var ripe := crop.days_per_stage * 2
-	return "%s: ripe in %d day%s, %d a field, withers %d day%s after" % [Defs.item(crop.yield_item).display_name,
-		ripe, "" if ripe == 1 else "s", crop.yield_qty, crop.wither_days, "" if crop.wither_days == 1 else "s"]
+	return "%s: ripe in %d day%s, %d a field, withers %d day%s after, %s" % [Defs.item(crop.yield_item).display_name,
+		ripe, "" if ripe == 1 else "s", crop.yield_qty, crop.wither_days, "" if crop.wither_days == 1 else "s",
+		"survives winter in the ground" if crop.underground else "dies at the first frost"]
 
 
 static func field_count(world: WorldState, farm: Building) -> int:
@@ -108,7 +117,7 @@ static func field_count(world: WorldState, farm: Building) -> int:
 
 static func _start_work(world: WorldState, w: Worker, emit: Callable) -> void:
 	var f: FieldTile = world.fields.get(w.job.cell)
-	if f == null or f.farm_id != w.job.building_id or not WORK.has(f.state):
+	if f == null or f.farm_id != w.job.building_id or not workable(world, f):
 		emit.call(&"JobEnded", {worker_id = w.id, reason = &"target_gone"})
 		return
 	var workplace := world.buildings[w.job.building_id].def().get_component(WorkplaceComponent) as WorkplaceComponent
@@ -118,7 +127,7 @@ static func _start_work(world: WorldState, w: Worker, emit: Callable) -> void:
 
 static func _finish(world: WorldState, w: Worker, emit: Callable) -> void:
 	var f: FieldTile = world.fields.get(w.job.cell)
-	if f == null or not WORK.has(f.state):
+	if f == null or not workable(world, f):
 		emit.call(&"JobEnded", {worker_id = w.id, reason = &"target_gone"})
 		return
 	var crop := Defs.crop(f.crop)

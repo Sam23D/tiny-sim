@@ -37,10 +37,11 @@ const RULES := {
 	&"animal_lost": {kind = K.WARN, text = "A {animal} died of thirst", tip = &"trough"},
 	&"animal_born": {kind = K.GOOD, text = "{name}"},
 	&"goal": {kind = K.GOOD, text = "Goal done: {name}"},
-	&"autumn": {kind = K.INFO, text = "Autumn: winter in {n} days", tip = &"seasons"},
-	&"winter_soon": {kind = K.WARN, text = "Winter in {n} days", tip = &"seasons"},
-	&"winter": {kind = K.INFO, text = "Winter: snow for {n} days", tip = &"seasons"},
+	&"autumn": {kind = K.INFO, text = "Autumn: winter in {n} days, stock food and firewood", tip = &"seasons"},
+	&"winter_soon": {kind = K.WARN, text = "Winter in {n} days: frost kills corn and cabbage", tip = &"winter"},
+	&"winter": {kind = K.INFO, text = "Winter: nothing grows and nobody comes for {n} days", tip = &"winter"},
 	&"spring": {kind = K.GOOD, text = "Spring: the snow melts"},
+	&"frost": {kind = K.WARN, text = "Frost: a field died", many = "Frost: {n} fields died", tip = &"winter"},
 }
 const TIPS := {
 	&"arrivals": "Newcomers come each dawn: 1, or 2 at an average mood of 75, 3 at 90 (food variety at home lifts mood). Each needs a free bed and food and water for 2 days per villager.",
@@ -50,7 +51,7 @@ const TIPS := {
 	&"beds": "Villagers without a bed sleep in the cold camp. That makes them unhappy, and after 3 unhappy dawns they leave. A House has 2 beds.",
 	&"food": "Everyone eats 1 food at dawn, from home first. Hungry villagers are unhappy, and after 3 unhappy dawns they leave. More kinds of food at home make them happier.",
 	&"water": "Everyone drinks 1 water at dawn. Thirsty villagers are unhappy, and after 3 unhappy dawns they leave. Staff a Well.",
-	&"heat": "A house burns 1 wood every 2 nights. Its residents fetch wood and food from the yard at nightfall. A cold house makes them unhappy.",
+	&"heat": "A house burns 1 wood every 2 nights (every night in winter). Its residents fetch wood and food from the yard at nightfall. A cold house makes them unhappy.",
 	&"mood": "Mood comes from food, water, a bed, heat and food variety at home. Below 30 for 3 dawns, a villager leaves.",
 	&"storage": "Each storage stack (a yard square, or a place in a Storage Shed or Storehouse) holds 10 of one good. When no stack has room for a good, it's dropped and its makers stop. B, Storage tab: paint squares or build a shed.",
 	&"jobs": "Each circle is a worker slot: filled = working, empty = open for the next idle villager, slashed = closed. Click a circle to open or close it. Jobs (J) sets which building fills first.",
@@ -60,7 +61,8 @@ const TIPS := {
 	&"night": "Work stops at night. Villagers sleep in their house, or in the camp if they have none.",
 	&"wither": "Ripe crops wither if nobody harvests them in time. Give the Farmhouse more workers.",
 	&"trough": "A rancher fills the trough from storage. After 2 dry days the animals die.",
-	&"seasons": "A year has 4 months of 7 days: spring, summer, autumn and winter. Trees turn orange in autumn and snow covers the land in winter. The top bar shows the season.",
+	&"seasons": "A year has 4 months of 7 days: spring, summer, autumn and winter. Winter is hard: stock up in autumn. Hover the top bar's stock for what winter needs.",
+	&"winter": "In winter nothing grows: fields rest, trees and bushes don't come back, and nobody sows. Frost kills corn and cabbage; carrots and turnips wait in the ground. Houses burn 1 wood every night and the cold hurts more. No newcomers until spring.",
 }
 ## The "winter in N days" warning fires this many days before winter (M24).
 const WINTER_WARN_DAYS := 2
@@ -140,7 +142,7 @@ func _on_event(ev: Dictionary) -> void:
 				fire(&"moved", {building = b.def().display_name})
 		&"FieldStageChanged":
 			if ev.state == FieldTile.State.WITHERED:
-				_batch(&"withered", "")
+				_batch(&"frost" if ev.get("frost", false) else &"withered", "")
 		&"PenThirsty":
 			var pen := _pen_animal(world, ev.building_id)
 			if pen != null:

@@ -9,4 +9,5 @@ stage_atlas = Array[Vector2i]([Vector2i(4, 1), Vector2i(5, 1), Vector2i(6, 1), V
 wither_days = 4
 yield_item = &"turnip"
 yield_qty = 2
+underground = true
 menu_order = 1

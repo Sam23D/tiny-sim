@@ -7,3 +7,4 @@ script = ExtResource("1_0v37i")
 id = &"carrot"
 stage_atlas = Array[Vector2i]([Vector2i(4, 0), Vector2i(5, 0), Vector2i(6, 0), Vector2i(7, 0)])
 yield_item = &"carrot"
+underground = true

@@ -60,7 +60,8 @@ func _test_calendar() -> void:
 	for day in [2, 9, 21, 23]:
 		_check(not Calendar.season_starts(day), "no season starts on day %d" % day)
 	_check(Calendar.is_winter(22) and not Calendar.is_winter(21) and not Calendar.is_winter(29), "is_winter")
-	_check(Calendar.growing_days(20, 30) == 3, "growing days skip winter (20, 21, 29: %d)" % Calendar.growing_days(20, 30))
+	_check(Calendar.growing_days(20, 30) == 3, "growing dawns skip winter (21, 29, 30: %d)" % Calendar.growing_days(20, 30))
+	_check(Calendar.growing_days(3, 7) == 4 and Calendar.growing_days(21, 28) == 0, "without winter it's the day difference; none in winter")
 	Calendar.enabled = false
 	_check(Calendar.season(22) == &"summer" and not Calendar.season_starts(22) and Calendar.days_until(1, &"winter") == -1,
 		"calendar off: always summer, no seasons start")
@@ -210,9 +211,9 @@ func _test_scene() -> void:
 	await _frames(2)
 	_check(events.size() == 1 and events[0].season == &"autumn" and events[0].day == 15, "SeasonStarted(autumn) at the dawn of day 15 (%s)" % [events])
 	_check(wv.season() == &"autumn" and day_label.text == "Day 15, Autumn 1/7", "the map and top bar turn to autumn")
-	_check(toasts.texts().has("Autumn: winter in 7 days"), "autumn toast (%s)" % [toasts.texts()])
+	_check(toasts.texts().has(RuleTips.text_of(&"autumn", {n = 7})), "autumn toast (%s)" % [toasts.texts()])
 	var settings: GameSettings = main.get_node("Settings")
-	_check(settings.tip_seen(&"seasons") and RuleTips.TIPS[&"seasons"].begins_with("A year has 4 months of 7 days"), "the first season toast explains the year (%s)" % toasts.tip_of("Autumn: winter in 7 days"))
+	_check(settings.tip_seen(&"seasons") and RuleTips.TIPS[&"seasons"].begins_with("A year has 4 months of 7 days"), "the first season toast explains the year")
 	var orange := 0
 	var green := 0
 	for c in forest.get_used_cells():
@@ -233,13 +234,13 @@ func _test_scene() -> void:
 	# Day 20: the warning. Day 22: winter.
 	toasts.clear()
 	await _to_dawn(host, base, 19)
-	_check(toasts.texts().has("Winter in 2 days"), "the warning 2 days before winter (%s)" % [toasts.texts()])
+	_check(toasts.texts().has(RuleTips.text_of(&"winter_soon", {n = 2})), "the warning 2 days before winter (%s)" % [toasts.texts()])
 	toasts.clear()
 	events.clear()
 	await _to_dawn(host, base, 21)
 	await _frames(2)
 	_check(events.size() == 1 and events[0].season == &"winter", "SeasonStarted(winter) on day 22")
-	_check(toasts.texts().has("Winter: snow for 7 days"), "winter toast (%s)" % [toasts.texts()])
+	_check(toasts.texts().has(RuleTips.text_of(&"winter", {n = 7})), "winter toast (%s)" % [toasts.texts()])
 	_check(wv.season() == &"winter" and day_label.text == "Day 22, Winter 1/7", "the map and top bar turn to winter")
 	_check(day_label.tooltip_text.contains("Spring in 7 days"), "winter tooltip counts to spring")
 	_check(_layer_sources(ground).keys() == [SKI], "winter ground is all snow")
@@ -296,7 +297,7 @@ func _test_scene() -> void:
 	await _to_dawn(host, base, 28)
 	await _frames(2)
 	_check(events.size() == 1 and events[0].season == &"spring" and events[0].day == 29, "SeasonStarted(spring) on day 29")
-	_check(toasts.texts().has("Spring: the snow melts"), "spring toast (%s)" % [toasts.texts()])
+	_check(toasts.texts().has(RuleTips.text_of(&"spring")), "spring toast (%s)" % [toasts.texts()])
 	_check(wv.season() == &"spring" and _layer_sources(ground).keys() == [TOWN], "spring: grass again")
 	_check(_layer_sources(soil).keys() == [FieldsView.FARM] and _layer_sources(walkways).keys() == [TOWN], "spring: fields and road on grass again")
 	host.world.speed = 1

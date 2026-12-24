@@ -338,7 +338,7 @@ func apply(ev: Dictionary) -> void:
 			var b: Building = buildings[ev.building_id]
 			if ev.burned > 0:
 				_add_to(b.pantry, HouseNeeds.FUEL, -ev.burned)
-				b.heat_nights = HouseNeeds.NIGHTS_PER_WOOD * ev.burned - 1
+				b.heat_nights = int(ev.get("nights", HouseNeeds.NIGHTS_PER_WOOD)) * ev.burned - 1  # M26: 1 in winter
 			else:
 				b.heat_nights -= 1
 			b.warm = true

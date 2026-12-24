@@ -104,9 +104,10 @@ func _test_data() -> void:
 	var carrot := Defs.crop(&"carrot")
 	_check(carrot.days_per_stage == 1 and carrot.yield_qty == 3 and carrot.wither_days == 2, "carrot unchanged")
 	_check(Defs.crop(&"corn").days_per_stage == 2, "corn grows 2 days a stage")
-	_check(FarmSystem.crop_line(Defs.crop(&"corn")) == "Corn: ripe in 4 days, 5 a field, withers 2 days after",
+	_check(FarmSystem.crop_line(Defs.crop(&"corn")) == "Corn: ripe in 4 days, 5 a field, withers 2 days after, dies at the first frost",
 		"crop line (%s)" % FarmSystem.crop_line(Defs.crop(&"corn")))
-	_check(FarmSystem.crop_line(Defs.crop(&"cabbage")).ends_with("withers 1 day after"), "singular day")
+	_check(FarmSystem.crop_line(Defs.crop(&"cabbage")).contains("withers 1 day after,"), "singular day")
+	_check(FarmSystem.crop_line(Defs.crop(&"carrot")).ends_with("survives winter in the ground"), "root crops say they survive winter (M26)")
 
 
 # --- command ---

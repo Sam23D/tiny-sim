@@ -108,15 +108,16 @@ func _initialize() -> void:
 		"Cobbles set in the grass. Villagers walk 1.7x faster. 1 stone a tile.")
 
 	# Crops (M17): id, Farm row, days per stage, yield per field, days ripe before withering, menu order.
-	_crop(&"carrot", 0, 1, 3, 2, 0)
-	_crop(&"turnip", 1, 1, 2, 4, 1)   # small, but keeps 4 days in the field
-	_crop(&"corn", 2, 2, 5, 2, 2)     # slow, a full basket per field (5 = a carry)
-	_crop(&"cabbage", 4, 1, 4, 1, 3)  # big and fast, withers after a day
+	_crop(&"carrot", 0, 1, 3, 2, 0, true)    # root crops survive winter in the ground (M26)
+	_crop(&"turnip", 1, 1, 2, 4, 1, true)    # small, but keeps 4 days in the field
+	_crop(&"corn", 2, 2, 5, 2, 2, false)     # slow, a full basket per field (5 = a carry); frost kills it
+	_crop(&"cabbage", 4, 1, 4, 1, 3, false)  # big and fast, withers after a day; frost kills it
 	print("data generated")
 	quit()
 
-func _crop(id: StringName, row: int, days: int, qty: int, wither: int, order: int) -> void:
+func _crop(id: StringName, row: int, days: int, qty: int, wither: int, order: int, underground: bool) -> void:
 	var d := CropDef.new()
+	d.underground = underground
 	d.id = id
 	d.stage_atlas = [Vector2i(4, row), Vector2i(5, row), Vector2i(6, row), Vector2i(7, row)]
 	d.days_per_stage = days

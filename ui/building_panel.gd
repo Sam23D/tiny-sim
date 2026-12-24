@@ -64,7 +64,7 @@ func _build_need_chips() -> void:
 
 
 ## A house's needs (M18), in row order: {id, icon, label, met, tip}. `b` null gives the layout.
-static func need_states(b: Building) -> Array[Dictionary]:
+static func need_states(b: Building, day := 1) -> Array[Dictionary]:
 	var pantry: Dictionary = b.pantry if b != null else {}
 	var wood := int(pantry.get(HouseNeeds.FUEL, 0))
 	var heat := b != null and (b.heat_nights > 0 or wood > 0)
@@ -75,19 +75,26 @@ static func need_states(b: Building) -> Array[Dictionary]:
 		{id = &"food", icon = &"carrot", label = "Food", met = HouseNeeds.food_in(pantry) > 0,
 			tip = "Food at home: residents eat from the pantry first"},
 		{id = &"heat", icon = HouseNeeds.FUEL, label = "Heat", met = heat,
-			tip = "Wood at home: 1 wood heats the house 2 nights (warm +10, cold -10)"},
+			tip = heat_tip(day)},
 		{id = &"variety", icon = &"corn", label = "Variety", met = kinds >= 2,
 			tip = "2+ food kinds at home: +10 mood per extra kind, up to +30"},
 	]
 	return out
 
 
+## "Wood at home: 1 wood heats the house 2 nights (warm +10, cold -10)"; 1 night, cold -20 in winter (M26).
+static func heat_tip(day: int) -> String:
+	var n := HouseNeeds.nights_per_wood(day)
+	return "Wood at home: 1 wood heats the house %d night%s (warm +%d, cold %d)%s" % [n, "" if n == 1 else "s",
+		HouseNeeds.PARTS[&"warm"], HouseNeeds.cold_points(day), " in winter" if Calendar.is_winter(day) else ""]
+
+
 ## Tints the needs row for `b`; the heat and variety lines ride in their tooltips.
 func _show_needs(b: Building) -> void:
-	var lines := house_lines(b).split("\n")
+	var lines := house_lines(b, host.world.day).split("\n")
 	var extra := {&"water": "Water %d/%d" % [int(b.pantry.get(HouseNeeds.WATER, 0)), HouseNeeds.WATER_CAP],
 		&"heat": lines[0], &"variety": lines[1]}
-	for n: Dictionary in need_states(b):
+	for n: Dictionary in need_states(b, host.world.day):
 		var box := _needs.get_node("Need_" + String(n.id)) as HBoxContainer
 		(box.get_node("Icon") as TextureRect).modulate = NEED_MET if n.met else NEED_MISSING  # icon tint
 		(box.get_node("Label") as Label).theme_type_variation = &"LabelGood" if n.met else &"LabelWarn"
@@ -173,6 +180,8 @@ func _refresh() -> void:
 		for id: StringName in _crop_buttons:
 			(_crop_buttons[id] as Button).set_pressed_no_signal(id == sowing)
 		goods = "Sowing %s" % FarmSystem.crop_line(Defs.crop(sowing))
+		if Calendar.is_winter(world.day):  # M26
+			goods = "Winter: nobody sows until spring (root crops wait in the ground)"
 		if b.is_complete():
 			goods = "Fields %d (F to paint)\n%s" % [FarmSystem.field_count(world, b), goods]
 	var pen := def.get_component(AnimalPenComponent) as AnimalPenComponent
@@ -185,7 +194,7 @@ func _refresh() -> void:
 	if _needs.visible:
 		_show_needs(b)
 	if HouseNeeds.is_house(b):
-		goods = "" if _needs.visible else house_lines(b)  # with residents, the needs row says it
+		goods = "" if _needs.visible else house_lines(b, world.day)  # with residents, the needs row says it
 		_storage_list.visible = true
 		_storage_list.show_goods(world, b.town_id, b.pantry, HouseNeeds.FOOD_CAP + HouseNeeds.WOOD_CAP + HouseNeeds.WATER_CAP)
 	if def.get_component(StorageComponent) != null and b.is_complete():  # M21: its stacks' goods
@@ -241,9 +250,9 @@ static func square_line(sq: StorageSquare) -> String:
 
 
 ## A house's heat and variety (M18): "Warm: wood for 1 more night\nFood kinds 3: carrot, corn, egg".
-static func house_lines(b: Building) -> String:
+static func house_lines(b: Building, day := 1) -> String:
 	var wood := int(b.pantry.get(HouseNeeds.FUEL, 0))
-	var nights := b.heat_nights + wood * HouseNeeds.NIGHTS_PER_WOOD
+	var nights := b.heat_nights + wood * HouseNeeds.nights_per_wood(day)
 	var heat := "Cold: no wood" if nights == 0 else "Wood for %d night%s" % [nights, "" if nights == 1 else "s"]
 	if not b.warm:
 		heat = "Cold last night" + ("" if nights == 0 else ", wood now")

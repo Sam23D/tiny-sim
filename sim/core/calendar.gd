@@ -49,10 +49,11 @@ static func days_until(day: int, which: StringName) -> int:
 	return posmod(first - posmod(day - 1, DAYS_PER_YEAR), DAYS_PER_YEAR)
 
 
-## Non-winter days d with from_day <= d < to_day (growth pauses in winter, M26).
+## Dawns that count for growth between `from_day` and `to_day`: non-winter days d with
+## from_day < d <= to_day (M26: nothing grows on a winter dawn). Without winters it's to - from.
 static func growing_days(from_day: int, to_day: int) -> int:
 	var n := 0
-	for d in range(from_day, to_day):
+	for d in range(from_day + 1, to_day + 1):
 		if not is_winter(d):
 			n += 1
 	return n

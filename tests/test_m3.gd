@@ -205,10 +205,30 @@ func _test_scripted_win() -> void:
 		print("  scripted win seed %d: day %d (%s)" % [map_seed, day, result.log])
 
 
-func _play_to_win(map_seed: int, max_days: int) -> Dictionary:
+## With `play_on_to` > 0 the player keeps going after the win until that day (winter probes,
+## tools/probe_winter.gd), and the result gains `seasons`: per-season leavers by reason, cold
+## house-nights, hungry villager-dawns, and the population at each season's last dawn.
+func _play_to_win(map_seed: int, max_days: int, play_on_to := -1) -> Dictionary:
 	var host := _host(map_seed)
 	var w := host.world
 	var town := w.first_town()
+	var seasons := {}
+	if play_on_to > 0:
+		host.event_emitted.connect(func(ev: Dictionary) -> void:
+			var key := "y%d %s" % [Calendar.year(w.day), Calendar.season(w.day)]
+			if not seasons.has(key):
+				seasons[key] = {left = {}, cold = 0, hungry = 0, thirsty = 0, pop = 0}
+			var s: Dictionary = seasons[key]
+			match ev.type:
+				&"WorkerLeaving":
+					s.left[ev.reason] = int(s.left.get(ev.reason, 0)) + 1
+				&"HouseCold":
+					s.cold += 1
+				&"WorkerHungry":
+					s.hungry += 1
+				&"WorkerThirsty":
+					s.thirsty += 1
+			s.pop = town.worker_ids.size())
 	# The player adds a well early, then follows the goal steps (M13): a chicken coop and 10 houses
 	# for 20 beds, plus more wells and a forager as the hamlet grows (stone-free: the quarry crew
 	# moved to the farm). Storage (M16): the yard grows by 8 squares for the storage step and
@@ -297,13 +317,17 @@ func _play_to_win(map_seed: int, max_days: int) -> Dictionary:
 				if not b.is_complete():
 					bps.append("%s(%s)" % [b.def_id, ConstructionSystem.stage_of(w, b)])
 			print("      next %s, blueprints %s, beds free %d, storage %d/%d" % [plan.slice(0, 2), bps, town.free_beds(w), town.used(), town.capacity])
-		if town.founded:
+		if town.founded and founded_day < 0:
 			founded_day = w.day
+			if play_on_to <= 0:
+				break
+		if play_on_to > 0 and w.day > play_on_to:
 			break
 		if town.lost:
 			break
 	var result := {founded = town.founded, day = founded_day if founded_day > 0 else w.day,
-		goals = town.goal_step, log = " ".join(log), pop = town.worker_ids.size(), food = town.food()}
+		goals = town.goal_step, log = " ".join(log), pop = town.worker_ids.size(), food = town.food(),
+		seasons = seasons, lost = town.lost, last_day = w.day}
 	host.free()
 	return result
 
