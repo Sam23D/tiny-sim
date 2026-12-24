@@ -144,6 +144,8 @@ func _refresh() -> void:
 	elif HouseNeeds.is_house(b):
 		var mood := HouseNeeds.house_mood(world, b)
 		_status.text = "Empty house" if mood < 0 else "Mood %d" % mood
+	elif def.get_component(StorageComponent) != null:
+		_status.text = storage_line(world, b)
 	elif b.id == (world.towns[b.town_id] as Town).hub_id:
 		_status.text = "Night shelter for the homeless (%d tonight)" % (world.towns[b.town_id] as Town).homeless_count(world)
 	else:
@@ -186,6 +188,14 @@ func _refresh() -> void:
 		goods = "" if _needs.visible else house_lines(b)  # with residents, the needs row says it
 		_storage_list.visible = true
 		_storage_list.show_goods(world, b.town_id, b.pantry, HouseNeeds.FOOD_CAP + HouseNeeds.WOOD_CAP + HouseNeeds.WATER_CAP)
+	if def.get_component(StorageComponent) != null and b.is_complete():  # M21: its stacks' goods
+		var stored := {}
+		var stacks := Storage.stacks_of(world, b)
+		for sq in stacks:
+			if sq.qty > 0:
+				stored[sq.item] = int(stored.get(sq.item, 0)) + sq.qty
+		_storage_list.visible = true
+		_storage_list.show_goods(world, b.town_id, stored, stacks.size() * StorageSquare.CAP)
 	_goods.text = goods
 	_goods.visible = goods != ""
 
@@ -214,6 +224,13 @@ func _show_square(world: WorldState, sq: StorageSquare) -> void:
 	_storage_list.show_goods(world, sq.town_id, goods, cells.size() * StorageSquare.CAP)
 	_remove.visible = false  # erasing is the Y tool's Ctrl+drag; a button here would push the panel into the goals
 	_move.visible = false
+
+
+## A storage building (M21): "Stacks used 4/6" (one line; the list below shows the goods).
+static func storage_line(world: WorldState, b: Building) -> String:
+	var stacks := Storage.stacks_of(world, b)
+	var used := stacks.filter(func(sq: StorageSquare) -> bool: return sq.qty > 0).size()
+	return "Stacks used %d/%d" % [used, stacks.size()]
 
 
 ## "This square: Carrot 7/10" or "This square: empty".

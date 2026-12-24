@@ -534,6 +534,10 @@ func _on_completed(b: Building) -> void:
 	var town: Town = towns[b.town_id]
 	if b.def().get_component(WorkplaceComponent) != null:
 		town.job_order.append(b.id)
+	for i in Storage.stack_count(b.def_id):  # M21: a storage building's stacks, empty
+		var key := Storage.stack_key(b.id, i)
+		if not storage.has(key):
+			storage[key] = StorageSquare.new(key, b.town_id)
 	_mark_autofill(town.id)
 	town.recompute(self)
 
@@ -545,6 +549,8 @@ func _mark_autofill(town_id: int) -> void:
 func _remove_building(b: Building) -> void:
 	for c in b.cells():
 		building_at.erase(c)
+	for i in Storage.stack_count(b.def_id):  # M21: the demolish command piled their goods
+		storage.erase(Storage.stack_key(b.id, i))
 	buildings.erase(b.id)
 	var town: Town = towns[b.town_id]
 	town.building_ids.erase(b.id)

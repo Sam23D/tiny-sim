@@ -48,7 +48,7 @@ const TIPS := {
 	&"water": "Everyone drinks 1 water at dawn. Thirsty villagers are unhappy, and after 3 unhappy dawns they leave. Staff a Well.",
 	&"heat": "A house burns 1 wood every 2 nights. Its residents fetch wood and food from the yard at nightfall. A cold house makes them unhappy.",
 	&"mood": "Mood comes from food, water, a bed, heat and food variety at home. Below 30 for 3 dawns, a villager leaves.",
-	&"storage": "Each storage square holds 10 of one good. When no square has room for a good, it's dropped and its makers stop. Paint more squares: B, Storage tab.",
+	&"storage": "Each storage stack (a yard square, or a place in a Storage Shed or Storehouse) holds 10 of one good. When no stack has room for a good, it's dropped and its makers stop. B, Storage tab: paint squares or build a shed.",
 	&"jobs": "Each circle is a worker slot: filled = working, empty = open for the next idle villager, slashed = closed. Click a circle to open or close it. Jobs (J) sets which building fills first.",
 	&"builders": "Only villagers without a job build, and one is kept free while blueprints wait. Close a slot (click a filled circle) to free more.",
 	&"regrow": "Rocks don't grow back. Trees and bushes do, after a few days. Move the hut near fresh ones: click it, then Move (M).",

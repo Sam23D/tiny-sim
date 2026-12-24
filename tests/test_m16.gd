@@ -109,7 +109,7 @@ func _test_data() -> void:
 		_check(d.stack_atlas != Vector2i.ZERO or d.stack_source != 0, "%s has stack art" % id)
 		seen[[d.stack_source, d.stack_atlas]] = true
 	_check(seen.size() == Defs.items.size(), "every good has its own stack sprite")
-	_check(not Defs.buildings.has(&"storehouse"), "the storehouse is retired (P1)")
+	_check(Defs.building(&"storehouse").footprint == Vector2i(3, 3), "the 3x6 storehouse is retired (P1); the id is the 3x3 M21 Storehouse now")
 	_check(Defs.building(&"camp").components.is_empty(), "the camp stores nothing itself (P2)")
 
 
@@ -443,8 +443,8 @@ func _test_ui() -> void:
 	host.submit({type = &"DebugGrant", items = {&"wood": 1}})
 	host.advance_ticks(0)
 	await _frames(2)
-	_check((goals.get_node("%Where") as Label).text == "Press B, Storage tab, Storage yard.", "goal says where (%s)" % (goals.get_node("%Where") as Label).text)
-	_check((goals.get_node("%Built") as Label).text == "Squares 16/24", "goal counts squares (%s)" % (goals.get_node("%Built") as Label).text)
+	_check((goals.get_node("%Where") as Label).text == "Press B, Storage tab: Storage yard or Storage Shed.", "goal says where (%s)" % (goals.get_node("%Where") as Label).text)
+	_check((goals.get_node("%Built") as Label).text == "Stacks 16/24", "goal counts stacks (M21) (%s)" % (goals.get_node("%Built") as Label).text)
 	var more: Array[Vector2i] = []
 	for c in SaveGame._ring_around_yard(w, town.id, 1) + SaveGame._ring_around_yard(w, town.id, 2):
 		if more.size() < 8 and not more.has(c):

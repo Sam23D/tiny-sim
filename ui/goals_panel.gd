@@ -67,13 +67,13 @@ func flashing() -> bool:
 	return _flash > 0.0
 
 
-## Where the storage yard tool is: "Press B, Storage tab, Storage yard."
+## Where storage comes from (M21): "Press B, Storage tab: Storage yard or Storage Shed."
 static func yard_where_text() -> String:
 	var tab := "Storage"
 	for group: Array in BlueprintMenu.CATEGORIES:
 		if group[0] == &"storage":
 			tab = group[1]
-	return "Press B, %s tab, %s." % [tab, BlueprintMenu.YARD_NAME]
+	return "Press B, %s tab: %s or %s." % [tab, BlueprintMenu.YARD_NAME, Defs.building(&"storage_shed").display_name]
 
 
 ## Where a building is in the blueprint menu: "Press B, Gathering tab, Woodcutter's Lodge."
@@ -128,9 +128,9 @@ func _refresh() -> void:
 			_where.text = step.hint
 			_set_check(_built, "Harvested %d/%d" % [have, target], have >= target)
 			_set_check(_worker, "", false)
-		&"storage_squares":
+		&"storage_stacks":
 			_where.text = yard_where_text()
-			_set_check(_built, "Squares %d/%d" % [have, target], have >= target)
+			_set_check(_built, "Stacks %d/%d" % [have, target], have >= target)
 			_set_check(_worker, "", false)
 		&"house_mood":
 			_where.text = step.hint
@@ -146,7 +146,7 @@ func _refresh() -> void:
 			_show_building(Defs.building(step.def))
 		elif step.kind == &"population":
 			_show_villagers()
-		elif step.kind == &"storage_squares":
+		elif step.kind == &"storage_stacks":
 			_show_yard()
 		elif step.kind == &"house_mood":
 			_show_building(Defs.building(&"house"))

@@ -14,6 +14,8 @@ const MENU := {
 	&"farmhouse": [&"farming", 50, "Workers sow and harvest the fields you paint nearby. Pick the crop here."],
 	&"chicken_coop": [&"ranching", 70, "Chickens lay an egg a day. Keep the trough full and they multiply."],
 	&"cow_pasture": [&"ranching", 80, "Cows give milk. They drink a lot: build a well nearby."],
+	&"storage_shed": [&"storage", 60, "Squeezes 6 stacks into 4 tiles. Cheap: wood only."],
+	&"storehouse": [&"storage", 65, "Squeezes 20 stacks into 9 tiles, behind stone walls."],
 }
 ## Buildings with a Move action in their panel (M19).
 const MOVABLE := [&"woodcutter", &"forager", &"quarry"]
@@ -54,6 +56,14 @@ func _initialize() -> void:
 		[Vector2i(0,4), Vector2i(3,4), Vector2i(4,7), Vector2i(5,7)], [_c(WorkplaceComponent, {slots = 2, tool_source = T, tool_atlas = Vector2i(7, 9)}), _c(GatherComponent, {node_tag = &"rock", radius = 6})])
 	_building(&"farmhouse", "Farmhouse", Vector2i(3, 3), Vector2i(1, 2), {&"wood": 12, &"stone": 4}, 50, true, T,
 		red_roof_chimney + stone_wall, [_c(WorkplaceComponent, {slots = 2, tool_source = F, tool_atlas = Vector2i(4, 7)}), _c(FarmComponent, {crop = &"carrot", radius = 5})])
+	# Storage buildings (M21): stacks like yard squares, used from the door front.
+	# Shed: barn planks over a window and the braced door (Farm). Storehouse: Town battlements,
+	# bricks with a window slit, the stone doorway in the middle.
+	_building(&"storage_shed", "Storage Shed", Vector2i(2, 2), Vector2i(1, 1), {&"wood": 8}, 25, true, F,
+		[Vector2i(6,7), Vector2i(8,7), Vector2i(8,10), Vector2i(6,10)], [_c(StorageComponent, {stacks = 6})])
+	_building(&"storehouse", "Storehouse", Vector2i(3, 3), Vector2i(1, 2), {&"wood": 20, &"stone": 10}, 60, true, T,
+		[Vector2i(3,8), Vector2i(4,8), Vector2i(5,8), Vector2i(6,10), Vector2i(5,10), Vector2i(6,10), Vector2i(6,10), Vector2i(6,6), Vector2i(6,10)],
+		[_c(StorageComponent, {stacks = 20})])
 	# Well: roof over the well shaft; the door is the shaft, workers stand below it.
 	_building(&"well", "Well", Vector2i(1, 2), Vector2i(0, 1), {&"wood": 8}, 25, true, T,
 		[Vector2i(8, 7), Vector2i(8, 8)],

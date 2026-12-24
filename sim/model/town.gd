@@ -1,7 +1,7 @@
 class_name Town
 extends RefCounted
-## Per-town ledger. `stock`, `capacity` and the square counts are projections of the town's
-## storage squares (M16).
+## Per-town ledger. `stock`, `capacity` and the counts are projections of the town's storage
+## stacks: yard squares (M16) and storage buildings' stacks (M21).
 
 var id: int
 var name: String
@@ -11,8 +11,12 @@ var building_ids: Array[int] = []
 var worker_ids: Array[int] = []
 var stock: Dictionary = {}  # StringName item id -> int
 var capacity: int = 0
+## Yard squares only (painted with Y).
 var squares: int = 0
 var empty_squares: int = 0
+## Every stack: yard squares + storage buildings' stacks (M21). Goal step 7 counts these.
+var stacks: int = 0
+var empty_stacks: int = 0
 ## Workplace ids in fill priority (Jobs panel order).
 var job_order: Array[int] = []
 ## Set by events that should trigger a slot-filling pass (open slots take idle villagers,
@@ -36,13 +40,19 @@ func recompute(world: WorldState) -> void:
 	capacity = 0
 	squares = 0
 	empty_squares = 0
+	stacks = 0
+	empty_stacks = 0
 	for sq: StorageSquare in world.storage.values():
 		if sq.town_id != id:
 			continue
-		squares += 1
+		stacks += 1
 		capacity += StorageSquare.CAP
+		if sq.building_id < 0:
+			squares += 1
+			if sq.qty == 0:
+				empty_squares += 1
 		if sq.qty == 0:
-			empty_squares += 1
+			empty_stacks += 1
 		else:
 			stock[sq.item] = stock.get(sq.item, 0) + sq.qty
 

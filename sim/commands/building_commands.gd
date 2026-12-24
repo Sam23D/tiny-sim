@@ -125,6 +125,9 @@ static func demolish(world: WorldState, _actor_id: int, cmd: Dictionary) -> Dict
 	for item: StringName in b.pantry:  # a house's food and wood (M18)
 		if int(b.pantry[item]) > 0:
 			dropped[item] = int(dropped.get(item, 0)) + int(b.pantry[item])
+	for sq in Storage.stacks_of(world, b):  # a storage building's goods (M21)
+		if sq.qty > 0:
+			dropped[sq.item] = int(dropped.get(sq.item, 0)) + sq.qty
 	if not dropped.is_empty():
 		events.append([&"PileDropped", {cell = b.door_cell(), items = dropped}])
 	events.append([&"BuildingDemolished", {building_id = b.id}])

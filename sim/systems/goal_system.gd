@@ -19,8 +19,8 @@ const STEPS := [
 		title = "Build 3 Houses", hint = "Beds for everyone you started with."},
 	{id = &"S_quarry", kind = &"building", def = &"quarry", target = 1,
 		title = "Open a Quarry", hint = "Stone for the farmhouse and roads."},
-	{id = &"S_storage", kind = &"storage_squares", target = 24,
-		title = "Grow the storage yard", hint = "Each square holds 10 of one good."},
+	{id = &"S_storage", kind = &"storage_stacks", target = 24,
+		title = "Grow storage", hint = "Each stack holds 10 of one good."},
 	{id = &"S_farmhouse", kind = &"building", def = &"farmhouse", target = 1,
 		title = "Build a Farmhouse", hint = "Steady food. Pick its crop in its panel."},
 	{id = &"S_happy", kind = &"house_mood", target = 70,
@@ -79,8 +79,8 @@ static func progress(world: WorldState, town: Town, step: Dictionary) -> int:
 			return town.harvested_cells.size()
 		&"population":
 			return town.worker_ids.size()
-		&"storage_squares":
-			return town.squares
+		&"storage_stacks":  # M21: yard squares + storage buildings' stacks (M16-M20: squares only)
+			return town.stacks
 		&"house_mood":  # M18: the happiest house
 			var best := 0
 			for bid in town.building_ids:

@@ -6,7 +6,7 @@ extends SceneTree
 ## Run: godot --headless --path . -s tests/test_m8.gd
 
 const MENU_ORDER: Array[StringName] = [&"house", &"well", &"woodcutter", &"forager", &"quarry", &"farmhouse",
-	&"chicken_coop", &"cow_pasture"]
+	&"storage_shed", &"storehouse", &"chicken_coop", &"cow_pasture"]
 
 var _failures: Array[String] = []
 

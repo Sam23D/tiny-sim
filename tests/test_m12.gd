@@ -92,8 +92,8 @@ func _test_chips() -> void:
 		_check((c.get_node("Icon") as TextureRect).texture == ItemIcons.texture(c.get_meta(&"item")), "%s chip uses the storage icon" % c.name)
 	_check((bar.get_node("%Stock") as Label).text == "Pop 5, mood 50", "Pop stays text, with the town mood (M18) (%s)" % (bar.get_node("%Stock") as Label).text)
 	_check((bar.get_node("%Cap") as Label).text == "75/160", "used/capacity (%s)" % (bar.get_node("%Cap") as Label).text)
-	_check((bar.get_node("%Cap") as Label).tooltip_text == "Storage 75/160: 16 squares, 8 empty (10 of one good each)",
-		"capacity tooltip counts squares (%s)" % (bar.get_node("%Cap") as Label).tooltip_text)
+	_check((bar.get_node("%Cap") as Label).tooltip_text == "Storage 75/160: 16 stacks, 8 empty (10 of one good each)\n16 yard squares, 0 in storage buildings",
+		"capacity tooltip counts stacks (%s)" % (bar.get_node("%Cap") as Label).tooltip_text)
 	_check((bar.get_node("%CapIcon") as TextureRect).texture == ItemIcons.crate(), "capacity has the crate icon")
 	var water_chip: Control = bar.get_node("%Chips/Chip_water")
 	_check(bar.get_node("%CapIcon").get_global_rect().position.x - water_chip.get_global_rect().end.x >= 4, "gap between water and capacity")

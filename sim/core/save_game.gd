@@ -13,7 +13,8 @@ const VERSION := 10
 ## world cell, so the 2x2 hut sits inside its old footprint and can't overlap anything.
 const V8_DOORS := {&"woodcutter": Vector2i(1, 2), &"forager": Vector2i(1, 2), &"quarry": Vector2i(1, 2)}
 const OLDEST := 1
-## Door of the retired 3x6 storehouse, for its refund pile when migrating pre-M16 saves.
+## Door of the retired 3x6 storehouse, for its refund pile when migrating pre-M16 saves (the 3x3
+## M21 Storehouse reuses the def id; only saves older than v6 hold the old one).
 const STOREHOUSE_DOOR := Vector2i(1, 5)
 
 
@@ -87,7 +88,7 @@ static func restore(data: Dictionary) -> WorldState:
 		world.towns[t.id] = t
 	var retired := []  # pre-M16 storehouses (def removed): refunded as piles by _migrate_storage
 	for d: Dictionary in data.buildings:
-		if String(d.def) == "storehouse":
+		if version < 6 and String(d.def) == "storehouse":  # the M21 Storehouse reuses the id
 			retired.append(d)
 			for t: Town in world.towns.values():
 				t.building_ids.erase(int(d.id))
@@ -146,12 +147,27 @@ static func restore(data: Dictionary) -> WorldState:
 	for d: Dictionary in data.get("walkways", []):
 		var wk := Walkway.new(_cell(d.cell), StringName(d.def), int(d.town_id), bool(d.built))
 		world.walkways[wk.cell] = wk
+	var stray := {}  # town id -> goods of building stacks whose building can't hold them (M21)
 	for a: Array in data.get("storage", []):
 		var sq := StorageSquare.new(Vector2i(int(a[0]), int(a[1])), int(a[2]))
 		sq.qty = int(a[4])
 		sq.item = StringName(a[3]) if sq.qty > 0 else &""
+		if sq.building_id >= 0 and not _holds_stack(world, sq):
+			if sq.qty > 0:
+				var bag: Dictionary = stray.get_or_add(sq.town_id, {})
+				bag[sq.item] = int(bag.get(sq.item, 0)) + sq.qty
+			continue
 		world.storage[sq.cell] = sq
+	for b: Building in world.buildings.values():  # a finished storage building has all its stacks
+		if b.is_complete():
+			for i in Storage.stack_count(b.def_id):
+				var key := Storage.stack_key(b.id, i)
+				if not world.storage.has(key):
+					world.storage[key] = StorageSquare.new(key, b.town_id)
 	world.restore_indexes(int(data.next_id))
+	for tid: int in stray:
+		if world.towns.has(tid):
+			_drop(world, (world.buildings[(world.towns[tid] as Town).hub_id] as Building).door_front(), stray[tid])
 	if version < 6 and not data.has("storage"):
 		_migrate_storage(world, data, retired)
 	for t: Town in world.towns.values():
@@ -194,10 +210,21 @@ static func _migrate_storage(world: WorldState, data: Dictionary, retired: Array
 		t.recompute(world)
 
 
-## Paintable cells at Chebyshev distance `ring` around the town's squares.
+## A saved building stack is kept when its building exists, is finished, belongs to the same
+## town and has that many stacks (M21; anything else only comes from a hand-edited save).
+static func _holds_stack(world: WorldState, sq: StorageSquare) -> bool:
+	var b: Building = world.buildings.get(sq.building_id)
+	return b != null and b.is_complete() and b.town_id == sq.town_id and sq.cell.y >= 0 \
+		and sq.cell.y < Storage.stack_count(b.def_id)
+
+
+## Paintable cells at Chebyshev distance `ring` around the town's yard squares.
 static func _ring_around_yard(world: WorldState, town_id: int, ring: int) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	var sqs := Storage.squares(world, town_id)
+	var sqs: Array[StorageSquare] = []
+	for sq in Storage.squares(world, town_id):
+		if sq.building_id < 0:  # yard squares only: building stacks (M21) have off-map keys
+			sqs.append(sq)
 	if sqs.is_empty():
 		return out
 	var lo := sqs[0].cell

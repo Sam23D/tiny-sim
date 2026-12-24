@@ -87,7 +87,7 @@ static func room_to_collect(world: WorldState, b: Building) -> bool:
 	if room <= 0:
 		return false
 	var keep := town.worker_ids.size() + daily_water(world, town)
-	var in_stacks := room - StorageSquare.CAP * town.empty_squares
+	var in_stacks := room - StorageSquare.CAP * town.empty_stacks
 	var water_after := Storage.room_for(world, town.id, &"water") - (0 if in_stacks > 0 else StorageSquare.CAP)
 	return water_after > keep
 

@@ -392,7 +392,7 @@ func _show_cost(cost: Dictionary, suffix: String = "") -> void:
 	_cost.move_child(head, 0)
 
 
-## "3x3, 2 workers" / "3x3, 2 beds" / "5x4, up to 6 chickens".
+## "3x3, 2 workers" / "3x3, 2 beds" / "5x4, up to 6 chickens" / "2x2, holds 6 stacks of 10".
 static func facts(def: BuildingDef) -> String:
 	var parts := PackedStringArray(["%dx%d" % [def.footprint.x, def.footprint.y]])
 	var work := def.get_component(WorkplaceComponent) as WorkplaceComponent
@@ -407,6 +407,9 @@ static func facts(def: BuildingDef) -> String:
 	var pen := def.get_component(AnimalPenComponent) as AnimalPenComponent
 	if pen != null:
 		parts.append("up to %d %s" % [pen.capacity, Defs.animal(pen.animal).plural.to_lower()])
+	var store := def.get_component(StorageComponent) as StorageComponent
+	if store != null:  # M21
+		parts.append("holds %d stacks of %d" % [store.stacks, StorageSquare.CAP])
 	return ", ".join(parts)
 
 

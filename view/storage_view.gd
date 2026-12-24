@@ -36,7 +36,7 @@ func refresh() -> void:
 	if host.world == null:
 		return
 	for sq: StorageSquare in host.world.storage.values():
-		if sq.qty > 0:
+		if sq.qty > 0 and sq.building_id < 0:  # building stacks (M21) have no map cell
 			var d := Defs.item(sq.item)
 			_stacks.set_cell(sq.cell, d.stack_source, d.stack_atlas)
 	queue_redraw()
@@ -53,6 +53,8 @@ func _draw() -> void:
 		return
 	var storage := host.world.storage
 	for c: Vector2i in storage:
+		if c.x < 0:  # a storage building's stack (M21), not a map cell
+			continue
 		var r := Rect2(Vector2(c * TILE), Vector2(TILE, TILE))
 		draw_rect(r, TINT, true)
 		if not storage.has(c + Vector2i.UP):
@@ -69,6 +71,8 @@ func _draw_pips() -> void:
 	if host == null or host.world == null:
 		return
 	for sq: StorageSquare in host.world.storage.values():
+		if sq.building_id >= 0:
+			continue
 		var base := Vector2(sq.cell * TILE) + Vector2(3, TILE - 3)
 		for i in pip_count(sq.qty):
 			_pips.draw_rect(Rect2(base + Vector2(i * 2, 1), Vector2(1, 1)), PIP_SHADOW, true)

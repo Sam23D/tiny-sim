@@ -263,8 +263,8 @@ func _play_to_win(map_seed: int, max_days: int) -> Dictionary:
 							extra.append(c)
 					if not extra.is_empty():
 						_cmd(host, {type = &"EraseField", cells = extra})
-		var storage_step: bool = GoalSystem.current(town).get("kind", &"") == &"storage_squares"
-		if (town.empty_squares < 3 or (storage_step and town.squares < 24)) and w.time_of_day() % 20 == 0:
+		var storage_step: bool = GoalSystem.current(town).get("kind", &"") == &"storage_stacks"
+		if (town.empty_squares < 3 or (storage_step and town.stacks < 24)) and w.time_of_day() % 20 == 0:
 			_grow_yard(host, 8)
 		# Water is what limits a big hamlet (arrivals need 2 per head): when the dawn stock falls
 		# short, the player digs another well (at most one waiting).

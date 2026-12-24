@@ -2,7 +2,7 @@ extends SceneTree
 ## UI snapshots for visual checks (local only: needs a GPU window, not run in CI).
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
-## toasts), slots (slot circles: filled / open / closed, M20), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
+## toasts), slots (slot circles: filled / open / closed, M20), blueprints_storage + storage_buildings + demolish_square (M21), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
 ## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage + storage_tool (yard panel, Y tool), crops (farmhouse panel, M17), move + move_blocked (hut Move mode, M19), houses + houses_bare (night smoke, house panel needs row green/red, M18), goals / goals_coop / goals_founded (goal steps), tips (rule tips), title / title_load (title screen),
 ## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
@@ -132,6 +132,10 @@ func _run() -> void:
 	blueprints._show(Defs.building(&"house"))
 	await _frames(2)
 	await _shot(out, "blueprints_house")
+	blueprints.select_tab(&"storage")  # M21: the two storage buildings under the yard row
+	blueprints._show(Defs.building(&"storehouse"))
+	await _frames(2)
+	await _shot(out, "blueprints_storage")
 	blueprints.select_tab(&"paths")
 	blueprints._show_path(Defs.walkway(&"stone_road"))
 	await _frames(2)
@@ -310,8 +314,34 @@ func _run() -> void:
 	tools.set_mode(ToolController.Mode.STORAGE)
 	await _frames(3)
 	await _shot(out, "storage_tool")
+	tools.set_mode(ToolController.Mode.DEMOLISH)  # M21: X also removes yard squares
+	var hover_move := InputEventMouseMotion.new()
+	hover_move.position = tools.get_canvas_transform() * (Vector2(yard[5].cell * 16) + Vector2(8, 8))
+	root.push_input(hover_move, true)  # viewport coords (the window is scaled 2x)
+	await _frames(3)
+	await _shot(out, "demolish_square")
 	tools.set_mode(ToolController.Mode.SELECT)
 	tools.select(-1)
+	# Storage buildings (M21): a Storage Shed and a stocked Storehouse beside houses, its panel open.
+	var store_reserved := {}
+	var shed_id := w.peek_id()
+	host.submit({type = &"DebugPlaceBuilding", def_id = &"storage_shed", cell = DevSpawner.best_spot(w, &"storage_shed", store_reserved)})
+	host.advance_ticks(0)
+	var big_id := w.peek_id()
+	host.submit({type = &"DebugPlaceBuilding", def_id = &"storehouse", cell = DevSpawner.best_spot(w, &"storehouse", store_reserved)})
+	host.advance_ticks(0)
+	if w.buildings.has(big_id):
+		var big: Building = w.buildings[big_id]
+		for put: Array in [[0, &"wood", 10], [1, &"wood", 10], [2, &"stone", 8], [3, &"corn", 10], [4, &"egg", 6]]:
+			w._square_add(Storage.stack_key(big_id, put[0]), put[1], put[2])
+		w.first_town().recompute(w)
+		cam.position = Vector2(big.cell * 16) + Vector2(24, 24)
+		if w.buildings.has(shed_id):
+			cam.position = (Vector2(big.cell * 16) + Vector2((w.buildings[shed_id] as Building).cell * 16)) / 2.0 + Vector2(16, 16)
+		tools.select(big_id)
+		await _frames(4)
+		await _shot(out, "storage_buildings")
+		tools.select(-1)
 	cam.position = cam_was
 
 	var menu: GameMenu = ui.get_node("GameMenu")

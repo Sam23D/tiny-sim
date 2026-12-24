@@ -185,6 +185,8 @@ func _on_left_press(mb: InputEventMouseButton) -> void:
 				host.submit({type = &"Demolish" if b.is_complete() else &"CancelBuilding", building_id = b.id})
 			elif host.world.walkways.has(_hover):
 				host.submit({type = &"RemoveWalkway", cells = [_hover]})
+			elif host.world.storage.has(_hover):  # a yard square: its goods drop as a pile (M21)
+				host.submit({type = &"EraseStorage", cells = [_hover]})
 
 
 func _cancel() -> void:
@@ -317,7 +319,7 @@ func _refresh_ghost() -> void:
 			cells = _drag_cells_rect()
 		hint = storage_hint(host.world, cells, _drag_erase)
 	elif mode == Mode.DEMOLISH:
-		hint = "Click a building or walkway to remove it (blueprints are cancelled)"
+		hint = "Click a building, walkway or storage square to remove it (blueprints are cancelled)"
 	elif mode == Mode.PATH:
 		var cells: Array[Vector2i] = []
 		if _drag_start != null:
@@ -379,7 +381,7 @@ func _draw() -> void:
 			var b: Building = world.buildings.get(world.building_at.get(_hover, -1))
 			if b != null and b.id != world.towns[b.town_id].hub_id:
 				draw_rect(_cells_rect(b.cell, b.def().footprint), BAD_COLOR, true)
-			elif b == null and world.walkways.has(_hover):
+			elif b == null and (world.walkways.has(_hover) or world.storage.has(_hover)):
 				draw_rect(_cells_rect(_hover, Vector2i.ONE), BAD_COLOR, true)
 		Mode.PATH:
 			var cells: Array[Vector2i] = [_hover]
