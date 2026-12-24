@@ -5,7 +5,7 @@
 
 **Play in the browser: https://sam23d.github.io/tiny-sim/** · downloads: [Releases](https://github.com/Sam23D/tiny-sim/releases/latest)
 
-Town-management sim (working title **Tiny Hamlet**). Godot 4.5.1, GL Compatibility, 640×360 pixel viewport (integer scaling on desktop, fractional in the browser). Kenney Tiny Farm, Tiny Town, UI Pack – Pixel Adventure 2.0 (the UI skin), Emotes (villager bubbles) and the Kenney Mini font (all CC0) under `assets/kenney/`.
+Town-management sim (working title **Tiny Hamlet**). Godot 4.5.1, GL Compatibility, 640×360 pixel viewport (integer scaling on desktop, fractional in the browser). Kenney Tiny Farm, Tiny Town, Tiny Ski (winter), UI Pack – Pixel Adventure 2.0 (the UI skin), Emotes (villager bubbles) and the Kenney Mini font (all CC0) under `assets/kenney/`.
 
 Godot MCP Pro (editor automation) is used locally but is proprietary, so it is not in the repo: `addons/godot_mcp/` and `.mcp.json` are gitignored. Copy them in from the purchased package; the game and tests run without them.
 
@@ -21,8 +21,9 @@ sim/model/     Town, Building, ResourceNode, Worker, Job, FieldTile, Pile
 sim/systems/   Sleep, Construction, Gather, Farm, Haul, Housing, AutoFill, Job, Day, Movement,
                Goal, Growth, Population (static, stateless)
 sim/map/       MapData, MapGen (seeded), NavGrid (AStarGrid2D)
-data/          .tres defs + world_tileset.tres (source 0 = Tiny Town, 1 = Tiny Farm)
-view/          WorldView, FieldsView (TileMapLayers), WorkersView/WorkerView, DayNight (read-only)
+data/          .tres defs + world_tileset.tres (source 0 = Tiny Town, 1 = Tiny Farm, 2 = Tiny Ski,
+               3 = assets/seasons/winter_tiles.png)
+view/          WorldView, FieldsView (TileMapLayers), WorkersView/WorkerView, DayNight, SeasonSkin, Snowfall (read-only)
 ui/            TopBar, BuildMenu, BuildingPanel, WorkerPanel, JobsPanel, GoalsPanel, Toasts, Banner,
                GameMenu, SettingsPanel, theme
 scripts/       main.gd, SaveService (slots, autosave, F5/F9), GameSettings (settings.cfg), dev/
@@ -30,7 +31,7 @@ audio/         Sfx (event -> cue hooks; drop sounds in audio/sfx/)
 input/         ToolController (select/place/field/demolish/move + previews), GameHotkeys
 scenes/        main.tscn (game), dev/ (sandbox, defs gallery, workers, construction, farming, day loop, perf)
 tests/         headless tests, bench_m4.gd (perf), mcp_playtest.sh
-tools/         gen_data.gd (regenerates data/*.tres), ci/ (install_godot.sh, prepare_build.sh, HOW-TO-PLAY.txt)
+tools/         gen_data.gd (regenerates data/*.tres), gen_winter_tiles.gd (snowy road and soil tiles), ci/ (install_godot.sh, prepare_build.sh, HOW-TO-PLAY.txt)
 .github/       workflows ci.yml + release-web.yml, actions/godot-web-build (shared build steps)
 ```
 
@@ -57,6 +58,8 @@ Villagers walk at the speed of the ground (grass 1×, fields 0.7–0.9×, saplin
 **Villager emotes:** villagers say what's bothering them with short bubbles over their heads: a broken heart when leaving, a drop when thirsty, a carrot when hungry, zz when sleeping in the cold camp (no bed), a log when their house was cold, a sad or angry face when unhappy (angry: they leave at the next dawn), a cross when they had to drop goods (storage full), ? when their hut has nothing left in reach, … when there's nothing to do anywhere. Good news too: hearts for a new home, a smile at mood 80+, stars for a finished goal. Settings → "Villager emotes" switches between All, Problems and Off.
 
 **Work effects:** villagers swing their tools in chops and face what they're working. Each strike throws wood chips (and now and then a leaf), stone chips and dust, or leaves and a berry; a felled tree drops a shower of leaves and a rock crumbles when the last stones go. Effects pause with the game.
+
+**Seasons:** a year has four months of 7 days: spring, summer, autumn and winter. The top bar shows the day and season (`Day 23, Winter 2/7`); hover it for how long until winter or spring. In autumn (days 15–21) the trees and the forest turn orange; on day 20 a message warns that winter comes in 2 days; in winter (days 22–28) snow covers the land, the trees are snowy pines and light snow falls. Spring brings the grass back on day 29. For now the seasons only change the look; winter rules are coming.
 
 **Workers:** every workplace shows one circle per worker slot in its panel and in Jobs (J): a circle with a villager's face has them working there, an empty ring is open and the next idle villager takes it, a slashed ring is closed. Click a circle to open or close that slot; closing a filled one sends its villager off to the next open slot (Jobs order decides which building fills first). One villager always stays free to build while blueprints wait.
 
