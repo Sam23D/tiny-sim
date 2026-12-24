@@ -5,7 +5,7 @@
 
 **Play in the browser: https://sam23d.github.io/tiny-sim/** · downloads: [Releases](https://github.com/Sam23D/tiny-sim/releases/latest)
 
-Town-management sim (working title **Tiny Hamlet**). Godot 4.5.1, GL Compatibility, 640×360 pixel viewport (integer scaling on desktop, fractional in the browser). Kenney Tiny Farm, Tiny Town, UI Pack – Pixel Adventure 2.0 (the UI skin) and the Kenney Mini font (all CC0) under `assets/kenney/`.
+Town-management sim (working title **Tiny Hamlet**). Godot 4.5.1, GL Compatibility, 640×360 pixel viewport (integer scaling on desktop, fractional in the browser). Kenney Tiny Farm, Tiny Town, UI Pack – Pixel Adventure 2.0 (the UI skin), Emotes (villager bubbles) and the Kenney Mini font (all CC0) under `assets/kenney/`.
 
 Godot MCP Pro (editor automation) is used locally but is proprietary, so it is not in the repo: `addons/godot_mcp/` and `.mcp.json` are gitignored. Copy them in from the purchased package; the game and tests run without them.
 
@@ -53,6 +53,8 @@ Villagers walk at the speed of the ground (grass 1×, fields 0.7–0.9×, saplin
 **Storage yards:** goods are kept on painted yard squares, each holding up to **10 of one good** (logs, rock piles, crop crates, barrels, baskets and buckets show what's there, with dots for how full). A new game starts with a 4×4 yard beside the camp. Press **Y** (or B → Storage tab → Storage yard) and drag to paint more squares for free; Ctrl+drag erases, or click a square with the demolish tool (X) (goods on erased squares drop as a pile). Villagers top up a matching stack first, then the nearest empty square, and drop goods on the ground only when no square has room for that good. Click a square to see it ("This square: Carrot 7/10") and the whole yard: a capacity bar, then each good with its icon and amount (hover a row for the town's total). The same icons show the town's stock in the top bar and the costs in the blueprint menu, where the goods you're short of turn red.
 
 **Storage buildings** (Storage tab): a **Storage Shed** (2×2, 8 wood) holds 6 stacks and a stone **Storehouse** (3×3, 20 wood + 10 stone) holds 20, each stack 10 of one good like a yard square. They pack more goods into less ground than the yard. Villagers store and fetch at the door; click one to see its goods. Demolishing one drops its goods as a pile at the door. The demolish tool (X) also removes single yard squares with a click.
+
+**Villager emotes:** villagers say what's bothering them with short bubbles over their heads: a broken heart when leaving, a drop when thirsty, a carrot when hungry, zz when sleeping in the cold camp (no bed), a log when their house was cold, a sad or angry face when unhappy (angry: they leave at the next dawn), a cross when they had to drop goods (storage full), ? when their hut has nothing left in reach, … when there's nothing to do anywhere. Good news too: hearts for a new home, a smile at mood 80+, stars for a finished goal. Settings → "Villager emotes" switches between All, Problems and Off.
 
 **Workers:** every workplace shows one circle per worker slot in its panel and in Jobs (J): a circle with a villager's face has them working there, an empty ring is open and the next idle villager takes it, a slashed ring is closed. Click a circle to open or close that slot; closing a filled one sends its villager off to the next open slot (Jobs order decides which building fills first). One villager always stays free to build while blueprints wait.
 
