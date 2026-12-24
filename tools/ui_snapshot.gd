@@ -2,7 +2,7 @@ extends SceneTree
 ## UI snapshots for visual checks (local only: needs a GPU window, not run in CI).
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
-## toasts), slots (slot circles: filled / open / closed, M20), blueprints_storage + storage_buildings + demolish_square (M21), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
+## toasts), slots (slot circles: filled / open / closed, M20), blueprints_storage + storage_buildings + demolish_square (M21), emotes (villager bubbles, M22), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
 ## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage + storage_tool (yard panel, Y tool), crops (farmhouse panel, M17), move + move_blocked (hut Move mode, M19), houses + houses_bare (night smoke, house panel needs row green/red, M18), goals / goals_coop / goals_founded (goal steps), tips (rule tips), title / title_load (title screen),
 ## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
@@ -342,6 +342,24 @@ func _run() -> void:
 		await _frames(4)
 		await _shot(out, "storage_buildings")
 		tools.select(-1)
+	cam.position = cam_was
+	# Villager emotes (M22): daytime, one bubble each over the villagers nearest the camp.
+	while w.is_night() or w.time_of_day() < 30:
+		host.advance_ticks(1)
+	var emotes: EmoteLayer = main.get_node("WorldView/Emotes")
+	emotes.clear()
+	var camp: Vector2i = (w.buildings[w.first_town().hub_id] as Building).door_front()
+	var near: Array = w.workers.values().filter(func(v: Worker) -> bool: return EmoteRules.visible(v) and not v.leaving)
+	near.sort_custom(func(a: Worker, b: Worker) -> bool: return Vector2(a.cell - camp).length() < Vector2(b.cell - camp).length())
+	var shown: Array[StringName] = [&"leaving", &"thirsty", &"hungry", &"cold", &"angry", &"dropped", &"nothing", &"idle", &"home", &"happy", &"goal", &"camp", &"sad"]
+	for i in mini(near.size(), shown.size()):
+		emotes.push((near[i] as Worker).id, shown[i])
+	emotes.advance(0.01)
+	cam.position = Vector2(camp * 16)
+	await _frames(4)
+	emotes.advance(0.01)
+	await _shot(out, "emotes")
+	emotes.clear()
 	cam.position = cam_was
 
 	var menu: GameMenu = ui.get_node("GameMenu")

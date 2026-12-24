@@ -1,9 +1,11 @@
 class_name SettingsPanel
 extends PanelContainer
-## Window scale, fullscreen, volume and key bindings. Click a key, then press the new one
+## Window scale, fullscreen, volume, rule tips, villager emotes (M22) and key bindings. Click a key, then press the new one
 ## (Esc cancels). Back, ×, Esc or a click outside returns to the menu that opened it.
 
 @export var settings: GameSettings
+
+const EMOTE_LABELS := {&"all": "All", &"problems": "Problems", &"off": "Off"}
 
 var _back_to: Control
 var _listening: StringName = &""
@@ -14,6 +16,7 @@ var _key_buttons: Dictionary = {}  # action -> Button
 @onready var _volume: Button = %Volume
 @onready var _tips_on: Button = %TipsOn
 @onready var _tips_reset: Button = %TipsReset
+@onready var _emotes: Button = %Emotes
 @onready var _keys: VBoxContainer = %Keys
 @onready var _reset: Button = %Reset
 @onready var _back: Button = %Back
@@ -31,6 +34,7 @@ func _ready() -> void:
 	_reset.pressed.connect(settings.reset_keys)
 	_tips_on.pressed.connect(func() -> void: settings.set_tips(not settings.tips_on))
 	_tips_reset.pressed.connect(settings.reset_tips)
+	_emotes.pressed.connect(settings.cycle_emotes)
 	_back.pressed.connect(close)
 	for pair in GameSettings.REMAPPABLE:
 		var row := HBoxContainer.new()
@@ -88,5 +92,6 @@ func _refresh() -> void:
 	_volume.text = "Volume %d%%" % roundi(settings.volume * 100)
 	_tips_on.text = "Rule tips: %s" % ("on" if settings.tips_on else "off")
 	_tips_reset.disabled = settings.seen_tips.is_empty()
+	_emotes.text = "Villager emotes: %s" % EMOTE_LABELS[settings.emotes]
 	for action: StringName in _key_buttons:
 		(_key_buttons[action] as Button).text = "..." if action == _listening else settings.key_label(action)

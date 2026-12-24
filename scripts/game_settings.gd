@@ -1,7 +1,7 @@
 class_name GameSettings
 extends Node
 ## Player settings in user://settings.cfg: window scale, fullscreen, volume, key bindings, and
-## rule tips (on/off and which first-time tips were seen, M14). Headless runs (tests) use
+## rule tips (on/off and which first-time tips were seen, M14) and villager emotes (M22). Headless runs (tests) use
 ## user://settings_headless.cfg so they never mark the player's tips as seen.
 ## Rebinding replaces an action's first key and keeps any others (e.g. arrows next to WASD).
 
@@ -16,6 +16,8 @@ const REMAPPABLE := [
 	[&"cam_up", "Pan up"], [&"cam_down", "Pan down"], [&"cam_left", "Pan left"], [&"cam_right", "Pan right"],
 ]
 const SCALES := [1, 2, 3, 4]
+## Villager emotes (M22): every bubble, only problems, or none.
+const EMOTE_MODES: Array[StringName] = [&"all", &"problems", &"off"]
 const BASE_SIZE := Vector2i(640, 360)
 ## Window scales saved before this width (320x180 base) are halved on load.
 const OLD_BASE_WIDTH := 320
@@ -28,6 +30,7 @@ var volume := 0.8
 var keys: Dictionary = {}  # action -> physical keycode overriding the project default
 var tips_on := true
 var seen_tips: Dictionary = {}  # rule id (String) -> true
+var emotes: StringName = &"all"
 var _defaults: Dictionary = {}  # action -> project default physical keycode
 
 
@@ -73,6 +76,13 @@ func reset_keys() -> void:
 ## Tips change no display state, so they save without apply() (which would re-centre the window).
 func set_tips(on: bool) -> void:
 	tips_on = on
+	save_file()
+	changed.emit()
+
+
+## Next emote mode (All -> Problems -> Off -> All). No display state: saves without apply().
+func cycle_emotes() -> void:
+	emotes = EMOTE_MODES[(EMOTE_MODES.find(emotes) + 1) % EMOTE_MODES.size()]
 	save_file()
 	changed.emit()
 
@@ -127,6 +137,8 @@ func load_file() -> void:
 	fullscreen = cfg.get_value("display", "fullscreen", fullscreen)
 	volume = cfg.get_value("audio", "volume", volume)
 	tips_on = bool(cfg.get_value("tips", "on", true))
+	var mode := StringName(str(cfg.get_value("emotes", "mode", "all")))
+	emotes = mode if EMOTE_MODES.has(mode) else &"all"
 	seen_tips.clear()
 	for id in cfg.get_value("tips", "seen", []):
 		seen_tips[String(id)] = true
@@ -147,6 +159,7 @@ func save_file() -> void:
 		cfg.set_value("keys", String(action), keys[action])
 	cfg.set_value("tips", "on", tips_on)
 	cfg.set_value("tips", "seen", seen_tips.keys())
+	cfg.set_value("emotes", "mode", String(emotes))
 	cfg.save(path)
 
 

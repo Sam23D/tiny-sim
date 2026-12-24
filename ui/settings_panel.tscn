@@ -56,6 +56,11 @@ size_flags_horizontal = 3
 focus_mode = 0
 text = "Show tips again"
 
+[node name="Emotes" type="Button" parent="Box"]
+unique_name_in_owner = true
+focus_mode = 0
+text = "Villager emotes: All"
+
 [node name="KeysTitle" type="Label" parent="Box"]
 text = "Keys (click, then press a key)"
 

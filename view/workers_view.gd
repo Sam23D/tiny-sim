@@ -54,6 +54,11 @@ func _clear() -> void:
 	_selected = -1
 
 
+## The on-screen view of a worker, or null (EmoteLayer follows it).
+func view_of(worker_id: int) -> WorkerView:
+	return _views.get(worker_id)
+
+
 func _on_worker_selected(worker_id: int) -> void:
 	if _views.has(_selected):
 		_views[_selected].set_selected(false)
