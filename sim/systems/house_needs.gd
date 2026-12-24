@@ -317,6 +317,26 @@ static func cold_points(day: int) -> int:
 
 
 ## Food held in the town's pantries (counts toward the newcomers' food check).
+## What the rest of winter takes against what the town holds (M26 Pop tooltip, M27 Stash step):
+## {food, food_need, wood, wood_need, days}. `days` is the rest of winter in winter, else a whole
+## winter (7). Food: 1 a villager a day; firewood: 1 an occupied house a night. Counts the yard
+## (and storage buildings) plus house pantries.
+static func winter_needs(world: WorldState, town: Town) -> Dictionary:
+	var days := Calendar.DAYS_PER_MONTH
+	if Calendar.is_winter(world.day):
+		days = Calendar.days_until(world.day, &"spring")
+	var houses := 0
+	var wood := town.amount(FUEL)
+	for bid in town.building_ids:
+		var b: Building = world.buildings[bid]
+		if is_house(b) and not b.residents.is_empty():
+			houses += 1
+			wood += int(b.pantry.get(FUEL, 0))
+	var pop := town.worker_ids.size()
+	return {food = town.food() + pantry_food(world, town), food_need = pop * days,
+		wood = wood, wood_need = houses * WINTER_NIGHTS_PER_WOOD * days, days = days}
+
+
 static func pantry_food(world: WorldState, town: Town) -> int:
 	var n := 0
 	for bid in town.building_ids:

@@ -24,6 +24,8 @@ var job_order: Array[int] = []
 var autofill_dirty: bool = false
 ## Index of the current goal step (GoalSystem.STEPS); STEPS.size() once founded.
 var goal_step: int = 0
+## Day the current step became current (M27): the survive step is judged at a later spring dawn.
+var goal_since: int = 1
 ## Field cells harvested at least once (the harvest step).
 var harvested_cells: Dictionary = {}
 var founded: bool = false

@@ -73,7 +73,7 @@ func _step_id(town: Town) -> StringName:
 func _test_steps_data() -> void:
 	Defs.ensure_loaded()
 	var steps: Array = GoalSystem.STEPS
-	_check(steps.size() == 13, "13 steps (%d)" % steps.size())
+	_check(steps.size() == 16, "16 steps since M27 (%d)" % steps.size())
 	var ids := {}
 	for s: Dictionary in steps:
 		ids[s.id] = true
@@ -83,10 +83,12 @@ func _test_steps_data() -> void:
 	_check(ids.size() == steps.size(), "step ids unique")
 	var order: Array = steps.map(func(s: Dictionary) -> StringName: return s.get("def", s.kind))
 	_check(order == [&"woodcutter", &"well", &"house", &"forager", &"house", &"quarry", &"storage_stacks", &"farmhouse",
-		&"house_mood", &"harvested", &"chicken_coop", &"house", &"population"], "step order (%s)" % [order])
+		&"house_mood", &"harvested", &"chicken_coop", &"food_kinds", &"house", &"population", &"winter_stock", &"survive_winter"],
+		"step order (M27: food kinds, stash, survive) (%s)" % [order])
 	var last: Dictionary = steps.back()
-	_check(last.kind == &"population" and last.target == 20, "last step: 20 villagers")
-	_check(steps[4].target == 3 and steps[GoalSystem.index_of(&"S_houses6")].target == 6, "house steps count 3 then 6 houses in total")
+	_check(last.kind == &"survive_winter" and last.target == 15, "last step: survive the winter with 15 (M27)")
+	_check(steps[GoalSystem.index_of(&"S_pop20")].target == 20, "20 villagers before the winter steps")
+	_check(steps[GoalSystem.index_of(&"S_houses3")].target == 3 and steps[GoalSystem.index_of(&"S_houses6")].target == 6, "house steps count 3 then 6 houses in total")
 
 
 # --- sim ---
@@ -152,10 +154,12 @@ func _test_harvest_and_population() -> void:
 	_check(not town.founded and founded.is_empty(), "19 villagers: not yet")
 	_cmd(host, {type = &"DebugSpawnWorkers", count = 1})
 	host.advance_ticks(1)
-	_check(town.founded and founded.size() == 1 and town.goal_step == GoalSystem.STEPS.size(), "20 villagers found the hamlet")
+	_check(not town.founded and founded.is_empty() and _step_id(town) == &"S_stash", "20 villagers: on to the stash step, not founded yet (M27)")
+	town.goal_step = GoalSystem.STEPS.size()  # fixture: founded (test_m27 plays the winter)
+	town.founded = true
 	_check(GoalSystem.current(town).is_empty(), "no current step once founded")
 	host.advance_ticks(5)
-	_check(founded.size() == 1, "TownFounded only once")
+	_check(founded.is_empty() and town.founded, "no step to check once founded")
 	host.free()
 
 
@@ -250,7 +254,7 @@ func _test_panel() -> void:
 	_check(not panel.flashing() and title.theme_type_variation == &"Label", "the flash ends")
 
 	# Houses: no worker line. Harvest and population: their own lines.
-	town.goal_step = 4
+	town.goal_step = GoalSystem.index_of(&"S_houses3")
 	host.submit({type = &"DebugGrant", items = {&"berries": 1}})
 	host.advance_ticks(0)
 	await _frames(2)

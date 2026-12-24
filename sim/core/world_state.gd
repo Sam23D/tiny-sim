@@ -43,8 +43,8 @@ func apply(ev: Dictionary) -> void:
 			tick += 1
 		&"DayStarted":
 			day = ev.day
-		&"ArrivalSkipped", &"NightFell":
-			pass  # reports only (M14): the UI explains the rule
+		&"ArrivalSkipped", &"NightFell", &"WinterSurvivalFailed":
+			pass  # reports only (M14, M27): the UI explains the rule
 		&"WorkplaceIdle":
 			(buildings[ev.building_id] as Building).idle_reported = true
 		&"WorkplaceBusy":
@@ -361,7 +361,9 @@ func apply(ev: Dictionary) -> void:
 		&"WorkerLeft":
 			workers.erase(ev.worker_id)
 		&"GoalCompleted":
-			(towns[ev.town_id] as Town).goal_step = int(ev.index) + 1
+			var gt: Town = towns[ev.town_id]
+			gt.goal_step = int(ev.index) + 1
+			gt.goal_since = day
 		&"TownFounded":
 			towns[ev.town_id].founded = true
 		&"TownLost":

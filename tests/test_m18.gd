@@ -407,7 +407,8 @@ func _test_saves() -> void:
 		if int(d.id) == wk.id:
 			d.homeless_days = 2
 	data.version = 7
-	(data.towns[0] as Dictionary).goal_step = GoalSystem.index_of(&"S_harvest") - 1  # S_harvest's old index
+	(data.towns[0] as Dictionary).goal_step = GoalSystem.OLD_V10_IDS.find(&"S_harvest") - 1  # S_harvest's v7 index
+	(data.towns[0] as Dictionary).erase("goal_id")
 	var old := LocalHost.new()
 	_check(old.load_state(data), "a v7 save loads")
 	var oh: Building = old.world.buildings[house.id]

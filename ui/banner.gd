@@ -24,7 +24,8 @@ func _on_event(ev: Dictionary) -> void:
 		&"WorldCreated", &"WorldLoaded":
 			visible = false
 		&"TownFounded":
-			_show("Hamlet founded!", "%d villagers call it home on day %d." % [world.first_town().worker_ids.size(), world.day], true)
+			# M27: founded at a spring dawn, once enough villagers made it through the winter.
+			_show("Hamlet founded!", "%d villagers made it through the winter (day %d)." % [world.first_town().worker_ids.size(), world.day], true)
 		&"TownLost":
 			_show("The hamlet is empty", "Everyone had left by day %d." % world.day, false)
 

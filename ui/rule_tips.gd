@@ -27,6 +27,7 @@ const RULES := {
 	&"left_thirsty": {kind = K.WARN, text = "{name} left: unhappy, thirsty", many = "{n} left: unhappy, thirsty", tip = &"water"},
 	&"storage_full": {kind = K.WARN, text = "Storage full: goods dropped", tip = &"storage"},
 	&"built": {kind = K.INFO, text = "{building} built"},
+	&"winter_failed": {kind = K.WARN, text = "Winter took too many: {have}/{need}. Survive next winter with {need}", tip = &"winter_goal"},
 	&"needs_worker": {kind = K.INFO, text = "{building} built: no idle villager for it", tip = &"jobs"},
 	&"no_builders": {kind = K.WARN, text = "No builders free", tip = &"builders"},
 	&"nothing_in_reach": {kind = K.WARN, text = "{building}: nothing left in reach", tip = &"regrow"},
@@ -63,6 +64,7 @@ const TIPS := {
 	&"trough": "A rancher fills the trough from storage. After 2 dry days the animals die.",
 	&"seasons": "A year has 4 months of 7 days: spring, summer, autumn and winter. Winter is hard: stock up in autumn. Hover the top bar's stock for what winter needs.",
 	&"winter": "In winter nothing grows: fields rest, trees and bushes don't come back, and nobody sows. Frost kills corn and cabbage; carrots and turnips wait in the ground. Houses burn 1 wood every night and the cold hurts more. No newcomers until spring.",
+	&"winter_goal": "The hamlet is founded at a spring dawn with enough villagers. Spring comes every 28 days: stash food and firewood again and keep everyone fed, warm and housed.",
 }
 ## The "winter in N days" warning fires this many days before winter (M24).
 const WINTER_WARN_DAYS := 2
@@ -170,6 +172,8 @@ func _on_event(ev: Dictionary) -> void:
 			var i := GoalSystem.index_of(ev.step)
 			if i >= 0:
 				fire(&"goal", {name = GoalSystem.STEPS[i].title})
+		&"WinterSurvivalFailed":
+			fire(&"winter_failed", {have = ev.have, need = ev.need})
 
 
 ## Shows a rule's line, with its tip the first time (when tips are on). `once` rules only

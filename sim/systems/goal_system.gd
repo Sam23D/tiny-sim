@@ -1,10 +1,13 @@
 class_name GoalSystem
-## Goal steps (M13, spec §11): one ordered step at a time. A building step for a workplace
-## (woodcutter, well, ...) also needs a worker assigned to one of them. Only the current step is checked,
-## every tick; when it's met, GoalCompleted moves the town to the next one. A step already met
-## when it comes up (a building put up early) completes on the next tick, so every step gets
-## its own event. Passing the last step (20 villagers) founds the hamlet (TownFounded).
-## Nobody left at a rollover -> TownLost.
+## Goal steps (M13, spec §11; reworked in M27): one ordered step at a time. A building step for a
+## workplace (woodcutter, well, ...) also needs a worker assigned to one of them. Only the current
+## step is checked, every tick; when it's met, GoalCompleted moves the town to the next one (and
+## stamps `goal_since`). A step already met when it comes up (a building put up early) completes
+## on the next tick, so every step gets its own event.
+## M27: the steps teach food variety and winter. The last step, Survive the winter, is
+## checked only at a spring dawn (on_day, after emigration) and only if it was current before
+## that dawn: enough villagers found the hamlet (TownFounded); too few emit WinterSurvivalFailed
+## and the step waits for the next spring. Nobody left at a rollover -> TownLost.
 
 const STEPS := [
 	{id = &"S_woodcutter", kind = &"building", def = &"woodcutter", target = 1,
@@ -22,18 +25,27 @@ const STEPS := [
 	{id = &"S_storage", kind = &"storage_stacks", target = 24,
 		title = "Grow storage", hint = "Each stack holds 10 of one good."},
 	{id = &"S_farmhouse", kind = &"building", def = &"farmhouse", target = 1,
-		title = "Build a Farmhouse", hint = "Steady food. Pick its crop in its panel."},
+		title = "Build a Farmhouse", hint = "Pick its crop in its panel. Root crops survive winter."},
 	{id = &"S_happy", kind = &"house_mood", target = 70,
-		title = "Keep a house happy", hint = "Click a house to see what it needs."},
+		title = "Keep a house happy", hint = "Fed, warm, own bed. Click a house to see what it needs."},
 	{id = &"S_harvest", kind = &"harvested", target = 6,
 		title = "Harvest 6 fields", hint = "Press F, paint fields by the Farmhouse."},
 	{id = &"S_coop", kind = &"building", def = &"chicken_coop", target = 1,
 		title = "Build a Chicken Coop", hint = "Eggs every day. Give it a rancher."},
+	{id = &"S_variety", kind = &"food_kinds", target = 3,
+		title = "3 kinds of food at home", hint = "More kinds at home, happier villagers, more newcomers."},
 	{id = &"S_houses6", kind = &"building", def = &"house", target = 6,
 		title = "Build 6 Houses", hint = "Room for the hamlet to grow."},
 	{id = &"S_pop20", kind = &"population", target = 20,
-		title = "Reach 20 villagers", hint = "Needs free beds, food and water."},
+		title = "Reach 20 villagers", hint = "Free beds, food and water. Nobody comes in winter."},
+	{id = &"S_stash", kind = &"winter_stock", target = 1,
+		title = "Stash food and wood for winter", hint = "Winter: nothing grows, houses burn a log a night."},
+	{id = &"S_winter", kind = &"survive_winter", target = 15,
+		title = "Survive the winter", hint = "Reach spring with 15 villagers."},
 ]
+## The steps before M27 (save v10 and older stored an index into this list).
+const OLD_V10_IDS: Array[StringName] = [&"S_woodcutter", &"S_well", &"S_house1", &"S_forager", &"S_houses3",
+	&"S_quarry", &"S_storage", &"S_farmhouse", &"S_happy", &"S_harvest", &"S_coop", &"S_houses6", &"S_pop20"]
 
 
 static func tick(world: WorldState, emit: Callable) -> void:
@@ -52,6 +64,22 @@ static func on_day(world: WorldState, emit: Callable) -> void:
 	for town: Town in world.towns.values():
 		if not town.lost and town.worker_ids.is_empty():
 			emit.call(&"TownLost", {town_id = town.id})
+			continue
+		var step := current(town)
+		if town.founded or town.lost or step.get("kind", &"") != &"survive_winter" or not spring_check_due(world, town):
+			continue
+		var have := town.worker_ids.size()  # leavers left the list at this dawn's emigration
+		if have >= int(step.target):
+			emit.call(&"GoalCompleted", {town_id = town.id, step = step.id, index = town.goal_step})
+			emit.call(&"TownFounded", {town_id = town.id})
+		else:
+			emit.call(&"WinterSurvivalFailed", {town_id = town.id, have = have, need = int(step.target)})
+
+
+## The survive step is judged at a spring dawn, if it was already the step before that dawn.
+static func spring_check_due(world: WorldState, town: Town) -> bool:
+	var day := world.day
+	return Calendar.enabled and Calendar.season_starts(day) and Calendar.season(day) == &"spring" and town.goal_since < day
 
 
 ## The town's current step, or {} once every step is done.
@@ -88,6 +116,18 @@ static func progress(world: WorldState, town: Town, step: Dictionary) -> int:
 				if HouseNeeds.is_house(b):
 					best = maxi(best, HouseNeeds.house_mood(world, b))
 			return best
+		&"food_kinds":  # M27: the house holding the most kinds of food
+			var most := 0
+			for bid in town.building_ids:
+				var b: Building = world.buildings[bid]
+				if HouseNeeds.is_house(b):
+					most = maxi(most, HouseNeeds.kinds(b.pantry).size())
+			return most
+		&"winter_stock":  # M27: food and firewood both cover the winter
+			var n := HouseNeeds.winter_needs(world, town)
+			return 1 if n.food >= n.food_need and n.wood >= n.wood_need else 0
+		&"survive_winter":
+			return town.worker_ids.size()
 	return 0
 
 
@@ -117,9 +157,18 @@ static func open_slots(world: WorldState, town: Town, step: Dictionary) -> int:
 
 
 static func met(world: WorldState, town: Town, step: Dictionary) -> bool:
+	if step.kind == &"survive_winter":  # judged only at a spring dawn (on_day)
+		return false
 	if progress(world, town, step) < int(step.target):
 		return false
 	return not needs_worker(step) or staffed(world, town, step) >= 1
+
+
+## A v10-or-older saved index (into OLD_V10_IDS) as an index into STEPS.
+static func from_v10_index(index: int) -> int:
+	if index < 0 or index >= OLD_V10_IDS.size():
+		return index
+	return index_of(OLD_V10_IDS[index])
 
 
 ## For saves from before M13: the first step not met yet by what the town has now.

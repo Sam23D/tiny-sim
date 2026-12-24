@@ -198,10 +198,11 @@ func _test_scripted_win() -> void:
 	var seeds: Array = Array(OS.get_environment("SEEDS").split(",")).map(func(s: String) -> int: return int(s)) \
 		if OS.has_environment("SEEDS") else [11, 21]
 	for map_seed: int in seeds:
-		var result := _play_to_win(map_seed, 30)
+		var result := _play_to_win(map_seed, 60)
 		var day: int = result.day
 		_check(result.founded, "seed %d: town founded (day %d, step %s)" % [map_seed, day, result.goals])
-		_check(day >= 12 and day <= 24, "seed %d: win on day %d, target 12-24 (20 villagers; 1-3 newcomers a day since M18)" % [map_seed, day])
+		# M27: founded at a spring dawn after surviving a winter: day 29, or day 57 a year later.
+		_check(day == 29 or day == 57, "seed %d: founded on day %d, target the first or second spring (29 or 57)" % [map_seed, day])
 		print("  scripted win seed %d: day %d (%s)" % [map_seed, day, result.log])
 
 
@@ -238,6 +239,8 @@ func _play_to_win(map_seed: int, max_days: int, play_on_to := -1) -> Dictionary:
 		&"house", &"well", &"house", &"house", &"forager", &"house", &"house", &"well"]
 	var reserved := {}
 	var painted := false
+	var carrots := false
+	var farmed := {}  # farmhouse id -> true once its fields are painted
 	var log := PackedStringArray()
 	if OS.has_environment("TRACE"):
 		host.event_emitted.connect(func(ev: Dictionary) -> void:
@@ -259,6 +262,14 @@ func _play_to_win(map_seed: int, max_days: int, play_on_to := -1) -> Dictionary:
 					_cmd(host, {type = &"PlaceBuilding", def_id = plan[0], cell = spot})
 					log.append("%s@d%d" % [plan[0], w.day])
 				plan.pop_front()
+		# M27: from the variety step on, the farms grow carrots: a third kind beside the stored
+		# cabbage and berries, and a crop that waits in the ground through winter.
+		if not carrots and GoalSystem.index_of(GoalSystem.current(town).get("id", &"")) >= GoalSystem.index_of(&"S_variety"):
+			carrots = true
+			for b: Building in w.buildings.values():
+				if b.def_id == &"farmhouse":
+					_cmd(host, {type = &"SetFarmCrop", building_id = b.id, crop = &"carrot"})
+			log.append("carrots@d%d" % w.day)
 		if not painted:
 			for b: Building in w.buildings.values():
 				if b.def_id == &"farmhouse" and b.is_complete():
@@ -283,6 +294,35 @@ func _play_to_win(map_seed: int, max_days: int, play_on_to := -1) -> Dictionary:
 							extra.append(c)
 					if not extra.is_empty():
 						_cmd(host, {type = &"EraseField", cells = extra})
+		# M27 stash step: when the food falls short of what winter takes, another farmhouse (3 at
+		# most) with 8 carrot fields; open slots take the idle villagers.
+		if w.time_of_day() == 0 and GoalSystem.current(town).get("kind", &"") == &"winter_stock" and not plan.has(&"farmhouse") \
+				and town.blueprint_count(w) == 0:
+			var need := HouseNeeds.winter_needs(w, town)
+			if need.food < need.food_need and w.buildings.values().filter(func(f: Building) -> bool: return f.def_id == &"farmhouse").size() < 3:
+				plan.push_front(&"farmhouse")
+		if painted:
+			for b: Building in w.buildings.values():
+				if b.def_id != &"farmhouse" or not b.is_complete() or farmed.has(b.id):
+					continue
+				farmed[b.id] = true
+				if w.fields.values().any(func(f: FieldTile) -> bool: return f.farm_id == b.id):
+					continue  # the first farm, painted above
+				_cmd(host, {type = &"SetFarmCrop", building_id = b.id, crop = &"carrot"})
+				var cells: Array[Vector2i] = []
+				for dy in range(-5, 6):
+					for dx in range(-5, 6):
+						var c := Vector2i(b.center()) + Vector2i(dx, dy)
+						if not w.fields.has(c):
+							cells.append(c)
+				_cmd(host, {type = &"PaintField", cells = cells})
+				var mine: Array[Vector2i] = []
+				for c: Vector2i in w.fields:
+					if (w.fields[c] as FieldTile).farm_id == b.id:
+						mine.append(c)
+				if mine.size() > 8:
+					_cmd(host, {type = &"EraseField", cells = mine.slice(8)})
+				log.append("farm2@d%d" % w.day)
 		var storage_step: bool = GoalSystem.current(town).get("kind", &"") == &"storage_stacks"
 		if (town.empty_squares < 3 or (storage_step and town.stacks < 24)) and w.time_of_day() % 20 == 0:
 			_grow_yard(host, 8)
@@ -317,6 +357,15 @@ func _play_to_win(map_seed: int, max_days: int, play_on_to := -1) -> Dictionary:
 				if not b.is_complete():
 					bps.append("%s(%s)" % [b.def_id, ConstructionSystem.stage_of(w, b)])
 			print("      next %s, blueprints %s, beds free %d, storage %d/%d" % [plan.slice(0, 2), bps, town.free_beds(w), town.used(), town.capacity])
+			if OS.has_environment("TRACE_PANTRY"):
+				var pantries := PackedStringArray()
+				for b: Building in w.buildings.values():
+					if HouseNeeds.is_house(b):
+						pantries.append(str(b.pantry))
+				print("      stock %s pantries %s" % [town.stock, " ".join(pantries)])
+				for b: Building in w.buildings.values():
+					if b.def_id == &"chicken_coop":
+						print("      coop animals %d trough %d eggs %d workers %s" % [b.animals, b.trough, b.eggs if &"eggs" in b else -1, b.workers])
 		if town.founded and founded_day < 0:
 			founded_day = w.day
 			if play_on_to <= 0:

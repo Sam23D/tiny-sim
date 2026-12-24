@@ -6,9 +6,10 @@ class_name SaveGame
 ## 2 (M10) adds walkways; 3 (M11) adds pen state on buildings; 4 (M13) replaces the goal
 ## set with goal_step; 5 (M14) adds idle_reported on buildings; 6 (M16) moves goods from
 ## buildings to storage squares; 9 (M19) shrinks the gathering huts to 2x2; 10 (M20) saves each
-## workplace's open/closed slots and drops the town's auto_fill. Older saves still load (see
-## _migrate_storage, V8_DOORS, _v9_slots).
-const VERSION := 10
+## workplace's open/closed slots and drops the town's auto_fill; 11 (M27) saves the goal step by
+## id (`goal_id`, "" once founded) and the day it started (`goal_since`), so inserting steps needs
+## no migration. Older saves still load (see _migrate_storage, V8_DOORS, _v9_slots, OLD_V10_IDS).
+const VERSION := 11
 ## Doors of the gathering huts before M19 (3x3 / 2x3). A v8 hut keeps its door on the same
 ## world cell, so the 2x2 hut sits inside its old footprint and can't overlap anything.
 const V8_DOORS := {&"woodcutter": Vector2i(1, 2), &"forager": Vector2i(1, 2), &"quarry": Vector2i(1, 2)}
@@ -23,7 +24,8 @@ static func capture(world: WorldState, last_event_id: int) -> Dictionary:
 	for t: Town in world.towns.values():
 		towns.append({id = t.id, name = t.name, hub_id = t.hub_id, building_ids = t.building_ids,
 			worker_ids = t.worker_ids, job_order = t.job_order,
-			goal_step = t.goal_step, harvested = _cells(t.harvested_cells.keys()), founded = t.founded, lost = t.lost})
+			goal_id = String(GoalSystem.current(t).get("id", &"")), goal_since = t.goal_since,
+			harvested = _cells(t.harvested_cells.keys()), founded = t.founded, lost = t.lost})
 	var buildings := []
 	for b: Building in world.buildings.values():
 		buildings.append({id = b.id, def = b.def_id, town_id = b.town_id, cell = _v(b.cell),
@@ -80,7 +82,12 @@ static func restore(data: Dictionary) -> WorldState:
 		t.worker_ids.assign(_ints(d.worker_ids))
 		t.job_order.assign(_ints(d.job_order))
 		t.autofill_dirty = true
-		t.goal_step = int(d.get("goal_step", -1))  # -1: pre-M13 save, mapped once buildings load
+		if version >= 11:  # by id (M27); an unknown id falls back to the first unmet step below
+			t.goal_step = GoalSystem.STEPS.size() if d.founded else GoalSystem.index_of(StringName(d.get("goal_id", "")))
+			t.goal_since = int(d.get("goal_since", 1))
+		else:
+			t.goal_step = int(d.get("goal_step", -1))  # -1: pre-M13 save, mapped once buildings load
+			t.goal_since = int(data.get("day", 1))
 		for c in d.harvested:
 			t.harvested_cells[_cell(c)] = true
 		t.founded = d.founded
@@ -171,9 +178,11 @@ static func restore(data: Dictionary) -> WorldState:
 	if version < 6 and not data.has("storage"):
 		_migrate_storage(world, data, retired)
 	for t: Town in world.towns.values():
-		if version < 8 and t.goal_step > GoalSystem.index_of(&"S_farmhouse"):  # M18 added S_happy after it
+		if version < 8 and t.goal_step > GoalSystem.OLD_V10_IDS.find(&"S_farmhouse"):  # M18 added S_happy after it
 			t.goal_step += 1
-		if t.goal_step < 0:  # pre-M13: founded stays founded, else the first step not met yet
+		if version < 11 and t.goal_step >= 0:  # an index into the pre-M27 list (M27 inserted steps)
+			t.goal_step = GoalSystem.STEPS.size() if t.founded else GoalSystem.from_v10_index(t.goal_step)
+		if t.goal_step < 0:  # pre-M13 (or an unknown id): founded stays founded, else the first step not met yet
 			t.goal_step = GoalSystem.STEPS.size() if t.founded else GoalSystem.first_unmet(world, t)
 	return world
 

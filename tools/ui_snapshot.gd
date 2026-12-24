@@ -3,7 +3,7 @@ extends SceneTree
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
 ## toasts), slots (slot circles: filled / open / closed, M20), panels_collapsed (Jobs + Goals collapsed), blueprints_storage + storage_buildings + demolish_square (M21), emotes (villager bubbles, M22), work_fx_chop + work_fx_fell + work_fx_mine (work particles, M23), season_autumn + season_winter (seasons, M24), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
-## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage + storage_tool (yard panel, Y tool), crops (farmhouse panel, M17), move + move_blocked (hut Move mode, M19), houses + houses_bare (night smoke, house panel needs row green/red, M18), goals / goals_coop / goals_founded (goal steps), tips (rule tips), title / title_load (title screen),
+## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage + storage_tool (yard panel, Y tool), crops (farmhouse panel, M17), move + move_blocked (hut Move mode, M19), houses + houses_bare (night smoke, house panel needs row green/red, M18), goals / goals_coop / goals_variety / goals_stash / goals_winter / goals_founded (goal steps, M27), tips (rule tips), title / title_load (title screen),
 ## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
 
@@ -292,17 +292,26 @@ func _run() -> void:
 	await _shot(out, "tips")
 	toasts.clear()
 
-	# Goal steps (M13): 3 houses (1x picture, one step ticked), the coop (½ scale), founded.
+	# Goal steps (M13): 3 houses (1x picture, one step ticked), the coop (½ scale), founded; M27:
+	# the food-kinds, stash and survive steps.
+	w = host.world  # earlier frames may have loaded a save (a new WorldState)
 	var gtown := w.first_town()
-	for pair: Array in [[4, "goals"], [9, "goals_coop"], [12, "goals_founded"]]:
+	var goals_speed := w.speed
+	w.speed = 0  # paused: a stocked town would finish the early steps between frames
+	for pair: Array in [[GoalSystem.index_of(&"S_houses3"), "goals"], [GoalSystem.index_of(&"S_coop"), "goals_coop"],
+			[GoalSystem.index_of(&"S_variety"), "goals_variety"],
+			[GoalSystem.index_of(&"S_stash"), "goals_stash"], [GoalSystem.index_of(&"S_winter"), "goals_winter"],
+			[GoalSystem.STEPS.size(), "goals_founded"]]:
 		gtown.goal_step = pair[0]  # fixture
 		gtown.founded = pair[0] >= GoalSystem.STEPS.size()
 		host.submit({type = &"DebugGrant", items = {&"berries": 1}})
 		host.advance_ticks(0)
+		goals_panel._dirty = true  # the grant can be refused once the yard is full: refresh anyway
 		await _frames(3)
 		await _shot(out, pair[1])
 	gtown.goal_step = 0
 	gtown.founded = false
+	w.speed = goals_speed
 
 	# Storage yard (M16): the start yard grown to 6x4 with every good, one square selected.
 	var hub: Building = w.buildings[w.first_town().hub_id]

@@ -7,6 +7,7 @@ extends PanelContainer
 ## finished step flashes the title green for a second. After the last: "Hamlet founded".
 ## G (or the -/+ button, or a click on the collapsed panel) collapses it to its title row,
 ## "Goals (G) 3/12", and expands it again. Read-only.
+## M27: food-kinds, stash and survive steps, each with its own picture and checklist.
 
 const TILE := 16
 const PREVIEW := 48
@@ -14,6 +15,8 @@ const HISTORY := 1
 const FLASH_SECONDS := 1.0
 ## Villagers shown for the population step (Tiny Farm farmers).
 const VILLAGERS: Array[Vector2i] = [Vector2i(0, 9), Vector2i(1, 9)]
+## TileSet source of the M27 winter pictures (data/world_tileset.tres).
+const SRC_SKI := 2
 
 @export var host: LocalHost
 
@@ -99,6 +102,19 @@ static func yard_where_text() -> String:
 	return "Press B, %s tab: %s or %s." % [tab, BlueprintMenu.YARD_NAME, Defs.building(&"storage_shed").display_name]
 
 
+## The survive step's clock: "Winter in 9 days", "Winter day 3/7", "Spring at the next dawn".
+static func winter_clock(day: int) -> String:
+	if not Calendar.enabled:
+		return "No seasons"
+	if Calendar.is_winter(day):
+		var left := Calendar.days_until(day, &"spring")
+		if left <= 1:
+			return "Spring at the next dawn"
+		return "Winter day %d/%d" % [Calendar.DAYS_PER_MONTH - left + 1, Calendar.DAYS_PER_MONTH]
+	var n := Calendar.days_until(day, &"winter")
+	return "Winter in %d day%s" % [n, "" if n == 1 else "s"]
+
+
 ## Where a building is in the blueprint menu: "Press B, Gathering tab, Woodcutter's Lodge."
 static func where_text(def: BuildingDef) -> String:
 	var tab := "Other"
@@ -124,7 +140,7 @@ func _refresh() -> void:
 	var step := GoalSystem.current(town)
 	if step.is_empty():
 		_step_title.text = "Hamlet founded"
-		_where.text = "%d villagers. Keep growing!" % town.worker_ids.size()
+		_where.text = "%d villagers made it through the winter. Keep growing!" % town.worker_ids.size()
 		_set_check(_built, "", false)
 		_set_check(_worker, "", false)
 		_count.text = "All %d steps done" % steps.size()
@@ -163,8 +179,28 @@ func _refresh() -> void:
 			_where.text = step.hint
 			_set_check(_built, "Mood %d/%d" % [have, target], have >= target)
 			_set_check(_worker, "", false)
+		&"food_kinds":
+			_where.text = "Click a house to see its food. Residents fetch what it lacks."
+			_set_check(_built, "Food kinds %d/%d" % [have, target], have >= target)
+			_set_check(_worker, "", false)
+		&"winter_stock":
+			var n := HouseNeeds.winter_needs(world, town)
+			_where.text = "Hover Pop for winter needs. Grow carrots, add yard."
+			_set_check(_built, "Food %d/%d" % [n.food, n.food_need], n.food >= n.food_need)
+			_set_check(_worker, "Firewood %d/%d" % [n.wood, n.wood_need], n.wood >= n.wood_need)
+		&"survive_winter":
+			var pop := town.worker_ids.size()
+			var to_spring := Calendar.days_until(world.day, &"spring")
+			if to_spring == 0:  # today's spring dawn has passed: the next one
+				to_spring = Calendar.DAYS_PER_YEAR
+			_where.text = "Keep houses stocked. Spring comes on day %d." % (world.day + to_spring) if Calendar.enabled else step.hint
+			_set_check(_built, winter_clock(world.day), false)
+			_set_check(_worker, "Villagers %d/%d" % [pop, target], pop >= target)
 		_:
 			_where.text = step.hint
+			if step.kind == &"population" and Calendar.is_winter(world.day):
+				var spring := Calendar.days_until(world.day, &"spring")
+				_where.text = "Nobody comes in winter: spring in %d day%s." % [spring, "" if spring == 1 else "s"]
 			_set_check(_built, "Villagers %d/%d" % [have, target], have >= target)
 			_set_check(_worker, "", false)
 	if town.goal_step != _shown_step:
@@ -177,6 +213,12 @@ func _refresh() -> void:
 			_show_yard()
 		elif step.kind == &"house_mood":
 			_show_building(Defs.building(&"house"))
+		elif step.kind == &"food_kinds":
+			_show_food_kinds()
+		elif step.kind == &"winter_stock":
+			_show_stash()
+		elif step.kind == &"survive_winter":
+			_show_winter()
 		else:
 			_show_fields()
 
@@ -193,6 +235,50 @@ static func _site_waiting(world: WorldState, town: Town, def_id: StringName) -> 
 		if b.def_id == def_id and not b.is_complete():
 			return true
 	return false
+
+
+## Pictures for the M27 steps (cells: hermes_artifacts/tiny-sim-goals-rework-plan.md §2).
+## Three food icons in a row: carrot, egg, berries (the items' own icons).
+func _show_food_kinds() -> void:
+	_base.clear()
+	_top.clear()
+	var foods: Array[StringName] = [&"carrot", &"egg", &"berries"]
+	for i in foods.size():
+		var d := Defs.item(foods[i])
+		_base.set_cell(Vector2i(i, 0), d.icon_source, d.icon_atlas)
+	_base.scale = Vector2.ONE
+	_base.position = Vector2(0, TILE)
+
+
+## 2x2 stacks on snow: two log piles, a carrot and a turnip crate.
+func _show_stash() -> void:
+	_base.clear()
+	_top.clear()
+	var goods: Array[StringName] = [&"wood", &"wood", &"carrot", &"turnip"]
+	for i in goods.size():
+		var at := Vector2i(i % 2, i / 2)
+		_base.set_cell(at, SRC_SKI, Vector2i(0, 0))
+		var d := Defs.item(goods[i])
+		_top.set_cell(at, d.stack_source, d.stack_atlas)
+	for layer: TileMapLayer in [_base, _top]:
+		layer.scale = Vector2.ONE
+		layer.position = Vector2(8, 8)
+
+
+## Snow with a snowy pine, a snowman and a small pine.
+func _show_winter() -> void:
+	_base.clear()
+	_top.clear()
+	for y in range(1, 3):
+		for x in 3:
+			_base.set_cell(Vector2i(x, y), SRC_SKI, Vector2i(0, 0))
+	_top.set_cell(Vector2i(0, 0), SRC_SKI, Vector2i(6, 0))  # tall snowy pine
+	_top.set_cell(Vector2i(0, 1), SRC_SKI, Vector2i(6, 1))
+	_top.set_cell(Vector2i(2, 1), SRC_SKI, Vector2i(6, 2))  # small pine
+	_top.set_cell(Vector2i(1, 2), SRC_SKI, Vector2i(9, 5))  # snowman
+	for layer: TileMapLayer in [_base, _top]:
+		layer.scale = Vector2.ONE
+		layer.position = Vector2.ZERO
 
 
 ## Four stocked squares (2x2) at 1x.

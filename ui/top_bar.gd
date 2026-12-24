@@ -101,20 +101,9 @@ static func winter_line(world: WorldState, town: Town) -> String:
 	var season := Calendar.season(world.day)
 	if season != &"autumn" and season != &"winter":
 		return ""
-	var nights := Calendar.DAYS_PER_MONTH
-	if season == &"winter":
-		nights = Calendar.days_until(world.day, &"spring")
-	var pop := town.worker_ids.size()
-	var houses := 0
-	var wood := town.amount(&"wood")
-	for bid in town.building_ids:
-		var b: Building = world.buildings[bid]
-		if HouseNeeds.is_house(b) and not b.residents.is_empty():
-			houses += 1
-			wood += int(b.pantry.get(HouseNeeds.FUEL, 0))
-	var food := town.food() + HouseNeeds.pantry_food(world, town)
+	var n := HouseNeeds.winter_needs(world, town)  # shared with the Stash goal step (M27)
 	return "Winter needs: food %d/%d (1 a villager a day), firewood %d/%d (1 a house a night)" % [
-		food, pop * nights, wood, houses * nights]
+		n.food, n.food_need, n.wood, n.wood_need]
 
 
 func _process(_delta: float) -> void:

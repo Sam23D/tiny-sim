@@ -240,7 +240,7 @@ func _test_saves() -> void:
 	_cmd(host, {type = &"SetSlotOpen", building_id = quarry.id, slot = 0, open = false})
 	host.advance_ticks(1)  # wood 2, quarry 1 (slot 2)
 	var data := JSON.parse_string(JSON.stringify(host.save_state())) as Dictionary
-	_check(int(data.version) == 10, "saves are version 10 (%d)" % int(data.version))
+	_check(int(data.version) == SaveGame.VERSION and SaveGame.VERSION >= 10, "saves are version 10+ (%d)" % int(data.version))
 	_check(not (data.towns[0] as Dictionary).has("auto_fill"), "towns no longer save auto_fill")
 	var back := LocalHost.new()
 	_check(back.load_state(data.duplicate(true)), "v10 loads")
