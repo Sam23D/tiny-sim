@@ -22,7 +22,7 @@ const STEPS := [
 		title = "Build 3 Houses", hint = "Beds for everyone you started with."},
 	{id = &"S_quarry", kind = &"building", def = &"quarry", target = 1,
 		title = "Open a Quarry", hint = "Stone for the farmhouse and roads."},
-	{id = &"S_storage", kind = &"storage_stacks", target = 24,
+	{id = &"S_storage", kind = &"storage_stacks", target = 22,
 		title = "Grow storage", hint = "Each stack holds 10 of one good."},
 	{id = &"S_farmhouse", kind = &"building", def = &"farmhouse", target = 1,
 		title = "Build a Farmhouse", hint = "Pick its crop in its panel. Root crops survive winter."},

@@ -437,21 +437,24 @@ func _test_ui() -> void:
 	await _click(tools, sq_cell)
 	_check(tools.selected_square == sq_cell and tools.selected_id == -1, "a click selects the square")
 
-	# Goal step 7: grow the yard to 24 squares; the panel says where the tool is.
+	# The storage step: grow the yard to 22 squares; the panel says where the tool is.
 	town.goal_step = GoalSystem.index_of(&"S_storage")
 	var goals: Node = main.get_node("UI/GoalsPanel")
 	host.submit({type = &"DebugGrant", items = {&"wood": 1}})
 	host.advance_ticks(0)
 	await _frames(2)
 	_check((goals.get_node("%Where") as Label).text == "Press B, Storage tab: Storage yard or Storage Shed.", "goal says where (%s)" % (goals.get_node("%Where") as Label).text)
-	_check((goals.get_node("%Built") as Label).text == "Stacks 16/24", "goal counts stacks (M21) (%s)" % (goals.get_node("%Built") as Label).text)
+	_check((goals.get_node("%Built") as Label).text == "Stacks 16/22", "goal counts stacks (M21) (%s)" % (goals.get_node("%Built") as Label).text)
 	var more: Array[Vector2i] = []
 	for c in SaveGame._ring_around_yard(w, town.id, 1) + SaveGame._ring_around_yard(w, town.id, 2):
-		if more.size() < 8 and not more.has(c):
+		if more.size() < 6 and not more.has(c):
 			more.append(c)
-	_cmd(host, {type = &"PaintStorage", cells = more})
+	_cmd(host, {type = &"PaintStorage", cells = more.slice(0, 5)})
 	host.advance_ticks(1)
-	_check(town.goal_step == GoalSystem.index_of(&"S_storage") + 1, "24 squares complete the step")
+	_check(town.stacks == 21 and town.goal_step == GoalSystem.index_of(&"S_storage"), "21 squares: not yet (%d)" % town.stacks)
+	_cmd(host, {type = &"PaintStorage", cells = more.slice(5)})
+	host.advance_ticks(1)
+	_check(town.goal_step == GoalSystem.index_of(&"S_storage") + 1, "22 squares complete the step")
 	main.queue_free()
 	await _frames(1)
 
