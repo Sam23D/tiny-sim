@@ -5,6 +5,10 @@
 
 **Play in the browser: https://sam23d.github.io/tiny-sim/** · downloads: [Releases](https://github.com/Sam23D/tiny-sim/releases/latest)
 
+| Summer | Autumn | Winter |
+|---|---|---|
+| ![A hamlet of 20 villagers in summer, with the goals panel open](docs/screenshots/summer.png) | ![The same kind of hamlet in autumn, orange trees around the houses](docs/screenshots/autumn.png) | ![The hamlet in winter: snow, snowy pines, the stash and survive goals](docs/screenshots/winter.png) |
+
 Town-management sim (working title **Tiny Hamlet**). Godot 4.5.1, GL Compatibility, 640×360 pixel viewport (integer scaling on desktop, fractional in the browser). Kenney Tiny Farm, Tiny Town, Tiny Ski (winter), UI Pack – Pixel Adventure 2.0 (the UI skin), Emotes (villager bubbles) and the Kenney Mini font (all CC0) under `assets/kenney/`.
 
 Godot MCP Pro (editor automation) is used locally but is proprietary, so it is not in the repo: `addons/godot_mcp/` and `.mcp.json` are gitignored. Copy them in from the purchased package; the game and tests run without them.
