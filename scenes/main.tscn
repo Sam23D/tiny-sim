@@ -32,6 +32,7 @@
 [ext_resource type="Script" path="res://view/storage_view.gd" id="40_storage"]
 [ext_resource type="Script" path="res://view/house_view.gd" id="41_house"]
 [ext_resource type="Script" path="res://view/emote_layer.gd" id="42_emotes"]
+[ext_resource type="Script" path="res://view/work_fx.gd" id="43_work_fx"]
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
 
@@ -106,6 +107,11 @@ tile_set = ExtResource("4_tiles")
 [node name="Houses" type="Node2D" parent="WorldView" node_paths=PackedStringArray("host")]
 script = ExtResource("41_house")
 host = NodePath("../../LocalHost")
+
+[node name="WorkFx" type="Node2D" parent="WorldView" node_paths=PackedStringArray("host", "workers")]
+script = ExtResource("43_work_fx")
+host = NodePath("../../LocalHost")
+workers = NodePath("../Workers")
 
 [node name="Emotes" type="Node2D" parent="WorldView" node_paths=PackedStringArray("host", "workers", "settings")]
 script = ExtResource("42_emotes")

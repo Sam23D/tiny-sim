@@ -7,6 +7,9 @@ const WORKER_SCENE := preload("res://view/worker_view.tscn")
 @export var host: LocalHost
 @export var tools: ToolController
 
+## A villager's tool struck while working (WorkFx throws chips).
+signal worker_hit(worker_id: int)
+
 var _views: Dictionary = {}  # worker id -> WorkerView
 var _selected := -1
 
@@ -43,6 +46,7 @@ func _spawn(w: Worker) -> void:
 	var view: WorkerView = WORKER_SCENE.instantiate()
 	add_child(view)
 	view.setup(w)
+	view.hit.connect(worker_hit.emit)
 	view.refresh(w, host.world)
 	_views[w.id] = view
 
@@ -52,6 +56,12 @@ func _clear() -> void:
 		v.queue_free()
 	_views.clear()
 	_selected = -1
+
+
+func _process(_delta: float) -> void:
+	var paused := host.world == null or host.world.speed == 0
+	for v: WorkerView in _views.values():
+		v.paused = paused
 
 
 ## The on-screen view of a worker, or null (EmoteLayer follows it).

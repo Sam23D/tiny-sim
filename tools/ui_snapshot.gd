@@ -2,7 +2,7 @@ extends SceneTree
 ## UI snapshots for visual checks (local only: needs a GPU window, not run in CI).
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
-## toasts), slots (slot circles: filled / open / closed, M20), panels_collapsed (Jobs + Goals collapsed), blueprints_storage + storage_buildings + demolish_square (M21), emotes (villager bubbles, M22), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
+## toasts), slots (slot circles: filled / open / closed, M20), panels_collapsed (Jobs + Goals collapsed), blueprints_storage + storage_buildings + demolish_square (M21), emotes (villager bubbles, M22), work_fx_chop + work_fx_fell + work_fx_mine (work particles, M23), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
 ## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage + storage_tool (yard panel, Y tool), crops (farmhouse panel, M17), move + move_blocked (hut Move mode, M19), houses + houses_bare (night smoke, house panel needs row green/red, M18), goals / goals_coop / goals_founded (goal steps), tips (rule tips), title / title_load (title screen),
 ## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
@@ -373,6 +373,48 @@ func _run() -> void:
 	emotes.advance(0.01)
 	await _shot(out, "emotes")
 	emotes.clear()
+	cam.position = cam_was
+	# Work particles (M23): a woodcutter mid-chop, then a quarry worker mid-pick, frozen mid-burst.
+	var fx: WorkFx = main.get_node("WorldView/WorkFx")
+	host.submit({type = &"DebugPlaceBuilding", def_id = &"quarry", cell = DevSpawner.best_spot(w, &"quarry", reserved)})
+	host.advance_ticks(0)
+	var speed_was := w.speed
+	for frame: Array in [[&"tree", "work_fx_chop"], [&"rock", "work_fx_mine"]]:
+		var worker: Worker = null
+		for i in 2000:
+			for v: Worker in w.workers.values():
+				if v.job != null and v.job.kind == Job.Kind.GATHER and v.job.phase == Job.Phase.WORKING \
+						and w.nodes.has(v.job.node_id) and (w.nodes[v.job.node_id] as ResourceNode).def().tag == frame[0]:
+					worker = v
+			if worker != null:
+				break
+			host.advance_ticks(1)
+		if worker == null:
+			push_warning("no %s worker for %s" % frame)
+			continue
+		w.speed = 0
+		cam.position = Vector2((w.nodes[worker.job.node_id] as ResourceNode).cell * 16)
+		await _frames(45)  # villager tweens catch up with the fast-forwarded ticks
+		emotes.clear()
+		fx.clear()
+		w.speed = 1
+		fx.hit(worker.id)
+		fx.advance(0.2)
+		fx.hit(worker.id)
+		fx.advance(0.12)
+		w.speed = 0
+		await _frames(2)
+		await _shot(out, frame[1])
+		if frame[0] == &"tree":  # the same tree falling: leaf shower from the canopy
+			fx.clear()
+			w.speed = 1
+			fx.burst(&"tree", &"fell", (w.nodes[worker.job.node_id] as ResourceNode).cell, Vector2.UP)
+			fx.advance(0.35)
+			w.speed = 0
+			await _frames(2)
+			await _shot(out, "work_fx_fell")
+	fx.clear()
+	w.speed = speed_was
 	cam.position = cam_was
 
 	var menu: GameMenu = ui.get_node("GameMenu")
