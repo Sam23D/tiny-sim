@@ -37,6 +37,10 @@ const RULES := {
 	&"animal_lost": {kind = K.WARN, text = "A {animal} died of thirst", tip = &"trough"},
 	&"animal_born": {kind = K.GOOD, text = "{name}"},
 	&"goal": {kind = K.GOOD, text = "Goal done: {name}"},
+	&"autumn": {kind = K.INFO, text = "Autumn: winter in {n} days", tip = &"seasons"},
+	&"winter_soon": {kind = K.WARN, text = "Winter in {n} days", tip = &"seasons"},
+	&"winter": {kind = K.INFO, text = "Winter: snow for {n} days", tip = &"seasons"},
+	&"spring": {kind = K.GOOD, text = "Spring: the snow melts"},
 }
 const TIPS := {
 	&"arrivals": "Newcomers come each dawn: 1, or 2 at an average mood of 75, 3 at 90 (food variety at home lifts mood). Each needs a free bed and food and water for 2 days per villager.",
@@ -56,7 +60,10 @@ const TIPS := {
 	&"night": "Work stops at night. Villagers sleep in their house, or in the camp if they have none.",
 	&"wither": "Ripe crops wither if nobody harvests them in time. Give the Farmhouse more workers.",
 	&"trough": "A rancher fills the trough from storage. After 2 dry days the animals die.",
+	&"seasons": "A year has 4 months of 7 days: spring, summer, autumn and winter. Trees turn orange in autumn and snow covers the land in winter. The top bar shows the season.",
 }
+## The "winter in N days" warning fires this many days before winter (M24).
+const WINTER_WARN_DAYS := 2
 ## "Nobody moved in" for the same reason repeats every this many dawns (P4).
 const SKIP_REPEAT_DAYS := 2
 const LEAVE_RULE := {&"hungry": &"left_hungry", &"thirsty": &"left_thirsty", &"homeless": &"left_homeless",
@@ -146,6 +153,17 @@ func _on_event(ev: Dictionary) -> void:
 			var pen := _pen_animal(world, ev.building_id)
 			if pen != null:
 				fire(&"animal_born", {name = pen.birth_text})
+		&"SeasonStarted":  # M24
+			match ev.season:
+				&"autumn":
+					fire(&"autumn", {n = Calendar.days_until(ev.day, &"winter")})
+				&"winter":
+					fire(&"winter", {n = Calendar.DAYS_PER_MONTH})
+				&"spring":
+					fire(&"spring")
+		&"DayStarted":
+			if Calendar.days_until(ev.day, &"winter") == WINTER_WARN_DAYS:
+				fire(&"winter_soon", {n = WINTER_WARN_DAYS})
 		&"GoalCompleted":
 			var i := GoalSystem.index_of(ev.step)
 			if i >= 0:

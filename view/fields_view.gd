@@ -1,7 +1,7 @@
 class_name FieldsView
 extends Node2D
 ## Fields: soil strips (light = tilled, dark = sown) plus crop stages; untilled fields get a
-## dotted outline. Read-only.
+## dotted outline. Read-only. The soil sits on snow in winter (SeasonSkin, M24).
 
 const FARM := 1
 ## Horizontal soil strips in Tiny Farm: left, middle, right, single.
@@ -23,7 +23,7 @@ func _ready() -> void:
 
 func _on_event(ev: Dictionary) -> void:
 	match ev.type:
-		&"WorldCreated", &"WorldLoaded":
+		&"WorldCreated", &"WorldLoaded", &"SeasonStarted":
 			_soil.clear()
 			_crops.clear()
 			for c: Vector2i in host.world.fields:
@@ -71,7 +71,8 @@ func _redraw(c: Vector2i) -> void:
 		col = 0
 	elif left:
 		col = 2
-	_soil.set_cell(c, FARM, Vector2i(col, row))
+	var soil := SeasonSkin.tile(Calendar.season(host.world.day), FARM, Vector2i(col, row))
+	_soil.set_cell(c, soil.x, Vector2i(soil.y, soil.z))
 	if f.state >= FieldTile.State.SEEDED:
 		var crop := Defs.crop(f.crop)
 		_crops.set_cell(c, FARM, crop.stage_atlas[f.state - FieldTile.State.SEEDED])

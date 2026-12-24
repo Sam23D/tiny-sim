@@ -6,6 +6,9 @@ class_name WorkFxPresets
 const CHIP: Array[Color] = [Color8(234, 165, 108), Color8(189, 108, 74)]
 const OUTLINE := Color8(63, 38, 49)
 const LEAF: Array[Color] = [Color8(71, 159, 74), Color8(46, 110, 60)]
+## Tree leaves by season (M24): Tiny Town's orange tree in autumn, snow off the pines in winter.
+const LEAF_AUTUMN: Array[Color] = [Color8(227, 134, 40), Color8(253, 190, 83)]
+const SNOW_CLUMP: Array[Color] = [Color8(235, 243, 246), Color8(192, 203, 220)]
 const STONE: Array[Color] = [Color8(139, 155, 180), Color8(192, 203, 220), Color8(235, 239, 248)]
 const DUST := Color8(236, 230, 210)
 const BERRY := Color8(181, 49, 66)
@@ -78,3 +81,13 @@ static func finish_moment(tag: StringName, had_canopy: bool, new_stage: int) -> 
 		&"bush":
 			return &"finish"
 	return &""
+
+
+## A tree's falling-leaf colours in `season` (M24).
+static func tree_leaves(season: StringName) -> Array[Color]:
+	match season:
+		&"autumn":
+			return LEAF_AUTUMN
+		&"winter":
+			return SNOW_CLUMP
+	return LEAF

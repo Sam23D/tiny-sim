@@ -1,7 +1,8 @@
 class_name WorldView
 extends Node2D
 ## Draws terrain, forest border, walkways, resource nodes, piles, blueprints and buildings from
-## WorldState. Read-only: redraws from state on events, never writes to the sim.
+## WorldState. Read-only: redraws from state on events, never writes to the sim. Terrain, forest
+## and nodes go through SeasonSkin (M24): orange trees in autumn, snow and snowy pines in winter.
 
 const TOWN := 0
 ## Ground atlas per MapData.Terrain (Tiny Town).
@@ -20,6 +21,8 @@ const FOREST_ORIGIN := Vector2i(6, 0)
 ## so the view remembers where it drew things.
 var _node_cells: Dictionary = {}      # node id -> cell
 var _building_cells: Dictionary = {}  # building id -> Array[Vector2i]
+## The season the map is drawn in (Calendar.season of the world's day).
+var _season := &"summer"
 
 @onready var _ground: TileMapLayer = $Ground
 @onready var _forest: TileMapLayer = $Forest
@@ -41,6 +44,9 @@ func _on_event(ev: Dictionary) -> void:
 	match ev.type:
 		&"WorldCreated", &"WorldLoaded":
 			redraw()
+		&"SeasonStarted":
+			if Calendar.season(host.world.day) != _season:
+				redraw()
 		&"BuildingPlaced":
 			_draw_building(host.world.buildings[ev.building_id])
 		&"BlueprintPlaced":
@@ -75,6 +81,7 @@ func redraw() -> void:
 	_node_cells.clear()
 	_building_cells.clear()
 	var world := host.world
+	_season = Calendar.season(world.day)
 	_draw_terrain(world.map)
 	for n: ResourceNode in world.nodes.values():
 		_draw_node(n)
@@ -98,16 +105,30 @@ func _redraw_walkway(cell: Vector2i) -> void:
 	if wk == null:
 		return
 	var def := wk.def()
-	(_walkways if wk.built else _walkway_plans).set_cell(cell, def.atlas_source, def.atlas)
+	_put(_walkways if wk.built else _walkway_plans, cell, SeasonSkin.tile(_season, def.atlas_source, def.atlas))
 
 
 func _draw_terrain(map: MapData) -> void:
 	for y in map.height:
 		for x in map.width:
 			var c := Vector2i(x, y)
-			_ground.set_cell(c, TOWN, GROUND_ATLAS[map.get_terrain(c)])
+			var terrain := map.get_terrain(c)
+			var summer: Vector2i = GROUND_ATLAS[terrain]
+			_put(_ground, c, SeasonSkin.ground_tile(_season, Vector3i(TOWN, summer.x, summer.y), terrain, c))
 			if map.is_forest(c):
-				_forest.set_cell(c, TOWN, FOREST_ORIGIN + _forest_piece(map, c))
+				var tiles := SeasonSkin.forest_tiles(_season, FOREST_ORIGIN, _forest_piece(map, c), map, c)
+				for at: Vector2i in tiles:
+					if at == c or _forest.get_cell_source_id(at) == -1:  # a crown never covers a trunk
+						_put(_forest, at, tiles[at])
+
+
+## The season the map is drawn in (tests).
+func season() -> StringName:
+	return _season
+
+
+func _put(layer: TileMapLayer, cell: Vector2i, tile: Vector3i) -> void:
+	layer.set_cell(cell, tile.x, Vector2i(tile.y, tile.z))
 
 
 ## 9-slice pick: open side on the left/top -> first column/row, right/bottom -> last.
@@ -128,9 +149,9 @@ func _forest_piece(map: MapData, c: Vector2i) -> Vector2i:
 func _draw_node(n: ResourceNode) -> void:
 	_node_cells[n.id] = n.cell
 	var stage := n.stage_def()
-	_nodes.set_cell(n.cell, stage.source, stage.atlas)
+	_put(_nodes, n.cell, SeasonSkin.tile(_season, stage.source, stage.atlas))
 	if stage.top_atlas.x >= 0:
-		_canopy.set_cell(n.cell + Vector2i.UP, stage.source, stage.top_atlas)
+		_put(_canopy, n.cell + Vector2i.UP, SeasonSkin.tile(_season, stage.source, stage.top_atlas))
 
 
 func _redraw_node_cell(node_id: int) -> void:

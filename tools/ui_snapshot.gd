@@ -2,7 +2,7 @@ extends SceneTree
 ## UI snapshots for visual checks (local only: needs a GPU window, not run in CI).
 ## OUT=/tmp/shots godot --path . --resolution 1280x720 -s tools/ui_snapshot.gd
 ## Saves 640x360 frames: main, blueprints_poor (fresh town), panels (jobs + goals + building +
-## toasts), slots (slot circles: filled / open / closed, M20), panels_collapsed (Jobs + Goals collapsed), blueprints_storage + storage_buildings + demolish_square (M21), emotes (villager bubbles, M22), work_fx_chop + work_fx_fell + work_fx_mine (work particles, M23), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
+## toasts), slots (slot circles: filled / open / closed, M20), panels_collapsed (Jobs + Goals collapsed), blueprints_storage + storage_buildings + demolish_square (M21), emotes (villager bubbles, M22), work_fx_chop + work_fx_fell + work_fx_mine (work particles, M23), season_autumn + season_winter (seasons, M24), worker, well (panel + low-water top bar), blueprints + blueprints_house + blueprints_paths
 ## (stocked town), walkways + walkways_speed (road, dirt being laid, F4 overlay), ranch (pens), storage + storage_tool (yard panel, Y tool), crops (farmhouse panel, M17), move + move_blocked (hut Move mode, M19), houses + houses_bare (night smoke, house panel needs row green/red, M18), goals / goals_coop / goals_founded (goal steps), tips (rule tips), title / title_load (title screen),
 ## menu, settings, banner and, when
 ## present, the UI gallery dev scene. Upscale with nearest to inspect.
@@ -416,7 +416,25 @@ func _run() -> void:
 	fx.clear()
 	w.speed = speed_was
 	cam.position = cam_was
-
+	# Seasons (M24): the same town in autumn and in winter (snow, snowy pines, snowfall), through a
+	# copy of the save with its day moved, as if loading a save made then; then back.
+	var snow: Snowfall = main.get_node("WorldView/Snowfall")
+	var before_seasons := host.save_state()
+	for frame: Array in [[15, "season_autumn"], [23, "season_winter"]]:
+		var data := before_seasons.duplicate(true)
+		data.day = frame[0]
+		host.load_state(data)
+		host.world.speed = 1
+		cam.position = Vector2(camp * 16) + Vector2(60, 0)
+		await _frames(45)
+		emotes.clear()
+		snow.advance(0.4)
+		host.world.speed = 0
+		await _frames(2)
+		await _shot(out, frame[1])
+	host.load_state(before_seasons)
+	await _frames(4)
+	cam.position = cam_was
 	var menu: GameMenu = ui.get_node("GameMenu")
 	menu.open()
 	await _frames(4)

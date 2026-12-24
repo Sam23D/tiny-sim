@@ -1,5 +1,5 @@
 class_name DaySystem
-## Day rollover (spec §10): drink, pens (drink/produce/breed), eat (home pantry first), heat,
+## Day rollover (spec §10): season start (M24), drink, pens (drink/produce/breed), eat (home pantry first), heat,
 ## mood, emigrate (mood only, M18), immigrate (1-3 by town mood), growth, goals. Also walks
 ## leavers off.
 
@@ -12,6 +12,8 @@ const WATER_PER_HEAD := 2
 
 
 static func rollover(world: WorldState, emit: Callable) -> void:
+	if Calendar.season_starts(world.day):  # M24: views and tips react; no rule reads it yet
+		emit.call(&"SeasonStarted", {day = world.day, season = Calendar.season(world.day)})
 	for town: Town in world.towns.values():
 		_drink(world, town, emit)
 	# Villagers drink first; pens drink only from their own troughs (M11).

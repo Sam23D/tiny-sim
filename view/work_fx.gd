@@ -173,9 +173,13 @@ func burst(tag: StringName, moment: StringName, cell: Vector2i, away: Vector2, o
 	var centre := Vector2(cell * 16) + Vector2(8, 8)
 	if groups.is_empty() or not _on_screen(centre):
 		return false
+	var season := Calendar.season(host.world.day) if host and host.world else &"summer"
 	for g: Dictionary in groups:
 		if g.has("when") and not opts.get(g.when, false):
 			continue
+		if tag == &"tree" and int(g.kind) == WorkFxPresets.Kind.LEAF and season != &"summer":
+			g = g.duplicate()
+			g.colors = WorkFxPresets.tree_leaves(season)  # orange in autumn, snow in winter (M24)
 		var count := _rng.randi_range(g.n[0], g.n[1])
 		for k in count:
 			_spawn(g, centre, away)
