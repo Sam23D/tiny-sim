@@ -4,7 +4,9 @@ extends PanelContainer
 ## close it; open slots take idle villagers in this order), the idle count and a warning when
 ## blueprints wait with nobody free to build. J (or the -/+ button, or a click on the collapsed
 ## panel) collapses it to its title row "Jobs (J)" and the idle count, and expands it again.
-## Sends commands.
+## Sends commands. A workplace with nothing to do shows (!); its workers help build and haul (M25).
+
+const NOTHING_TO_DO := "Nothing to do here right now: its workers help build, lay paths and haul, and come back when there's work"
 
 @export var host: LocalHost
 
@@ -85,6 +87,7 @@ func _rebuild() -> void:
 		var name_label := Label.new()
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_label.clip_text = true
+		name_label.mouse_filter = Control.MOUSE_FILTER_PASS  # (!) tooltip
 		row.add_child(name_label)
 		var slots := SlotRow.new()
 		slots.name = "Slots"
@@ -109,7 +112,9 @@ func _update_texts() -> void:
 		if b == null:
 			continue
 		var row: Dictionary = _rows[bid]
-		(row.name as Label).text = b.def().display_name + ("" if JobSystem.has_work(world, b) else " (!)")
+		var busy := JobSystem.has_work(world, b)
+		(row.name as Label).text = b.def().display_name + ("" if busy else " (!)")
+		(row.name as Label).tooltip_text = "" if busy else NOTHING_TO_DO
 		(row.slots as SlotRow).show_building(world, b)
 
 

@@ -54,7 +54,7 @@ const TIPS := {
 	&"mood": "Mood comes from food, water, a bed, heat and food variety at home. Below 30 for 3 dawns, a villager leaves.",
 	&"storage": "Each storage stack (a yard square, or a place in a Storage Shed or Storehouse) holds 10 of one good. When no stack has room for a good, it's dropped and its makers stop. B, Storage tab: paint squares or build a shed.",
 	&"jobs": "Each circle is a worker slot: filled = working, empty = open for the next idle villager, slashed = closed. Click a circle to open or close it. Jobs (J) sets which building fills first.",
-	&"builders": "Only villagers without a job build, and one is kept free while blueprints wait. Close a slot (click a filled circle) to free more.",
+	&"builders": "Villagers without a job build, and so do workers whose workplace has nothing to do right now. One is kept free while blueprints wait. Close a slot (click a filled circle) to free more.",
 	&"regrow": "Rocks don't grow back. Trees and bushes do, after a few days. Move the hut near fresh ones: click it, then Move (M).",
 	&"move": "Its workers walk to the new spot and work what's inside the circle. Moving is free; a built hut needs clear ground.",
 	&"night": "Work stops at night. Villagers sleep in their house, or in the camp if they have none.",

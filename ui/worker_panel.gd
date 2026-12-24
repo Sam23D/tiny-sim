@@ -38,7 +38,7 @@ func _refresh() -> void:
 	_title.text = w.name
 	_job.text = job_text(world, w)
 	var workplace: Building = world.buildings.get(w.assignment)
-	_work.text = "Works at %s" % workplace.def().display_name if workplace != null else "Unassigned"
+	_work.text = work_text(world, w)
 	_carry.text = "Carrying %s %d" % [Defs.item(w.carry_item).display_name, w.carry_qty] if w.carry_qty > 0 else ""
 	_carry.visible = _carry.text != ""
 	if w.home >= 0:
@@ -51,6 +51,18 @@ func _refresh() -> void:
 	_needs.theme_type_variation = &"LabelWarn" if w.hunger_days > 0 or w.thirst_days > 0 else &"Label"
 	_mood.text = mood_text(w)
 	_mood.theme_type_variation = &"LabelWarn" if w.mood < HouseNeeds.LEAVE_BELOW else &"Label"
+
+
+## "Works at Forager's Hut", "Works at Forager's Hut: helping out, nothing to do there" (M25),
+## "Unassigned".
+static func work_text(world: WorldState, w: Worker) -> String:
+	var workplace: Building = world.buildings.get(w.assignment)
+	if workplace == null:
+		return "Unassigned"
+	var text := "Works at %s" % workplace.def().display_name
+	if JobSystem.is_helping(w):
+		text += ": helping out, nothing to do there"
+	return text
 
 
 ## "Fed, watered" / "Thirsty" / "Hungry, thirsty".

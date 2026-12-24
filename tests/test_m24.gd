@@ -178,7 +178,7 @@ func _test_scene() -> void:
 	var w0 := host.world
 	host.submit({type = &"DebugGrant", items = {&"wood": 40, &"stone": 10}})
 	host.advance_ticks(0)
-	var farm_cell: Vector2i = DevSpawner.best_spot(w0, &"farmhouse", {})
+	var farm_cell: Vector2i = SitePicker.best_spot(w0, &"farmhouse", {})
 	host.submit({type = &"DebugPlaceBuilding", def_id = &"farmhouse", cell = farm_cell})
 	host.advance_ticks(0)
 	var plots: Array[Vector2i] = []
