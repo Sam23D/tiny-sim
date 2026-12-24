@@ -219,7 +219,6 @@ func _play_to_win(map_seed: int, max_days: int) -> Dictionary:
 	var reserved := {}
 	var painted := false
 	var log := PackedStringArray()
-	_cmd(host, {type = &"SetAutoFill", on = true})
 	if OS.has_environment("TRACE"):
 		host.event_emitted.connect(func(ev: Dictionary) -> void:
 			if ev.type == &"WorkerLeaving":

@@ -40,7 +40,6 @@ func start() -> void:
 	_paint_fields()
 	var town := w.first_town()
 	_cmd({type = &"DebugSpawnWorkers", count = maxi(0, VILLAGERS - town.worker_ids.size())})
-	_cmd({type = &"SetAutoFill", on = true})
 	host.advance_ticks(60)  # mid-morning: everyone already at work
 	_cmd({type = &"SetSpeed", multiplier = 2})
 

@@ -12,7 +12,6 @@ extends Node
 ## Field tiles painted around each farmhouse once it is placed.
 @export var fields: int = 0
 @export var extra_workers: int = 0
-@export var auto_fill := false
 ## Start speed (SetSpeed multiplier); -1 keeps the default.
 @export var speed := -1
 @export var host: LocalHost
@@ -42,8 +41,6 @@ func _place_all() -> void:
 		host.submit({type = &"DebugGrant", items = grant})
 	if extra_workers > 0:
 		host.submit({type = &"DebugSpawnWorkers", count = extra_workers})
-	if auto_fill:
-		host.submit({type = &"SetAutoFill", on = true})
 	if speed >= 0:
 		host.submit({type = &"SetSpeed", multiplier = speed})
 	var reserved := {}

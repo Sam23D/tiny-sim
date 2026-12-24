@@ -91,7 +91,7 @@ static func progress(world: WorldState, town: Town, step: Dictionary) -> int:
 	return 0
 
 
-## Workplace building steps need a worker too (auto-fill starts off: the player assigns).
+## Workplace building steps need a worker too (M20: open slots staff themselves when someone is idle).
 static func needs_worker(step: Dictionary) -> bool:
 	return step.kind == &"building" and Defs.building(step.def).get_component(WorkplaceComponent) != null
 
@@ -103,6 +103,16 @@ static func staffed(world: WorldState, town: Town, step: Dictionary) -> int:
 		var b: Building = world.buildings[bid]
 		if b.def_id == step.def and b.is_complete() and not b.workers.is_empty():
 			n += 1
+	return n
+
+
+## Open slots on the step's completed buildings (M20): 0 means the player closed them all.
+static func open_slots(world: WorldState, town: Town, step: Dictionary) -> int:
+	var n := 0
+	for bid in town.building_ids:
+		var b: Building = world.buildings[bid]
+		if b.def_id == step.def and b.is_complete():
+			n += b.open_slots()
 	return n
 
 

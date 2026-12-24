@@ -5,9 +5,10 @@ class_name SaveGame
 
 ## 2 (M10) adds walkways; 3 (M11) adds pen state on buildings; 4 (M13) replaces the goal
 ## set with goal_step; 5 (M14) adds idle_reported on buildings; 6 (M16) moves goods from
-## buildings to storage squares; 9 (M19) shrinks the gathering huts to 2x2. Older saves still
-## load (see _migrate_storage, V8_DOORS).
-const VERSION := 9
+## buildings to storage squares; 9 (M19) shrinks the gathering huts to 2x2; 10 (M20) saves each
+## workplace's open/closed slots and drops the town's auto_fill. Older saves still load (see
+## _migrate_storage, V8_DOORS, _v9_slots).
+const VERSION := 10
 ## Doors of the gathering huts before M19 (3x3 / 2x3). A v8 hut keeps its door on the same
 ## world cell, so the 2x2 hut sits inside its old footprint and can't overlap anything.
 const V8_DOORS := {&"woodcutter": Vector2i(1, 2), &"forager": Vector2i(1, 2), &"quarry": Vector2i(1, 2)}
@@ -20,7 +21,7 @@ static func capture(world: WorldState, last_event_id: int) -> Dictionary:
 	var towns := []
 	for t: Town in world.towns.values():
 		towns.append({id = t.id, name = t.name, hub_id = t.hub_id, building_ids = t.building_ids,
-			worker_ids = t.worker_ids, job_order = t.job_order, auto_fill = t.auto_fill,
+			worker_ids = t.worker_ids, job_order = t.job_order,
 			goal_step = t.goal_step, harvested = _cells(t.harvested_cells.keys()), founded = t.founded, lost = t.lost})
 	var buildings := []
 	for b: Building in world.buildings.values():
@@ -28,7 +29,7 @@ static func capture(world: WorldState, last_event_id: int) -> Dictionary:
 			complete = b.is_complete(), workers = b.workers, residents = b.residents,
 			delivered = _bag(b.delivered), work_done = b.work_done,
 			animals = b.animals, trough = b.trough, produce = b.produce, dry_days = b.dry_days, breed_days = b.breed_days, idle_reported = b.idle_reported, crop = b.crop,
-			pantry = _bag(b.pantry), heat_nights = b.heat_nights, warm = b.warm})
+			pantry = _bag(b.pantry), heat_nights = b.heat_nights, warm = b.warm, slot_open = b.slot_open})
 	var workers := []
 	for w: Worker in world.workers.values():
 		workers.append({id = w.id, town_id = w.town_id, name = w.name, tint = w.tint.to_html(), cell = _v(w.cell),
@@ -77,8 +78,7 @@ static func restore(data: Dictionary) -> WorldState:
 		t.building_ids.assign(_ints(d.building_ids))
 		t.worker_ids.assign(_ints(d.worker_ids))
 		t.job_order.assign(_ints(d.job_order))
-		t.auto_fill = d.auto_fill
-		t.autofill_dirty = d.auto_fill
+		t.autofill_dirty = true
 		t.goal_step = int(d.get("goal_step", -1))  # -1: pre-M13 save, mapped once buildings load
 		for c in d.harvested:
 			t.harvested_cells[_cell(c)] = true
@@ -111,6 +111,7 @@ static func restore(data: Dictionary) -> WorldState:
 		b.pantry = _unbag(d.get("pantry", {}))  # v8 (M18): older houses start empty and warm
 		b.heat_nights = int(d.get("heat_nights", 0))
 		b.warm = bool(d.get("warm", true))
+		b.slot_open = _v9_slots(data, d) if version < 10 else _slots(b.def_id, d.get("slot_open", []))
 		world.buildings[b.id] = b
 	for d: Dictionary in data.workers:
 		var w := Worker.new(int(d.id), int(d.town_id), d.name, Color.html(d.tint), _cell(d.cell))
@@ -268,6 +269,21 @@ static func _cell(a: Array) -> Vector2i:
 
 static func _cells(cells: Array) -> Array:
 	return cells.map(func(c: Vector2i) -> Array: return [c.x, c.y])
+
+
+## Saved slots padded / trimmed to the def's slot count (new slots open).
+static func _slots(def_id: StringName, saved: Array) -> Array[bool]:
+	var out := Building.default_slots(def_id)
+	for i in mini(out.size(), saved.size()):
+		out[i] = bool(saved[i])
+	return out
+
+
+## Pre-M20 slots: all open, whatever the old auto-fill switch said. It started off, so nearly
+## every old save had it off, and closing their empty slots left a loaded town with idle
+## villagers beside slashed circles nobody fills (playtest). Open slots fill on the first tick.
+static func _v9_slots(_data: Dictionary, d: Dictionary) -> Array[bool]:
+	return Building.default_slots(StringName(d.def))
 
 
 static func _ints(a: Array) -> Array:

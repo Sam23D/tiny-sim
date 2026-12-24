@@ -1,24 +1,23 @@
 class_name JobsPanel
 extends PanelContainer
-## Workplaces in fill priority with [^] [-] filled/slots [+], idle count, auto-fill toggle and
-## a warning when blueprints wait with nobody free to build. J toggles. Sends commands.
+## Workplaces in fill priority with [^] and their worker slot circles (M20: click one to open or
+## close it; open slots take idle villagers in this order), the idle count and a warning when
+## blueprints wait with nobody free to build. J toggles. Sends commands.
 
 @export var host: LocalHost
 
 var _structure_dirty := true
 var _text_dirty := true
 var _order: Array[int] = []
-var _rows: Dictionary = {}  # building id -> {name, count, minus, plus}
+var _rows: Dictionary = {}  # building id -> {name, slots: SlotRow}
 
 @onready var _list: VBoxContainer = %Rows
 @onready var _idle: Label = %Idle
-@onready var _auto: Button = %Auto
 @onready var _warning: Label = %Warning
 
 
 func _ready() -> void:
 	host.event_emitted.connect(_on_event)
-	_auto.toggled.connect(func(on: bool) -> void: host.submit({type = &"SetAutoFill", on = on}))
 	MenuChrome.add_close_button($Box/Header/Title, func() -> void: visible = false)
 
 
@@ -67,16 +66,12 @@ func _rebuild() -> void:
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_label.clip_text = true
 		row.add_child(name_label)
-		var minus := _button("-", false)
-		minus.pressed.connect(host.submit.bind({type = &"UnassignWorker", building_id = b.id}))
-		row.add_child(minus)
-		var count := Label.new()
-		row.add_child(count)
-		var plus := _button("+", false)
-		plus.pressed.connect(host.submit.bind({type = &"AssignWorker", building_id = b.id}))
-		row.add_child(plus)
+		var slots := SlotRow.new()
+		slots.name = "Slots"
+		slots.host = host
+		row.add_child(slots)
 		_list.add_child(row)
-		_rows[b.id] = {name = name_label, count = count, minus = minus, plus = plus}
+		_rows[b.id] = {name = name_label, slots = slots}
 
 
 func _update_texts() -> void:
@@ -84,18 +79,14 @@ func _update_texts() -> void:
 	var town := world.first_town()
 	var idle := town.idle_count(world)
 	_idle.text = "Idle %d" % idle
-	_auto.set_pressed_no_signal(town.auto_fill)
 	_warning.visible = idle == 0 and town.blueprint_count(world) > 0
 	for bid: int in _rows:
 		var b: Building = world.buildings.get(bid)
 		if b == null:
 			continue
 		var row: Dictionary = _rows[bid]
-		var slots := (b.def().get_component(WorkplaceComponent) as WorkplaceComponent).slots
 		(row.name as Label).text = b.def().display_name + ("" if JobSystem.has_work(world, b) else " (!)")
-		(row.count as Label).text = "%d/%d" % [b.workers.size(), slots]
-		(row.minus as Button).disabled = b.workers.is_empty()
-		(row.plus as Button).disabled = b.workers.size() >= slots or idle == 0
+		(row.slots as SlotRow).show_building(world, b)
 
 
 func _move_up(index: int) -> void:

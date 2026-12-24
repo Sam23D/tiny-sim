@@ -31,6 +31,9 @@ var idle_reported := false
 var pantry: Dictionary = {}
 var heat_nights: int = 0
 var warm := true  # a gatherer with nothing in reach was reported (WorkplaceIdle, M14)
+## Per worker slot (M20): true = open (an idle villager takes it on their own), false = closed.
+## Sized from WorkplaceComponent.slots when the building is added; empty elsewhere. Saved.
+var slot_open: Array[bool] = []
 
 
 func _init(building_id: int, building_def: StringName, owner_town: int, top_left: Vector2i, initial: State) -> void:
@@ -68,6 +71,38 @@ func cells() -> Array[Vector2i]:
 	for y in size.y:
 		for x in size.x:
 			out.append(cell + Vector2i(x, y))
+	return out
+
+
+## Open worker slots (M20): how many villagers may work here.
+func open_slots() -> int:
+	return slot_open.count(true)
+
+
+## The slot circles in order (M20): {state = &"filled" / &"open" / &"closed", worker_id}.
+## Workers take the open slots left to right in assignment order, so closing a filled slot
+## sends away the worker shown in it.
+func slot_view() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var next := 0
+	for i in slot_open.size():
+		if not slot_open[i]:
+			out.append({state = &"closed", worker_id = -1})
+		elif next < workers.size():
+			out.append({state = &"filled", worker_id = workers[next]})
+			next += 1
+		else:
+			out.append({state = &"open", worker_id = -1})
+	return out
+
+
+## Every slot open (M20 default), sized from the def; [] when it isn't a workplace.
+static func default_slots(def_id: StringName) -> Array[bool]:
+	var out: Array[bool] = []
+	var workplace := Defs.building(def_id).get_component(WorkplaceComponent) as WorkplaceComponent
+	if workplace != null:
+		out.resize(workplace.slots)
+		out.fill(true)
 	return out
 
 

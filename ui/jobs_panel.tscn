@@ -22,13 +22,6 @@ theme_override_constants/separation = 1
 size_flags_horizontal = 3
 text = "Jobs (J)"
 
-[node name="Auto" type="Button" parent="Box/Header"]
-unique_name_in_owner = true
-focus_mode = 0
-tooltip_text = "Auto-fill empty slots"
-toggle_mode = true
-text = "Auto"
-
 [node name="Idle" type="Label" parent="Box/Header"]
 unique_name_in_owner = true
 text = "Idle 0"

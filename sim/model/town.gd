@@ -15,8 +15,8 @@ var squares: int = 0
 var empty_squares: int = 0
 ## Workplace ids in fill priority (Jobs panel order).
 var job_order: Array[int] = []
-var auto_fill: bool = false
-## Set by events that should trigger an auto-fill pass; cleared by AutoFillApplied.
+## Set by events that should trigger a slot-filling pass (open slots take idle villagers,
+## M20); cleared by AutoFillApplied.
 var autofill_dirty: bool = false
 ## Index of the current goal step (GoalSystem.STEPS); STEPS.size() once founded.
 var goal_step: int = 0

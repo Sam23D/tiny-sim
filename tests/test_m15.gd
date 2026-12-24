@@ -130,7 +130,7 @@ func _test_demo() -> void:
 	_check(director.placed.size() == DemoDirector.LAYOUT.size(), "the demo placed its whole layout (%s)" % [director.placed])
 	_check(w.first_town().worker_ids.size() == DemoDirector.VILLAGERS, "12 villagers (%d)" % w.first_town().worker_ids.size())
 	_check(w.fields.size() == DemoDirector.FIELDS, "8 fields (%d)" % w.fields.size())
-	_check(w.speed == 2 and w.first_town().auto_fill, "2x with auto-fill")
+	_check(w.speed == 2, "2x")
 	var before := {}
 	for wk: Worker in w.workers.values():
 		before[wk.id] = wk.cell

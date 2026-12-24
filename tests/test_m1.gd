@@ -41,11 +41,12 @@ func _place(host: LocalHost, def_id: StringName, count: int, reserved: Dictionar
 		_check(false, "no spot for %s" % def_id)
 		return null
 	var id := host.world.peek_id()
-	host.submit({type = &"DebugPlaceBuilding", def_id = def_id, cell = spot})
+	host.submit({type = &"DebugPlaceBuilding", def_id = def_id, cell = spot, closed = true})
 	host.advance_ticks(0)
 	var b: Building = host.world.buildings.get(id)
 	_check(b != null and b.def_id == def_id, "%s placed" % def_id)
-	for i in count:
+	for i in count:  # exactly `count` open slots (M20), each taken by the nearest idle worker
+		host.submit({type = &"SetSlotOpen", building_id = id, slot = i, open = true})
 		host.submit({type = &"AssignWorker", building_id = id})
 	host.advance_ticks(0)
 	return b
@@ -87,6 +88,7 @@ func _test_assign_commands() -> void:
 	var forager := _place(host, &"forager", 2, reserved)
 	var quarry := _place(host, &"quarry", 1, reserved)
 	_check(town.idle_count(host.world) == 0, "everyone assigned")
+	host.submit({type = &"SetSlotOpen", building_id = quarry.id, slot = 1, open = true})
 	host.submit({type = &"AssignWorker", building_id = quarry.id})
 	host.advance_ticks(0)
 	_check(reasons == [&"no_idle_worker"], "assign with no idle worker rejected: %s" % [reasons])

@@ -1,6 +1,6 @@
 class_name BuildingPanel
 extends PanelContainer
-## Details for the selected building: status, slots [-] n/m [+], workers or residents, fields,
+## Details for the selected building: status, worker slot circles (M20, SlotRow), workers or residents, fields,
 ## and Move (movable huts, M19) + Demolish/Cancel. A selected storage square (M16) shows its yard instead: "This square:
 ## Carrots 7/10" and the yard's goods (StorageList). Reads state; sends commands.
 
@@ -12,9 +12,7 @@ var _dirty := false
 @onready var _title: Label = %Title
 @onready var _status: Label = %Status
 @onready var _slots: HBoxContainer = %Slots
-@onready var _minus: Button = %Minus
-@onready var _count: Label = %Count
-@onready var _plus: Button = %Plus
+@onready var _slot_row: SlotRow = %SlotCircles
 @onready var _people: Label = %People
 @onready var _goods: Label = %Goods
 @onready var _storage_list: StorageList = %StorageList
@@ -29,8 +27,7 @@ func _ready() -> void:
 	visible = false
 	tools.selection_changed.connect(func(_id: int) -> void: _dirty = true)
 	host.event_emitted.connect(func(_ev: Dictionary) -> void: _dirty = true)
-	_minus.pressed.connect(func() -> void: host.submit({type = &"UnassignWorker", building_id = tools.selected_id}))
-	_plus.pressed.connect(func() -> void: host.submit({type = &"AssignWorker", building_id = tools.selected_id}))
+	_slot_row.host = host
 	_remove.pressed.connect(_on_remove)
 	_move.pressed.connect(func() -> void: tools.start_move(tools.selected_id))
 	MenuChrome.add_close_button(_title, func() -> void: tools.select(-1))
@@ -153,11 +150,9 @@ func _refresh() -> void:
 		_status.text = ""
 	_status.visible = _status.text != ""
 
-	_slots.visible = workplace != null and b.is_complete()
+	_slots.visible = workplace != null  # blueprints too: slots can be closed before it's done (M20)
 	if _slots.visible:
-		_count.text = "%d/%d" % [b.workers.size(), workplace.slots]
-		_minus.disabled = b.workers.is_empty()
-		_plus.disabled = b.workers.size() >= workplace.slots
+		_slot_row.show_building(world, b)
 
 	var names := PackedStringArray()
 	for wid in (b.residents if def.get_component(HousingComponent) != null else b.workers):

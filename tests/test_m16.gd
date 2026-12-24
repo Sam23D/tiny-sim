@@ -303,7 +303,6 @@ func _test_well_room() -> void:
 func _test_conservation() -> void:
 	var host := _host(11)
 	var w := host.world
-	host.submit({type = &"SetAutoFill", on = true})
 	for def_id: StringName in [&"woodcutter", &"forager", &"well"]:
 		host.submit({type = &"DebugPlaceBuilding", def_id = def_id, cell = DevSpawner.best_spot(w, def_id, {})})
 	host.advance_ticks(0)

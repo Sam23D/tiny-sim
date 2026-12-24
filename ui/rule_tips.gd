@@ -11,7 +11,7 @@ const K := Toasts.Kind
 ## Placeholders: {name} {n} {have} {need} {building} {animals} {animal}.
 const RULES := {
 	&"arrival": {kind = K.INFO, text = "{name} moved in", tip = &"arrivals"},
-	&"arrival_no_job": {kind = K.INFO, text = "{name} moved in: no job yet (J)", tip = &"jobs"},
+	&"arrival_no_job": {kind = K.INFO, text = "{name} moved in: no open slot (J)", tip = &"jobs"},
 	&"arrival_no_bed": {kind = K.INFO, text = "Nobody moved in: no free bed", tip = &"arrival_bed"},
 	&"arrival_food": {kind = K.INFO, text = "Nobody moved in: food {have}/{need}", tip = &"arrival_food"},
 	&"arrival_water": {kind = K.INFO, text = "Nobody moved in: water {have}/{need}", tip = &"arrival_water"},
@@ -27,7 +27,7 @@ const RULES := {
 	&"left_thirsty": {kind = K.WARN, text = "{name} left: unhappy, thirsty", many = "{n} left: unhappy, thirsty", tip = &"water"},
 	&"storage_full": {kind = K.WARN, text = "Storage full: goods dropped", tip = &"storage"},
 	&"built": {kind = K.INFO, text = "{building} built"},
-	&"needs_worker": {kind = K.INFO, text = "{building} built: it needs a worker", tip = &"jobs"},
+	&"needs_worker": {kind = K.INFO, text = "{building} built: no idle villager for it", tip = &"jobs"},
 	&"no_builders": {kind = K.WARN, text = "No builders free", tip = &"builders"},
 	&"nothing_in_reach": {kind = K.WARN, text = "{building}: nothing left in reach", tip = &"regrow"},
 	&"moved": {kind = K.INFO, text = "{building} moved", tip = &"move", once = true},
@@ -49,8 +49,8 @@ const TIPS := {
 	&"heat": "A house burns 1 wood every 2 nights. Its residents fetch wood and food from the yard at nightfall. A cold house makes them unhappy.",
 	&"mood": "Mood comes from food, water, a bed, heat and food variety at home. Below 30 for 3 dawns, a villager leaves.",
 	&"storage": "Each storage square holds 10 of one good. When no square has room for a good, it's dropped and its makers stop. Paint more squares: B, Storage tab.",
-	&"jobs": "Click a building and press +, or open Jobs (J). Auto-fill in Jobs gives idle villagers work.",
-	&"builders": "Only villagers without a job build. Press - on a building, or turn on Auto-fill, which keeps one free.",
+	&"jobs": "Each circle is a worker slot: filled = working, empty = open for the next idle villager, slashed = closed. Click a circle to open or close it. Jobs (J) sets which building fills first.",
+	&"builders": "Only villagers without a job build, and one is kept free while blueprints wait. Close a slot (click a filled circle) to free more.",
 	&"regrow": "Rocks don't grow back. Trees and bushes do, after a few days. Move the hut near fresh ones: click it, then Move (M).",
 	&"move": "Its workers walk to the new spot and work what's inside the circle. Moving is free; a built hut needs clear ground.",
 	&"night": "Work stops at night. Villagers sleep in their house, or in the camp if they have none.",
@@ -88,7 +88,7 @@ func _on_event(ev: Dictionary) -> void:
 			if ev.tick > 0:
 				_skip_reason = &""
 				var town: Town = world.towns[ev.town_id]
-				fire(&"arrival" if town.auto_fill else &"arrival_no_job", {name = ev.name})
+				fire(&"arrival" if _has_open_slot(world, town) else &"arrival_no_job", {name = ev.name})
 		&"ArrivalSkipped":
 			if ev.reason != _skip_reason or world.day - _skip_day >= SKIP_REPEAT_DAYS:
 				_skip_reason = ev.reason
@@ -115,7 +115,7 @@ func _on_event(ev: Dictionary) -> void:
 			var b: Building = world.buildings.get(ev.building_id)
 			if b != null:
 				var town: Town = world.towns[b.town_id]
-				var staff := b.def().get_component(WorkplaceComponent) != null and b.workers.is_empty() and not town.auto_fill
+				var staff := b.open_slots() > 0 and b.workers.is_empty() and not _will_staff(world, town, b)
 				fire(&"needs_worker" if staff else &"built", {building = b.def().display_name})
 		&"BlueprintPlaced":
 			var town := world.first_town()
@@ -194,6 +194,27 @@ func _flush(id: StringName) -> void:
 
 
 ## A drop by someone who isn't leaving means nothing had room (leavers drop what they carry).
+## Whether AutoFillSystem will give the just-finished `b` a worker (M20): idle villagers beyond
+## the builder it keeps free, after the open slots of the workplaces ahead of it in Jobs order.
+static func _will_staff(world: WorldState, town: Town, b: Building) -> bool:
+	var free := town.idle_count(world) - (1 if town.blueprint_count(world) > 0 else 0)
+	for bid in town.job_order:
+		if bid == b.id:
+			break
+		var other: Building = world.buildings[bid]
+		free -= maxi(0, other.open_slots() - other.workers.size())
+	return free > 0
+
+
+## A finished workplace with an open slot nobody has taken yet (M20).
+static func _has_open_slot(world: WorldState, town: Town) -> bool:
+	for bid in town.job_order:
+		var b: Building = world.buildings[bid]
+		if b.workers.size() < b.open_slots():
+			return true
+	return false
+
+
 func _check_drop(worker_id: int) -> void:
 	var w: Worker = host.world.workers.get(worker_id)
 	if w == null or w.leaving or host.world.day == _storage_full_day:

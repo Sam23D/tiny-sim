@@ -31,7 +31,6 @@ func _run(map_seed: int, days: int) -> void:
 		elif ev.type == &"WorkerLeaving":
 			stats.left += 1
 	host.event_emitted.connect(on_event)
-	host.submit({type = &"SetAutoFill", on = true})
 	host.advance_ticks(0)
 	var plan := PLAN.duplicate()
 	var reserved := {}

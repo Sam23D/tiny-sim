@@ -61,9 +61,10 @@ func _blueprint(host: LocalHost, def_id: StringName, reserved: Dictionary) -> Bu
 	return host.world.buildings.get(id)
 
 
-func _debug_place(host: LocalHost, def_id: StringName, reserved: Dictionary) -> Building:
+## `closed`: every worker slot starts closed (M20), so only AssignWorker staffs it.
+func _debug_place(host: LocalHost, def_id: StringName, reserved: Dictionary, closed := false) -> Building:
 	var spot: Variant = DevSpawner.best_spot(host.world, def_id, reserved)
-	var id := _cmd(host, {type = &"DebugPlaceBuilding", def_id = def_id, cell = spot})
+	var id := _cmd(host, {type = &"DebugPlaceBuilding", def_id = def_id, cell = spot, closed = closed})
 	return host.world.buildings.get(id)
 
 
@@ -236,7 +237,7 @@ func _test_farming() -> void:
 func _test_wither() -> void:
 	var host := _host(8)
 	var w := host.world
-	var farm := _debug_place(host, &"farmhouse", {})
+	var farm := _debug_place(host, &"farmhouse", {}, true)
 	var c := farm.door_front() + Vector2i(2, 1)
 	for dy in range(-3, 4):  # nearest paintable cell beside the farm (the start yard may sit there)
 		if FieldCommands.can_paint(w, c):
@@ -262,21 +263,21 @@ func _test_auto_fill() -> void:
 	var w := host.world
 	var town := w.first_town()
 	var reserved := {}
-	_cmd(host, {type = &"SetAutoFill", on = true})
 	host.advance_ticks(1)
 	_check(town.idle_count(w) == 5, "no workplaces, nobody assigned")
 	var wood := _debug_place(host, &"woodcutter", reserved)
 	host.advance_ticks(1)
-	_check(wood.workers.size() == 2, "auto-fill staffs a new workplace (%d)" % wood.workers.size())
+	_check(wood.workers.size() == 2, "open slots staff a new workplace (%d)" % wood.workers.size())
 	_blueprint(host, &"house", reserved)
 	var forager := _debug_place(host, &"forager", reserved)
 	var quarry := _debug_place(host, &"quarry", reserved)
 	host.advance_ticks(1)
 	_check(forager.workers.size() == 2 and quarry.workers.size() == 0 and town.idle_count(w) == 1,
 		"keeps one builder while a blueprint waits (forager %d, quarry %d, idle %d)" % [forager.workers.size(), quarry.workers.size(), town.idle_count(w)])
-	_cmd(host, {type = &"UnassignWorker", building_id = wood.id})
+	_cmd(host, {type = &"SetSlotOpen", building_id = wood.id, slot = 1, open = false})
 	host.advance_ticks(2)
-	_check(wood.workers.size() == 1 and town.idle_count(w) == 2, "[-] stays idle with auto-fill on")
+	_check(wood.workers.size() == 1 and quarry.workers.size() == 1 and town.idle_count(w) == 1,
+		"a closed slot stays empty; its villager takes the quarry's open slot (wood %d, quarry %d, idle %d)" % [wood.workers.size(), quarry.workers.size(), town.idle_count(w)])
 	host.free()
 
 
@@ -292,7 +293,6 @@ func _test_reorder() -> void:
 	_check(reasons == [&"order_mismatch"], "partial order rejected")
 	_cmd(host, {type = &"ReorderJobs", ids = [b.id, a.id]})
 	_check(town.job_order == [b.id, a.id], "order applied")
-	_cmd(host, {type = &"SetAutoFill", on = true})
 	host.advance_ticks(1)
 	_check(b.workers.size() == 2 and a.workers.size() == 2, "auto-fill follows the order")
 	host.free()
@@ -314,11 +314,10 @@ func _test_build_everything() -> void:
 			var b := _blueprint(host, plan[0], reserved)
 			if b != null:
 				placed.append(b)
+				for i in range(staff.get(b.def_id, 0), b.slot_open.size()):  # M20: close the slots it won't need
+					_cmd(host, {type = &"SetSlotOpen", building_id = b.id, slot = i, open = false})
 			plan.pop_front()
 		for b in placed:
-			if b.is_complete() and staff.has(b.def_id) and b.workers.is_empty() and town.idle_count(w) > 1:
-				for i in staff[b.def_id]:
-					_cmd(host, {type = &"AssignWorker", building_id = b.id})
 			if b.is_complete() and b.def_id == &"farmhouse" and not painted:
 				painted = true
 				var cells: Array[Vector2i] = []

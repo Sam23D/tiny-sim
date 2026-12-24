@@ -68,11 +68,27 @@ func _to_dawn(host: LocalHost) -> void:
 
 func _place(host: LocalHost, def_id: StringName) -> Building:
 	var spot: Variant = DevSpawner.best_spot(host.world, def_id, {})
-	return host.world.buildings.get(_cmd(host, {type = &"DebugPlaceBuilding", def_id = def_id, cell = spot}))
+	return host.world.buildings.get(_cmd(host, {type = &"DebugPlaceBuilding", def_id = def_id, cell = spot, closed = true}))
 
 
 ## A real blueprint built by idle villagers (BuildingCompleted). With `toasts`, the toasts are
 ## cleared just before it completes, so only its own line remains.
+## Open workplaces (wells) until every idle villager has a slot, then one tick to fill them.
+func _occupy_everyone(host: LocalHost) -> void:
+	var w := host.world
+	var town := w.first_town()
+	for i in 20:
+		var free := 0
+		for bid in town.job_order:
+			var b: Building = w.buildings[bid]
+			free += b.open_slots() - b.workers.size()
+		if free >= town.idle_count(w):
+			break
+		_cmd(host, {type = &"DebugPlaceBuilding", def_id = &"woodcutter", cell = DevSpawner.best_spot(w, &"woodcutter", {})})
+	host.advance_ticks(1)
+	_check(town.idle_count(w) == 0, "fixture: everyone has a slot (%d idle)" % town.idle_count(w))
+
+
 func _build(host: LocalHost, def_id: StringName, toasts: Toasts = null) -> void:
 	var w := host.world
 	var town := w.first_town()
@@ -254,13 +270,14 @@ func _test_tips() -> void:
 	var left := toasts.texts().filter(func(t: String) -> bool: return t.ends_with("left: unhappy, hungry"))
 	_check(left.size() == 1 and toasts.tip_of(left[0]) == "", "third unhappy dawn: they leave hungry, short line (%s)" % [toasts.texts()])
 
-	# Buildings: a workplace without a worker (auto-fill off) says so.
+	# Buildings: a workplace that nobody idle can staff says so (M20: everyone already has a slot).
 	_set_stock(host, &"berries", 200)
+	_occupy_everyone(host)
 	settings.reset_tips()  # newcomers meanwhile may have shown the jobs tip
 	settings.mark_tip_seen(&"arrivals")
 	settings.mark_tip_seen(&"night")
 	await _build(host, &"forager", toasts)
-	var forager_line := "%s built: it needs a worker" % Defs.building(&"forager").display_name
+	var forager_line := "%s built: no idle villager for it" % Defs.building(&"forager").display_name
 	_check(toasts.texts().has(forager_line) and toasts.tip_of(forager_line) == RuleTips.TIPS[&"jobs"], "workplace built: needs a worker (%s)" % [toasts.texts()])
 	toasts.clear()
 	await _build(host, &"house", toasts)
@@ -271,7 +288,7 @@ func _test_tips() -> void:
 	settings.reset_tips()
 	toasts.clear()
 	await _build(host, &"woodcutter", toasts)
-	var wood_line := "%s built: it needs a worker" % Defs.building(&"woodcutter").display_name
+	var wood_line := "%s built: no idle villager for it" % Defs.building(&"woodcutter").display_name
 	_check(toasts.texts().has(wood_line) and toasts.tip_of(wood_line) == "", "tips off: short line only (%s)" % [toasts.texts()])
 	_check(not settings.tip_seen(&"jobs"), "tips off: nothing marked seen")
 	settings.set_tips(true)

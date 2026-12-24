@@ -144,7 +144,11 @@ static func debug_place(world: WorldState, _actor_id: int, cmd: Dictionary) -> D
 		return {ok = false, reason = err}
 	var town_id: int = cmd.get("town_id", world.first_town().id)
 	var events := WalkwayCommands.removed_under(world, _footprint(Defs.building(def_id), cell))
-	events.append([&"BuildingPlaced", {building_id = world.peek_id(), def_id = def_id, town_id = town_id, cell = cell}])
+	var id := world.peek_id()
+	events.append([&"BuildingPlaced", {building_id = id, def_id = def_id, town_id = town_id, cell = cell}])
+	if cmd.get("closed", false):  # fixtures: every slot starts closed (M20)
+		for i in Building.default_slots(def_id).size():
+			events.append([&"SlotChanged", {building_id = id, town_id = town_id, slot = i, open = false}])
 	return {ok = true, events = events}
 
 

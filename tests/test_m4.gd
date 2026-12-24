@@ -52,7 +52,6 @@ func _busy_host(map_seed: int) -> LocalHost:
 			for dx in range(-3, 4):
 				cells.append(b.door_front() + Vector2i(dx, 2))
 			host.submit({type = &"PaintField", cells = cells})
-	host.submit({type = &"SetAutoFill", on = true})
 	host.submit({type = &"PlaceBuilding", def_id = &"house", cell = DevSpawner.best_spot(w, &"house", reserved)})
 	host.advance_ticks(DAY + 150)
 	var camp: Building = w.buildings[w.first_town().hub_id]

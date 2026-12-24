@@ -1,14 +1,17 @@
 class_name AutoFillSystem
-## With auto-fill on, empty slots are filled from idle workers (Jobs panel order) whenever a
-## worker arrives or leaves, a building or blueprint appears or goes, or auto-fill is
-## switched on. [-] parks a worker as idle and stays that way.
+## Open slots (M20: every slot starts open) are filled from idle workers (Jobs panel order)
+## whenever a worker arrives or leaves, a building or blueprint appears or goes, or a slot
+## opens or closes. A closed slot stays empty.
 ## While blueprints wait, one worker is kept free to build: if nobody is idle, the most
 ## recently assigned worker of the lowest-priority staffed workplace is released.
+## Only villagers between jobs (or wandering) are taken. When an open slot stays empty because
+## every spare villager is busy (stocking a house, hauling, building), the town stays dirty and
+## the pass runs again next tick, so the slot fills as soon as one of them is free.
 
 
 static func tick(world: WorldState, emit: Callable) -> void:
 	for town: Town in world.towns.values():
-		if not (town.auto_fill and town.autofill_dirty):
+		if not town.autofill_dirty:
 			continue
 		var keep := 1 if town.blueprint_count(world) > 0 else 0
 		if keep > 0 and town.idle_count(world) == 0:
@@ -20,13 +23,26 @@ static func tick(world: WorldState, emit: Callable) -> void:
 				candidates.append(w)
 		for bid in town.job_order:
 			var b: Building = world.buildings[bid]
-			var slots := (b.def().get_component(WorkplaceComponent) as WorkplaceComponent).slots
+			var slots := b.open_slots()
 			while b.workers.size() < slots and not candidates.is_empty() and town.idle_count(world) > keep:
 				var w: Worker = candidates.pop_front()
 				emit.call(&"WorkerAssigned", {worker_id = w.id, building_id = b.id})
 				if w.job != null:
 					emit.call(&"JobEnded", {worker_id = w.id, reason = &"assigned"})
-		emit.call(&"AutoFillApplied", {town_id = town.id})
+		if not _waiting(world, town, keep):
+			emit.call(&"AutoFillApplied", {town_id = town.id})
+
+
+## An open slot is still empty while more villagers are idle than the one kept to build: they're
+## busy right now, so try again next tick.
+static func _waiting(world: WorldState, town: Town, keep: int) -> bool:
+	if town.idle_count(world) <= keep:
+		return false
+	for bid in town.job_order:
+		var b: Building = world.buildings[bid]
+		if b.workers.size() < b.open_slots():
+			return true
+	return false
 
 
 static func _release_one(world: WorldState, town: Town, emit: Callable) -> void:

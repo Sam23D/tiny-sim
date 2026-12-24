@@ -3,7 +3,7 @@ extends PanelContainer
 ## Goal steps (M13): the last finished step (green), then the current step: a picture of what
 ## to build, its title, where to find it in the UI ("Press B, Gathering tab, ..."), and a
 ## checklist ("Built 0/1", "Worker 0/1" for workplaces). The instruction follows the step:
-## find it -> being built -> click it and press + for a worker. "Step n of 12" below. A
+## find it -> being built -> idle villagers take its open slots (M20 circles). "Step n of 12" below. A
 ## finished step flashes the title green for a second. After the last: "Hamlet founded".
 ## G toggles. Read-only.
 
@@ -114,7 +114,10 @@ func _refresh() -> void:
 			var staff := GoalSystem.needs_worker(step)
 			var staffed := GoalSystem.staffed(world, town, step) >= 1
 			if have >= target and staff and not staffed:
-				_where.text = "Click it, then + to give it a worker (or J for Jobs)."
+				if GoalSystem.open_slots(world, town, step) == 0:
+					_where.text = "Click it and open a slot: click a slashed circle."
+				else:
+					_where.text = "Idle villagers take its open slots. Click a circle to close or open one."
 			elif have < target and _site_waiting(world, town, def.id):
 				_where.text = "Villagers are building it. Free hands help."
 			else:

@@ -53,7 +53,7 @@ func _place(host: LocalHost, def_id: StringName, reserved: Dictionary) -> Buildi
 	if spot == null:
 		_check(false, "no spot for %s" % def_id)
 		return null
-	return host.world.buildings.get(_cmd(host, {type = &"DebugPlaceBuilding", def_id = def_id, cell = spot}))
+	return host.world.buildings.get(_cmd(host, {type = &"DebugPlaceBuilding", def_id = def_id, cell = spot, closed = true}))
 
 
 func _count(host: LocalHost, type: StringName) -> Array:
@@ -98,7 +98,6 @@ func _test_progression() -> void:
 	var reserved := {}
 	var done := _count(host, &"GoalCompleted")
 	_check(town.goal_step == 0 and _step_id(town) == &"S_woodcutter", "a new town starts at step 1")
-	_check(not town.auto_fill, "auto-fill starts off: the player assigns workers")
 	host.advance_ticks(5)
 	_check(done.is_empty(), "nothing completes on its own")
 	var wood := _place(host, &"woodcutter", reserved)
@@ -229,11 +228,11 @@ func _test_panel() -> void:
 	_check(where.text.begins_with("Villagers are building it"), "blueprint: being built (%s)" % where.text)
 	_cmd(host, {type = &"CancelBuilding", building_id = bp})
 
-	# Built, no worker: how to assign one; Built goes green.
+	# Built with every slot closed (fixture), no worker: how to open one; Built goes green.
 	var wood := _place(host, &"woodcutter", {})
 	host.advance_ticks(1)
 	await _frames(2)
-	_check(where.text.begins_with("Click it, then +"), "built: how to add a worker (%s)" % where.text)
+	_check(where.text.begins_with("Click it and open a slot"), "built, slots closed: how to open one (%s)" % where.text)
 	_check(built.text == "Built 1/1" and built.theme_type_variation == &"LabelGood" and worker.theme_type_variation == &"Label", "Built ticked, Worker not")
 	_check(town.goal_step == 0, "not done without a worker")
 

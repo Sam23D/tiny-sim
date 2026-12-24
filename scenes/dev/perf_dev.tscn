@@ -21,7 +21,6 @@ grant = {
 blueprints = Array[StringName]([&"house", &"house", &"house"])
 fields = 24
 extra_workers = 55
-auto_fill = true
 speed = 4
 host = NodePath("../LocalHost")
 

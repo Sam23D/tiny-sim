@@ -99,17 +99,17 @@ func apply(ev: Dictionary) -> void:
 			workers[w.id] = w
 			var town: Town = towns[w.town_id]
 			town.worker_ids.append(w.id)
-			town.autofill_dirty = town.auto_fill
+			town.autofill_dirty = true
 		&"WorkerAssigned":
 			workers[ev.worker_id].assignment = ev.building_id
 			buildings[ev.building_id].workers.append(ev.worker_id)
 		&"WorkerUnassigned":
 			workers[ev.worker_id].assignment = -1
 			buildings[ev.building_id].workers.erase(ev.worker_id)
-		&"AutoFillChanged":
-			var town: Town = towns[ev.town_id]
-			town.auto_fill = ev.on
-			town.autofill_dirty = ev.on
+		&"SlotChanged":
+			var b: Building = buildings[ev.building_id]
+			b.slot_open[ev.slot] = ev.open
+			_mark_autofill(b.town_id)
 		&"AutoFillApplied":
 			towns[ev.town_id].autofill_dirty = false
 		&"JobsReordered":
@@ -354,7 +354,7 @@ func apply(ev: Dictionary) -> void:
 			w.leaving = true
 			var town: Town = towns[w.town_id]
 			town.worker_ids.erase(w.id)
-			town.autofill_dirty = town.auto_fill
+			town.autofill_dirty = true
 			if w.home >= 0:
 				buildings[w.home].residents.erase(w.id)
 				w.home = -1
@@ -518,6 +518,7 @@ func _square_add(cell: Vector2i, item: StringName, qty: int) -> void:
 func _add_building(id: int, def_id: StringName, cell: Vector2i, town_id: int, state: Building.State) -> Building:
 	_claim_id(id)
 	var b := Building.new(id, def_id, town_id, cell, state)
+	b.slot_open = Building.default_slots(def_id)
 	buildings[b.id] = b
 	for c in b.cells():
 		building_at[c] = b.id
@@ -538,8 +539,7 @@ func _on_completed(b: Building) -> void:
 
 
 func _mark_autofill(town_id: int) -> void:
-	var town: Town = towns[town_id]
-	town.autofill_dirty = town.auto_fill
+	(towns[town_id] as Town).autofill_dirty = true
 
 
 func _remove_building(b: Building) -> void:
@@ -550,7 +550,7 @@ func _remove_building(b: Building) -> void:
 	town.building_ids.erase(b.id)
 	if town.job_order.has(b.id):
 		town.job_order.erase(b.id)
-		town.autofill_dirty = town.auto_fill
+		town.autofill_dirty = true
 	town.recompute(self)
 
 

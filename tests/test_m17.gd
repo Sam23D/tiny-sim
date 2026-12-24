@@ -67,7 +67,7 @@ func _events(host: LocalHost) -> Array:
 
 func _farm(host: LocalHost) -> Building:
 	var spot: Variant = SitePicker.best_spot(host.world, &"farmhouse", {})
-	var id := _cmd(host, {type = &"DebugPlaceBuilding", def_id = &"farmhouse", cell = spot})
+	var id := _cmd(host, {type = &"DebugPlaceBuilding", def_id = &"farmhouse", cell = spot, closed = true})
 	return host.world.buildings.get(id)
 
 

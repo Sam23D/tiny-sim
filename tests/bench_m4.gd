@@ -30,7 +30,6 @@ func _initialize() -> void:
 					cells.append(Vector2i(b.center()) + Vector2i(dx, dy))
 			host.submit({type = &"PaintField", cells = cells})
 	host.submit({type = &"DebugPlaceBuilding", def_id = &"house", cell = DevSpawner.best_spot(w, &"house", reserved)})
-	host.submit({type = &"SetAutoFill", on = true})
 	# Blueprints keep builders and haulers busy too.
 	host.submit({type = &"DebugGrant", items = {&"wood": 40}})
 	host.advance_ticks(0)

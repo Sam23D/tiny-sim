@@ -291,7 +291,7 @@ func _test_saves() -> void:
 	var wood := _place(host, &"woodcutter")
 	var forager := _place(host, &"forager")
 	var data := JSON.parse_string(JSON.stringify(host.save_state())) as Dictionary
-	_check(int(data.version) == 9, "saves are version 9 (%d)" % int(data.version))
+	_check(int(data.version) >= 9, "saves are version 9+ (%d)" % int(data.version))
 	var back := LocalHost.new()
 	_check(back.load_state(data.duplicate(true)), "v9 loads")
 	_check((back.world.buildings[wood.id] as Building).cell == wood.cell, "v9 keeps the hut's cell")

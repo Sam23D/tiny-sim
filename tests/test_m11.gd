@@ -56,7 +56,7 @@ func _debug_place(host: LocalHost, def_id: StringName, reserved: Dictionary = {}
 	if spot == null:
 		_check(false, "no spot for %s" % def_id)
 		return null
-	return host.world.buildings.get(_cmd(host, {type = &"DebugPlaceBuilding", def_id = def_id, cell = spot}))
+	return host.world.buildings.get(_cmd(host, {type = &"DebugPlaceBuilding", def_id = def_id, cell = spot, closed = true}))
 
 
 func _set_stock(host: LocalHost, item: StringName, qty: int) -> void:
